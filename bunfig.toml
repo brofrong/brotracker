@@ -66,3 +66,9 @@ correctness = "error"
 
 # role="progressbar" is used intentionally with ARIA attributes.
 "jsx-a11y/prefer-tag-over-role" = "off"
+
+# bun-types declares expect().rejects/.resolves matchers as returning void, but at runtime they
+# return a Promise that must be awaited (bun:test docs). await-thenable flags every such await.
+[[lint.overrides]]
+files = ["**/*.test.ts"]
+rules = { "@typescript-eslint/await-thenable" = "off" }
