@@ -18,24 +18,24 @@
 	"devDependencies": {
 		"@types/ws": "^8.18.2",
 		"bun-types": "1.4.5",
-		"drizzle-kit": "1.0.0-rc.6",
+		"drizzle-kit": "1.0.0-rc.5-ab785fc",
 		"pino-pretty": "^13.2.0"
 	},
 	"peerDependencies": {
 		"typescript": "^7.0.2"
 	},
 	"dependencies": {
-		"@aws-sdk/client-s3": "^3.1176.0",
-		"@better-auth/drizzle-adapter": "1.7.27",
+		"@aws-sdk/client-s3": "^3.1189.0",
+		"@better-auth/drizzle-adapter": "1.7.30",
 		"@brotracker/rutracker-ts": "workspace:*",
-		"@trpc/client": "^11.31.1",
-		"@trpc/server": "^11.31.1",
-		"better-auth": "1.7.27",
-		"drizzle-orm": "1.0.0-rc.6",
+		"@trpc/client": "^11.36.14",
+		"@trpc/server": "^11.36.14",
+		"better-auth": "1.7.30",
+		"drizzle-orm": "1.0.0-rc.5-ab785fc",
 		"https-proxy-agent": "^9.1.0",
 		"pino": "^10.4.0",
 		"socks-proxy-agent": "^10.1.0",
-		"ws": "^8.23.0",
+		"ws": "^8.23.2",
 		"zod": "^4.6.7"
 	}
 }
