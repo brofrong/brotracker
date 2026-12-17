@@ -37,7 +37,7 @@
 		"https-proxy-agent": "^9.1.0",
 		"iconv-lite": "^0.7.3",
 		"neverthrow": "^8.2.0",
-		"node-html-parser": "^9.0.21",
+		"node-html-parser": "^9.0.22",
 		"zod": "^4.6.7"
 	}
 }
