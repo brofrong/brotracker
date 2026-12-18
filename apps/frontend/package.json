@@ -13,9 +13,9 @@
 		"astryx": "bunx astryx"
 	},
 	"dependencies": {
-		"@astryxdesign/cli": "^0.7.24",
-		"@astryxdesign/core": "^0.7.24",
-		"@astryxdesign/theme-stone": "^0.7.24",
+		"@astryxdesign/cli": "^0.7.25",
+		"@astryxdesign/core": "^0.7.25",
+		"@astryxdesign/theme-stone": "^0.7.25",
 		"@brotracker/backend": "workspace:*",
 		"@brotracker/rutracker-ts": "workspace:*",
 		"@tailwindcss/vite": "^4.3.5",
@@ -47,7 +47,7 @@
 		"@testing-library/react": "^16.3.3",
 		"@types/canvas-confetti": "^1.9.0",
 		"@types/node": "^26.6.12",
-		"@types/react": "^19.3.3",
+		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"@vitejs/plugin-react": "^6.3.1",
 		"babel-plugin-react-compiler": "^1.0.0",
@@ -55,7 +55,7 @@
 		"jsdom": "^31.3.0",
 		"tsx": "^4.23.16",
 		"typescript": "^7.0.2",
-		"vite": "^8.4.2",
+		"vite": "^8.4.3",
 		"vitest": "^5.1.2"
 	}
 }
