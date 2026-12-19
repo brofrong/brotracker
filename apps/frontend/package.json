@@ -13,9 +13,9 @@
 		"astryx": "bunx astryx"
 	},
 	"dependencies": {
-		"@astryxdesign/cli": "^0.7.26",
-		"@astryxdesign/core": "^0.7.26",
-		"@astryxdesign/theme-stone": "^0.7.26",
+		"@astryxdesign/cli": "^0.7.27",
+		"@astryxdesign/core": "^0.7.27",
+		"@astryxdesign/theme-stone": "^0.7.27",
 		"@brotracker/backend": "workspace:*",
 		"@brotracker/rutracker-ts": "workspace:*",
 		"@tailwindcss/vite": "^4.3.5",
