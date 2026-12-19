@@ -9,7 +9,7 @@
 		"release": "bun scripts/release.ts"
 	},
 	"devDependencies": {
-		"turbo": "^2.11.14",
+		"turbo": "^2.11.16",
 		"typescript": "^7.0.2"
 	},
 	"engines": {
