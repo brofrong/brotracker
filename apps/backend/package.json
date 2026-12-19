@@ -25,7 +25,7 @@
 		"typescript": "^7.0.2"
 	},
 	"dependencies": {
-		"@aws-sdk/client-s3": "^3.1190.0",
+		"@aws-sdk/client-s3": "^3.1191.0",
 		"@better-auth/drizzle-adapter": "1.7.30",
 		"@brotracker/rutracker-ts": "workspace:*",
 		"@trpc/client": "^11.36.15",
