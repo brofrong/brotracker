@@ -1,4 +1,6 @@
 export { account, session, user, verification } from "./auth/auth.schema";
+export { engineCounters } from "./engine/engine-counters.schema";
+export { engineTorrent } from "./engine/engine-torrent.schema";
 export { kinozalStore } from "./kinozal-store/kinozal-store.schema";
 export { rutrackerStore } from "./rutracker-store/rutracker-store.schema";
 export { appSettings } from "./settings/app-settings.schema";
