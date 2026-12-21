@@ -7,6 +7,11 @@ import type {
 	RutrackerProviderConfig,
 	TmdbProviderConfig,
 } from "../db/settings/provider-settings.schema";
+import {
+	DEFAULT_DOWNLOADS_CONFIG,
+	type DownloadsConfig,
+	downloadsConfigSchema,
+} from "./downloads-config";
 import { kinozalConfigSchema } from "./kinozal-config";
 import { qbittorrentConfigSchema } from "./qbittorrent-config";
 import { proxyUrlSchema, rutrackerConfigSchema } from "./rutracker-config";
@@ -16,6 +21,7 @@ export const KINOZAL_PROVIDER = "kinozal";
 export const RUTOR_PROVIDER = "rutor";
 export const QBITTORRENT_PROVIDER = "qbittorrent";
 export const TMDB_PROVIDER = "tmdb";
+export const DOWNLOADS_PROVIDER = "downloads";
 
 export class MissingSecretError extends Error {
 	constructor(message: string) {
@@ -262,6 +268,11 @@ function parseTmdb(raw: unknown): TmdbProviderConfig | null {
 	};
 }
 
+function parseDownloads(raw: unknown): DownloadsConfig {
+	const parsed = downloadsConfigSchema.safeParse(raw);
+	return parsed.success ? parsed.data : DEFAULT_DOWNLOADS_CONFIG;
+}
+
 export function createProviderConfig(store: ProviderStore) {
 	async function loadRutracker(): Promise<RutrackerProviderConfig | null> {
 		return parseRutracker(await store.load(RUTRACKER_PROVIDER));
@@ -283,12 +294,22 @@ export function createProviderConfig(store: ProviderStore) {
 		return parseTmdb(await store.load(TMDB_PROVIDER));
 	}
 
+	/** Falls back to {@link DEFAULT_DOWNLOADS_CONFIG} when unset or invalid. */
+	async function loadDownloads(): Promise<DownloadsConfig> {
+		const raw = await store.load(DOWNLOADS_PROVIDER);
+		if (raw === null) {
+			return DEFAULT_DOWNLOADS_CONFIG;
+		}
+		return parseDownloads(raw);
+	}
+
 	return {
 		loadRutracker,
 		loadKinozal,
 		loadRutor,
 		loadQbittorrent,
 		loadTmdb,
+		loadDownloads,
 
 		getRutracker: async (): Promise<RutrackerPublic> =>
 			toRutrackerPublic(await loadRutracker()),
@@ -500,6 +521,12 @@ export function createProviderConfig(store: ProviderStore) {
 				public: toTmdbPublic(config),
 				effects: {},
 			};
+		},
+
+		saveDownloads: async (input: DownloadsConfig): Promise<DownloadsConfig> => {
+			const config = downloadsConfigSchema.parse(input);
+			await store.save(DOWNLOADS_PROVIDER, config);
+			return config;
 		},
 	};
 }

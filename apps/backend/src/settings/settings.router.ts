@@ -8,12 +8,16 @@ import { TrackerNotConfiguredError } from "../torrent/torrent.tracker";
 import type { TrackerDiagnosticsResult } from "../torrent/tracker-diagnostics";
 import { trackerDiagnostics } from "../torrent/tracker-diagnostics.live";
 import { protectedProcedure, router } from "../trpc";
+import { env } from "../utils/env";
 import { logger } from "../utils/logger";
+import { downloadsConfigSchema } from "./downloads-config";
 import { kinozalConfigSchema } from "./kinozal-config";
 import { MissingSecretError, proxyUrlSchema } from "./provider-config";
 import { providerConfig } from "./provider-config.live";
 import {
+	loadDownloadsConfig,
 	resolveTmdbCredentials,
+	saveDownloadsSettings,
 	saveKinozalSettings,
 	saveQbittorrentSettings,
 	saveRutorSettings,
@@ -214,6 +218,21 @@ export const settingsRouter = router({
 
 			test: protectedProcedure.mutation(async () => testTmdbConnection()),
 		}),
+	}),
+
+	downloads: router({
+		get: protectedProcedure.query(async () => {
+			const config = await loadDownloadsConfig();
+			return {
+				...config,
+				root: env.DOWNLOADS_DIR,
+				listenPort: env.RQBIT_LISTEN_PORT,
+			};
+		}),
+
+		set: protectedProcedure
+			.input(downloadsConfigSchema)
+			.mutation(async ({ input }) => saveDownloadsSettings(input)),
 	}),
 
 	watchlist: router({

@@ -24,6 +24,16 @@ const envSchema = z
 		 * Default: `apps/backend/public` (populated by Docker build).
 		 */
 		STATIC_DIR: z.string().optional(),
+		/** Root directory for downloaded media; download folder presets are relative to it. */
+		DOWNLOADS_DIR: z.string().default("/downloads"),
+		/** Path to the rqbit binary installed in the image. */
+		RQBIT_BIN: z.string().default("/usr/local/bin/rqbit"),
+		/** rqbit HTTP API port, bound to 127.0.0.1 only (never published). */
+		RQBIT_API_PORT: z.coerce.number().default(3030),
+		/** BitTorrent TCP+UDP port rqbit listens on; published in compose. */
+		RQBIT_LISTEN_PORT: z.coerce.number().default(6881),
+		/** Directory where rqbit stores its session/resume state. */
+		RQBIT_STATE_DIR: z.string().default("/data/rqbit"),
 	})
 	.superRefine((data, ctx) => {
 		const id = data.OIDC_CLIENT_ID?.trim();

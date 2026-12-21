@@ -51,3 +51,7 @@ export async function loadQbittorrentConfig() {
 export async function loadTmdbConfig() {
 	return providerConfig.loadTmdb();
 }
+
+export async function loadDownloadsConfig() {
+	return providerConfig.loadDownloads();
+}
