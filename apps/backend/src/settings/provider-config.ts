@@ -13,7 +13,6 @@ import {
 	downloadsConfigSchema,
 } from "./downloads-config";
 import { kinozalConfigSchema } from "./kinozal-config";
-import { qbittorrentConfigSchema } from "./qbittorrent-config";
 import { proxyUrlSchema, rutrackerConfigSchema } from "./rutracker-config";
 
 export const RUTRACKER_PROVIDER = "rutracker";
@@ -55,14 +54,6 @@ export type KinozalPublic = {
 export type RutorPublic = {
 	proxyUrl: string | null;
 	enabled: boolean;
-};
-
-export type QbittorrentPublic = {
-	url: string;
-	apiKey: string;
-	filmsPath: string;
-	seriesPath: string;
-	isConfigured: boolean;
 };
 
 export type TmdbPublic = {
@@ -163,27 +154,6 @@ function toKinozalPublic(config: KinozalProviderConfig | null): KinozalPublic {
 
 function toRutorPublic(config: RutorProviderConfig | null): RutorPublic {
 	return config ?? { proxyUrl: null, enabled: false };
-}
-
-function toQbittorrentPublic(
-	config: QbittorrentProviderConfig | null,
-): QbittorrentPublic {
-	if (!config) {
-		return {
-			url: "",
-			apiKey: "",
-			filmsPath: "",
-			seriesPath: "",
-			isConfigured: false,
-		};
-	}
-	return {
-		url: config.url,
-		apiKey: config.apiKey,
-		filmsPath: config.filmsPath,
-		seriesPath: config.seriesPath,
-		isConfigured: true,
-	};
 }
 
 function toTmdbPublic(config: TmdbProviderConfig | null): TmdbPublic {
@@ -321,9 +291,6 @@ export function createProviderConfig(store: ProviderStore) {
 		getRutor: async (): Promise<RutorPublic> =>
 			toRutorPublic(await loadRutor()),
 
-		getQbittorrent: async (): Promise<QbittorrentPublic> =>
-			toQbittorrentPublic(await loadQbittorrent()),
-
 		getTmdb: async (): Promise<TmdbPublic> => toTmdbPublic(await loadTmdb()),
 
 		saveRutracker: async (input: {
@@ -452,46 +419,6 @@ export function createProviderConfig(store: ProviderStore) {
 				config,
 				public: toRutorPublic(config),
 				effects: { clearSession: false, invalidateTracker: proxyChanged },
-			};
-		},
-
-		saveQbittorrent: async (input: {
-			url: string;
-			apiKey: string;
-			filmsPath: string;
-			seriesPath: string;
-		}): Promise<{
-			config: QbittorrentProviderConfig;
-			public: QbittorrentPublic;
-			effects: Record<string, never>;
-		}> => {
-			const existing = await loadQbittorrent();
-			const apiKey =
-				input.apiKey.length > 0 ? input.apiKey : (existing?.apiKey ?? "");
-
-			if (!apiKey) {
-				throw new MissingSecretError("API key is required");
-			}
-
-			const parsed = qbittorrentConfigSchema.parse({
-				url: input.url,
-				apiKey,
-				filmsPath: input.filmsPath,
-				seriesPath: input.seriesPath,
-			});
-			const config: QbittorrentProviderConfig = {
-				url: normalizePath(parsed.url),
-				apiKey: parsed.apiKey,
-				filmsPath: normalizePath(parsed.filmsPath),
-				seriesPath: normalizePath(parsed.seriesPath),
-			};
-
-			await store.save(QBITTORRENT_PROVIDER, config);
-
-			return {
-				config,
-				public: toQbittorrentPublic(config),
-				effects: {},
 			};
 		},
 

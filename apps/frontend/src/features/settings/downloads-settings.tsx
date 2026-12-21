@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 
 import { trpc } from "#/shared/lib/trpc";
 
+import { QbMigrationWizard } from "./qb-migration-wizard";
 import type { StatusMessage } from "./settings-shared";
 
 type PresetKind = "films" | "tv" | "other";
@@ -139,109 +140,112 @@ export function DownloadsSettings() {
 	];
 
 	return (
-		<Card elevation="low" padding={5} width="100%">
-			<VStack gap={4} width="100%">
-				<VStack gap={1}>
-					<Heading level={2}>{t("downloads.title")}</Heading>
-					<Text type="supporting">{t("downloads.description")}</Text>
+		<VStack gap={6} width="100%">
+			<Card elevation="low" padding={5} width="100%">
+				<VStack gap={4} width="100%">
+					<VStack gap={1}>
+						<Heading level={2}>{t("downloads.title")}</Heading>
+						<Text type="supporting">{t("downloads.description")}</Text>
+					</VStack>
+
+					<FormLayout>
+						<TextInput
+							isReadOnly
+							label={t("downloads.root")}
+							value={data?.root ?? ""}
+							width="100%"
+						/>
+						<TextInput
+							isReadOnly
+							label={t("downloads.port")}
+							value={data ? String(data.listenPort) : ""}
+							width="100%"
+						/>
+					</FormLayout>
+
+					<VStack gap={3} width="100%">
+						<Text type="label">{t("downloads.presetsTitle")}</Text>
+						{presets.map((preset) => (
+							<HStack key={preset.id} gap={2} vAlign="end" width="100%">
+								<TextInput
+									label={t("downloads.presetName")}
+									onChange={(value) => updatePreset(preset.id, { name: value })}
+									value={preset.name}
+									width="100%"
+								/>
+								<TextInput
+									label={t("downloads.presetPath")}
+									onChange={(value) =>
+										updatePreset(preset.id, { relativePath: value })
+									}
+									value={preset.relativePath}
+									width="100%"
+								/>
+								<Selector
+									label={t("downloads.presetKind")}
+									onChange={(value) =>
+										updatePreset(preset.id, { kind: value as PresetKind })
+									}
+									options={kindOptions}
+									value={preset.kind}
+									width={160}
+								/>
+								<IconButton
+									icon={<Icon icon={Trash2} size="sm" />}
+									isDisabled={presets.length <= 1}
+									label={t("downloads.removePreset")}
+									onClick={() => removePreset(preset.id)}
+									variant="ghost"
+								/>
+							</HStack>
+						))}
+						<Button
+							icon={<Icon icon={Plus} size="sm" />}
+							label={t("downloads.addPreset")}
+							onClick={addPreset}
+							variant="secondary"
+						/>
+					</VStack>
+
+					<FormLayout>
+						<NumberInput
+							hasClear
+							label={t("downloads.limitDownload")}
+							min={0}
+							onChange={setDownloadMb}
+							placeholder={t("downloads.limitUnlimited")}
+							units={t("downloads.limitUnit")}
+							value={downloadMb}
+							width="100%"
+						/>
+						<NumberInput
+							hasClear
+							label={t("downloads.limitUpload")}
+							min={0}
+							onChange={setUploadMb}
+							placeholder={t("downloads.limitUnlimited")}
+							units={t("downloads.limitUnit")}
+							value={uploadMb}
+							width="100%"
+						/>
+					</FormLayout>
+
+					{message ? (
+						<Banner status={message.status} title={message.text} />
+					) : null}
+
+					<HStack gap={2} wrap="wrap">
+						<Button
+							isDisabled={!canSave || saveMutation.isPending}
+							isLoading={saveMutation.isPending}
+							label={t("save", { ns: "common" })}
+							onClick={onSave}
+							variant="primary"
+						/>
+					</HStack>
 				</VStack>
-
-				<FormLayout>
-					<TextInput
-						isReadOnly
-						label={t("downloads.root")}
-						value={data?.root ?? ""}
-						width="100%"
-					/>
-					<TextInput
-						isReadOnly
-						label={t("downloads.port")}
-						value={data ? String(data.listenPort) : ""}
-						width="100%"
-					/>
-				</FormLayout>
-
-				<VStack gap={3} width="100%">
-					<Text type="label">{t("downloads.presetsTitle")}</Text>
-					{presets.map((preset) => (
-						<HStack key={preset.id} gap={2} vAlign="end" width="100%">
-							<TextInput
-								label={t("downloads.presetName")}
-								onChange={(value) => updatePreset(preset.id, { name: value })}
-								value={preset.name}
-								width="100%"
-							/>
-							<TextInput
-								label={t("downloads.presetPath")}
-								onChange={(value) =>
-									updatePreset(preset.id, { relativePath: value })
-								}
-								value={preset.relativePath}
-								width="100%"
-							/>
-							<Selector
-								label={t("downloads.presetKind")}
-								onChange={(value) =>
-									updatePreset(preset.id, { kind: value as PresetKind })
-								}
-								options={kindOptions}
-								value={preset.kind}
-								width={160}
-							/>
-							<IconButton
-								icon={<Icon icon={Trash2} size="sm" />}
-								isDisabled={presets.length <= 1}
-								label={t("downloads.removePreset")}
-								onClick={() => removePreset(preset.id)}
-								variant="ghost"
-							/>
-						</HStack>
-					))}
-					<Button
-						icon={<Icon icon={Plus} size="sm" />}
-						label={t("downloads.addPreset")}
-						onClick={addPreset}
-						variant="secondary"
-					/>
-				</VStack>
-
-				<FormLayout>
-					<NumberInput
-						hasClear
-						label={t("downloads.limitDownload")}
-						min={0}
-						onChange={setDownloadMb}
-						placeholder={t("downloads.limitUnlimited")}
-						units={t("downloads.limitUnit")}
-						value={downloadMb}
-						width="100%"
-					/>
-					<NumberInput
-						hasClear
-						label={t("downloads.limitUpload")}
-						min={0}
-						onChange={setUploadMb}
-						placeholder={t("downloads.limitUnlimited")}
-						units={t("downloads.limitUnit")}
-						value={uploadMb}
-						width="100%"
-					/>
-				</FormLayout>
-
-				{message ? (
-					<Banner status={message.status} title={message.text} />
-				) : null}
-
-				<HStack gap={2} wrap="wrap">
-					<Button
-						isDisabled={!canSave || saveMutation.isPending}
-						isLoading={saveMutation.isPending}
-						label={t("save", { ns: "common" })}
-						onClick={onSave}
-						variant="primary"
-					/>
-				</HStack>
-			</VStack>
-		</Card>
+			</Card>
+			<QbMigrationWizard />
+		</VStack>
 	);
 }

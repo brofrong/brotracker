@@ -255,6 +255,54 @@
 			"camripNote": "Screen recordings (CAMRip, TS, TC) are always skipped",
 			"hours": "{{count}} h",
 			"loadFailed": "Failed to load watchlist settings"
+		},
+		"qbMigration": {
+			"title": "Migrate from qBittorrent",
+			"scanFailedTitle": "Failed to read qBittorrent data",
+			"foundCount_one": "Found {{count}} torrent in qBittorrent",
+			"foundCount_other": "Found {{count}} torrents in qBittorrent",
+			"mappingsTitle": "qBittorrent path → brotracker folder",
+			"mappingFrom": "qBittorrent path",
+			"mappingTo": "brotracker folder",
+			"addMapping": "＋ Add mapping",
+			"removeMapping": "Remove mapping",
+			"columns": {
+				"name": "Name",
+				"path": "Path",
+				"status": "Status",
+				"actions": "Actions"
+			},
+			"itemStatus": {
+				"ready": "Ready to migrate",
+				"no_mapping": "no path mapping",
+				"already_in_engine": "already migrated"
+			},
+			"migrateButton": "Migrate ({{count}})",
+			"migrateFailed": "Failed to start the migration",
+			"progressTitle": "Migrating torrents",
+			"progressStatus": {
+				"checking": "Checking data…",
+				"done": "Done",
+				"partial": "Found {{percent}} %",
+				"missing": "Data not found",
+				"failed": "Error: {{error}}",
+				"skipped": "Skipped"
+			},
+			"resume": "Start",
+			"resumeFailed": "Failed to start",
+			"remove": "Remove",
+			"removeFailed": "Failed to remove",
+			"removeFromQb": "Remove from qBittorrent (files stay on disk)",
+			"removeFromQbFailed": "Failed to remove from qBittorrent",
+			"removeFromQbDialog": {
+				"title": "Remove from qBittorrent?",
+				"description_one": "{{count}} torrent will be removed from qBittorrent. Files on disk will stay.",
+				"description_other": "{{count}} torrents will be removed from qBittorrent. Files on disk will stay.",
+				"action": "Remove",
+				"cancel": "Cancel"
+			},
+			"finish": "Finish migration",
+			"finishFailed": "Failed to finish the migration"
 		}
 	},
 	"home": {

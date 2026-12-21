@@ -166,12 +166,6 @@ export const settingsRouter = router({
 			),
 		}),
 
-		qbittorrent: router({
-			get: protectedProcedure.query(async () =>
-				providerConfig.getQbittorrent(),
-			),
-		}),
-
 		tmdb: router({
 			get: protectedProcedure.query(async () => providerConfig.getTmdb()),
 

@@ -83,16 +83,6 @@ export async function saveRutorSettings(input: {
 	return result.public;
 }
 
-export async function saveQbittorrentSettings(input: {
-	url: string;
-	apiKey: string;
-	filmsPath: string;
-	seriesPath: string;
-}) {
-	const result = await providerConfig.saveQbittorrent(input);
-	return result.public;
-}
-
 export async function saveTmdbSettings(input: {
 	apiKey: string;
 	proxyUrl: string | null | undefined;
