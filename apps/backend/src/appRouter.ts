@@ -1,3 +1,4 @@
+import { engineRouter } from "./engine/engine.router";
 import { homeRouter } from "./home/home.router";
 import { personRouter } from "./person/person.router";
 import { qbittorentRouter } from "./qbittorent/qbittorent.router";
@@ -12,6 +13,7 @@ export const appRouter = router({
 	home: homeRouter,
 	torrent: torrentRouter,
 	qbittorent: qbittorentRouter,
+	engine: engineRouter,
 	settings: settingsRouter,
 	title: titleRouter,
 	person: personRouter,

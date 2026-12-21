@@ -108,7 +108,7 @@ export function createRqbitClient(options: {
 
 			const data = await requestJson(
 				`/torrents?${params.toString()}`,
-				{ method: "POST", body },
+				{ method: "POST", body } as RequestInit,
 				rqbitAddTorrentResponseSchema,
 			);
 			return data.details;
