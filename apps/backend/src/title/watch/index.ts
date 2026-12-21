@@ -2,12 +2,12 @@ import { eq } from "drizzle-orm";
 
 import { db } from "../../db/db";
 import { torrents } from "../../db/torrent/torrent.schema";
-import { EngineUnavailableError } from "../../engine/engine.types";
 import { engine } from "../../engine/index";
 import { presetForKind, presetPath } from "../../settings/downloads-config";
 import { loadDownloadsConfig } from "../../settings/provider-config.live";
 import { getTrackerForTorrentId } from "../../torrent/torrent.tracker";
 import { env } from "../../utils/env";
+import { createListEngineTorrents } from "../engine-torrents";
 import { extractTopicId, torrentFileUrlFromId } from "../topic-tag";
 import { isCompletePack } from "./episode-progress";
 import { createNightlyWorker } from "./nightly-worker";
@@ -35,23 +35,7 @@ import {
 	saveWatchTask,
 } from "./watch-task.repository";
 
-export async function listEngineTorrents() {
-	try {
-		const liveTorrents = await engine.listTorrents();
-		return liveTorrents.map((torrent) => ({
-			hash: torrent.id,
-			name: torrent.name,
-			savePath: torrent.savePath,
-			topicId: torrent.topicId,
-			size: torrent.size,
-		}));
-	} catch (error) {
-		if (error instanceof EngineUnavailableError) {
-			return [];
-		}
-		throw error;
-	}
-}
+export const listEngineTorrents = createListEngineTorrents(engine);
 
 async function getSeriesPath(): Promise<string | null> {
 	const config = await loadDownloadsConfig();
@@ -93,14 +77,7 @@ async function fetchTopicMeta(topicUrl: string) {
 }
 
 const replaceTorrent = createReplaceTorrent({
-	listTorrents: async () => {
-		const liveTorrents = await engine.listTorrents();
-		return liveTorrents.map((torrent) => ({
-			hash: torrent.id,
-			savePath: torrent.savePath,
-			topicId: torrent.topicId,
-		}));
-	},
+	listTorrents: listEngineTorrents,
 	removeKeepFiles: (hash) => engine.remove([hash], { deleteFiles: false }),
 	addTorrent: (bytes, target, topicId) =>
 		engine

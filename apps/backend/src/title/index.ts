@@ -1,11 +1,11 @@
 import type { CatalogSearchResult } from "../catalog";
 import { catalog } from "../catalog";
-import { EngineUnavailableError } from "../engine/engine.types";
 import { addFromTracker, engine } from "../engine/index";
 import { resolveTmdbCredentials } from "../settings/provider-settings";
 import { loadWatchlistSettings } from "../settings/watchlist-settings";
 import { createTmdbBrowse } from "../tmdb/browse";
 import { logger } from "../utils/logger";
+import { createListTopicTorrents } from "./engine-torrents";
 import { createFetchTmdbMeta } from "./fetch-tmdb-meta";
 import { createDefaultRatingsPort } from "./ratings-port";
 import {
@@ -15,11 +15,7 @@ import {
 	TitleWatchError,
 } from "./title";
 import { loadAllLinks, upsertLink } from "./title-link.repository";
-import type {
-	TitleTorrentCandidate,
-	TitleTorrentsSearch,
-	TopicLiveTorrent,
-} from "./title.types";
+import type { TitleTorrentCandidate, TitleTorrentsSearch } from "./title.types";
 import { createWaitingSearch } from "./waiting-search";
 import { buildWaitingTarget } from "./waiting-target";
 import {
@@ -85,25 +81,7 @@ async function searchTorrentsForTitle(
 	}
 }
 
-async function listTopicTorrents(): Promise<TopicLiveTorrent[]> {
-	try {
-		const torrents = await engine.listTorrents();
-		return torrents.map((torrent) => ({
-			hash: torrent.id,
-			progress: torrent.progress,
-			stateKind: torrent.stateKind,
-			stateLabel: torrent.stateLabel,
-			downloadSpeed: torrent.downloadSpeed,
-			etaSeconds: torrent.etaSeconds,
-			topicId: torrent.topicId,
-		}));
-	} catch (error) {
-		if (error instanceof EngineUnavailableError) {
-			return [];
-		}
-		throw error;
-	}
-}
+const listTopicTorrents = createListTopicTorrents(engine);
 
 const ratingsPort = createDefaultRatingsPort();
 
