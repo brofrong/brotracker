@@ -80,10 +80,12 @@ Dockerfile, docker/docker-compose.yml, changes/unreleased/<ts>-rqbit-engine.md
 ### Task 1: rqbit wire types and HTTP client
 
 **Files:**
+
 - Create: `apps/backend/src/engine/rqbit.types.ts`, `apps/backend/src/engine/rqbit.client.ts`, `apps/backend/src/engine/engine.types.ts` (errors only for now)
 - Test: `apps/backend/src/engine/rqbit.client.test.ts`
 
 **Interfaces:**
+
 - Produces (`engine.types.ts`): `class EngineUnavailableError extends Error` (name `"EngineUnavailableError"`), `class EngineRequestError extends Error { status: number }`.
 - Produces (`rqbit.types.ts`): zod schemas + inferred types `RqbitTorrentDetails { info_hash: string; name: string | null; output_folder: string; files?: RqbitFile[]; stats?: RqbitStats }`, `RqbitFile { name; components: string[]; length: number; included: boolean }`, `RqbitStats { state: "initializing" | "live" | "paused" | "error"; file_progress: number[]; error: string | null; progress_bytes; uploaded_bytes; total_bytes; finished: boolean; live: { download_speed: { mbps: number }; upload_speed: { mbps: number } } | null }`, `RqbitSessionStats { counters: { fetched_bytes: number; uploaded_bytes: number }; download_speed: { mbps }; upload_speed: { mbps } }`, `RqbitLimits { download_bps: number | null; upload_bps: number | null }`. Schemas use `.passthrough()`/loose objects so unknown fields don't fail parsing.
 - Produces (`rqbit.client.ts`): `createRqbitClient({ baseUrl: string; fetch?: typeof fetch })` returning `RqbitClient`:
@@ -132,21 +134,40 @@ test("HTTP 400 becomes EngineRequestError with rqbit's message", …); // status
 ### Task 2: State mapping and `LiveTorrent`
 
 **Files:**
+
 - Create: `apps/backend/src/engine/engine-state.ts`, `apps/backend/src/engine/live-torrent.ts`
 - Modify: `apps/backend/src/engine/engine.types.ts`
 - Test: `apps/backend/src/engine/engine-state.test.ts`, `apps/backend/src/engine/live-torrent.test.ts`
 
 **Interfaces:**
+
 - Consumes: `RqbitTorrentDetails`, `RqbitStats` (Task 1).
 - Produces (`engine.types.ts`):
   ```ts
-  export type EngineStateKind = "checking" | "downloading" | "stalled" | "seeding" | "paused" | "completed" | "error" | "metadata";
+  export type EngineStateKind =
+  	| "checking"
+  	| "downloading"
+  	| "stalled"
+  	| "seeding"
+  	| "paused"
+  	| "completed"
+  	| "error"
+  	| "metadata";
   export type TorrentMeta = { topicId: string | null; addedAt: Date | null };
   export type LiveTorrent = {
-    id: string; name: string; progress: number; size: number;
-    downloadSpeed: number; uploadSpeed: number; etaSeconds: number | null;
-    addedOn: number; savePath: string; stateKind: EngineStateKind; stateLabel: string;
-    topicId: string | null; error: string | null;
+  	id: string;
+  	name: string;
+  	progress: number;
+  	size: number;
+  	downloadSpeed: number;
+  	uploadSpeed: number;
+  	etaSeconds: number | null;
+  	addedOn: number;
+  	savePath: string;
+  	stateKind: EngineStateKind;
+  	stateLabel: string;
+  	topicId: string | null;
+  	error: string | null;
   };
   ```
 - Produces (`engine-state.ts`): `mibpsToBytes(mbps: number): number` (rounded integer), `STALL_AFTER_MS = 30_000`, `deriveStateKind(stats: RqbitStats | undefined, zeroSpeedSinceMs: number | null, nowMs: number): EngineStateKind`, `STATE_LABELS: Record<EngineStateKind, string>`.
@@ -167,17 +188,27 @@ Labels: checking «Проверка», downloading «Загрузка», stalled
 ### Task 3: `engine_torrent` / `engine_counters` tables and the counter accumulator
 
 **Files:**
+
 - Create: `apps/backend/src/db/engine/engine-torrent.schema.ts`, `apps/backend/src/db/engine/engine-counters.schema.ts`, `apps/backend/src/engine/transfer-counters.ts`, `apps/backend/src/engine/engine-torrent.repository.ts`
 - Modify: `apps/backend/src/db/schema.ts` (re-export)
 - Generated: `apps/backend/drizzle/<timestamp>_engine/…` via `bun run db:generate`
 - Test: `apps/backend/src/engine/transfer-counters.test.ts`
 
 **Interfaces:**
+
 - Produces (schema): `engine_torrent(info_hash text PK, topic_id text null, folder_preset_id text null, added_at timestamptz not null default now(), completed_at timestamptz null)`. No `tracker` column: it is derived from `topic_id` via `trackerSourceFromTopicId` (spec left columns to the builder). `engine_counters(id text PK = 'total', total_downloaded bigint, total_uploaded bigint, last_session_downloaded bigint, last_session_uploaded bigint, updated_at timestamptz)`. Use `bigint({ mode: "number" })`.
 - Produces (`transfer-counters.ts`):
   ```ts
-  export type CounterState = { totalDownloaded: number; totalUploaded: number; lastSessionDownloaded: number; lastSessionUploaded: number };
-  export function accumulateCounters(prev: CounterState, session: { downloaded: number; uploaded: number }): CounterState;
+  export type CounterState = {
+  	totalDownloaded: number;
+  	totalUploaded: number;
+  	lastSessionDownloaded: number;
+  	lastSessionUploaded: number;
+  };
+  export function accumulateCounters(
+  	prev: CounterState,
+  	session: { downloaded: number; uploaded: number },
+  ): CounterState;
   ```
   For each direction: `session ≥ last` → `total += session − last`; `session < last` (rqbit restarted) → `total += session`; then `last = session`.
 - Produces (repository): `createEngineTorrentRepository(db)` with `listMeta(): Promise<Map<string, TorrentMeta & { folderPresetId: string | null }>>`, `upsertMeta(hash, { topicId, folderPresetId, addedAt? })`, `deleteMeta(hashes: string[])`, `loadCounters(): Promise<CounterState | null>`, `saveCounters(state)`, `latestTransferSnapshot(): Promise<{ downloadedBytes; uploadedBytes } | null>` (reads `transfer_snapshots` ordered by `day desc`). Hashes are stored lowercase.
@@ -194,21 +225,38 @@ Labels: checking «Проверка», downloading «Загрузка», stalled
 ### Task 4: Downloads settings (root, presets, limits)
 
 **Files:**
+
 - Create: `apps/backend/src/settings/downloads-config.ts`
 - Modify: `apps/backend/src/utils/env.ts` (add `DOWNLOADS_DIR`, `RQBIT_BIN`, `RQBIT_API_PORT`, `RQBIT_LISTEN_PORT`, `RQBIT_STATE_DIR`), `apps/backend/src/settings/provider-config.ts` (+ `.live.ts`): `DOWNLOADS_PROVIDER = "downloads"`, `loadDownloads()`, `saveDownloads()`; `apps/backend/src/settings/settings.router.ts`: `settings.downloads.get/set`
 - Test: `apps/backend/src/settings/downloads-config.test.ts`, extend `apps/backend/src/utils/env.test.ts`
 
 **Interfaces:**
+
 - Produces:
   ```ts
   export type PresetKind = TitleKind | "other";
-  export type FolderPreset = { id: string; name: string; relativePath: string; kind: PresetKind };
-  export type DownloadsConfig = { presets: FolderPreset[]; limits: { downloadBps: number | null; uploadBps: number | null } };
+  export type FolderPreset = {
+  	id: string;
+  	name: string;
+  	relativePath: string;
+  	kind: PresetKind;
+  };
+  export type DownloadsConfig = {
+  	presets: FolderPreset[];
+  	limits: { downloadBps: number | null; uploadBps: number | null };
+  };
   export const DEFAULT_DOWNLOADS_CONFIG: DownloadsConfig; // presets «Фильмы»(id "films", path "films", kind "films"), «Сериалы»(id "series", path "series", kind "tv"); limits null/null
   export const downloadsConfigSchema; // zod; relativePath: trimmed, no leading "/", no ".." segment, non-empty
-  export function presetForKind(config: DownloadsConfig, kind: PresetKind): FolderPreset; // first preset of that kind, else first preset
+  export function presetForKind(
+  	config: DownloadsConfig,
+  	kind: PresetKind,
+  ): FolderPreset; // first preset of that kind, else first preset
   export function presetPath(root: string, preset: FolderPreset): string; // path.join(root, relativePath)
-  export function resolveOutputFolder(root: string, preset: FolderPreset, torrent: { name: string; isMultiFile: boolean }): string;
+  export function resolveOutputFolder(
+  	root: string,
+  	preset: FolderPreset,
+  	torrent: { name: string; isMultiFile: boolean },
+  ): string;
   ```
   `resolveOutputFolder`: single-file → `presetPath`; multi-file → `presetPath/<sanitized name>` (`/`, `\`, `:` and control chars → `_`; result must stay under `root`, otherwise throw). This matches qB's default layout, so auto-adds land where they land today.
 - Env defaults: `DOWNLOADS_DIR=/downloads`, `RQBIT_BIN=/usr/local/bin/rqbit`, `RQBIT_API_PORT=3030`, `RQBIT_LISTEN_PORT=6881`, `RQBIT_STATE_DIR=/data/rqbit`.
@@ -226,25 +274,45 @@ Labels: checking «Проверка», downloading «Загрузка», stalled
 ### Task 5: Supervisor
 
 **Files:**
+
 - Create: `apps/backend/src/engine/supervisor.ts`
 - Test: `apps/backend/src/engine/supervisor.test.ts`
 
 **Interfaces:**
+
 - Produces:
   ```ts
-  export type EngineStatus = { state: "starting" | "ready" | "unavailable"; error: string | null };
-  export type SupervisorDeps = {
-    binPath: string; args: string[];
-    spawn: (bin: string, args: string[]) => ChildHandle;   // ChildHandle = { exited: Promise<number>; kill(): void; lines: AsyncIterable<string> }
-    binExists: (bin: string) => Promise<boolean>;
-    ping: () => Promise<boolean>;
-    onReady: () => Promise<void>;                          // Task 6 re-applies limits here
-    sleep: (ms: number) => Promise<void>;
-    log: { info: (o: object, m: string) => void; warn: (o: object, m: string) => void; error: (o: object, m: string) => void };
+  export type EngineStatus = {
+  	state: "starting" | "ready" | "unavailable";
+  	error: string | null;
   };
-  export function backoffMs(attempt: number): number;      // 1000·2^attempt, max 60_000
-  export function rqbitArgs(o: { apiPort: number; listenPort: number; stateDir: string; downloadsDir: string }): string[];
-  export function createSupervisor(deps: SupervisorDeps): { start(): void; stop(): Promise<void>; status(): EngineStatus; onStatusChange(cb: (s: EngineStatus) => void): () => void };
+  export type SupervisorDeps = {
+  	binPath: string;
+  	args: string[];
+  	spawn: (bin: string, args: string[]) => ChildHandle; // ChildHandle = { exited: Promise<number>; kill(): void; lines: AsyncIterable<string> }
+  	binExists: (bin: string) => Promise<boolean>;
+  	ping: () => Promise<boolean>;
+  	onReady: () => Promise<void>; // Task 6 re-applies limits here
+  	sleep: (ms: number) => Promise<void>;
+  	log: {
+  		info: (o: object, m: string) => void;
+  		warn: (o: object, m: string) => void;
+  		error: (o: object, m: string) => void;
+  	};
+  };
+  export function backoffMs(attempt: number): number; // 1000·2^attempt, max 60_000
+  export function rqbitArgs(o: {
+  	apiPort: number;
+  	listenPort: number;
+  	stateDir: string;
+  	downloadsDir: string;
+  }): string[];
+  export function createSupervisor(deps: SupervisorDeps): {
+  	start(): void;
+  	stop(): Promise<void>;
+  	status(): EngineStatus;
+  	onStatusChange(cb: (s: EngineStatus) => void): () => void;
+  };
   ```
 - `rqbitArgs` → `["--http-api-listen-addr", "127.0.0.1:<apiPort>", "--listen-port", "<listenPort>", "--disable-upnp-port-forward", "server", "start", "--persistence-location", "<stateDir>/session", "<downloadsDir>"]`. Global flags go before `server start`; confirm against `rqbit --help` / `rqbit server start --help` of 9.1.0 when the binary is available and adjust only the flag spelling.
 - Loop: binary missing → status `unavailable` with error `"rqbit binary not found: <path>"`, retry with backoff (lets dev install it without restarting). Spawn → poll `ping` every 250 ms up to 15 s → `ready`, reset attempt, call `onReady` (an `onReady` error is logged, not fatal) → await `exited` → `unavailable`, log exit code, sleep `backoffMs(attempt++)`, respawn. `stop()` sets a flag, kills the child, resolves after exit; no respawn after stop. Child stdout/stderr lines go to `log.info({ engine: "rqbit" }, line)`.
@@ -266,43 +334,70 @@ Labels: checking «Проверка», downloading «Загрузка», stalled
 ### Task 6: Engine port implementation
 
 **Files:**
+
 - Create: `apps/backend/src/engine/engine.ts`, `apps/backend/src/engine/orphan-sweeper.ts`
 - Modify: `apps/backend/src/engine/engine.types.ts`
 - Test: `apps/backend/src/engine/engine.test.ts`, `apps/backend/src/engine/orphan-sweeper.test.ts`
 
 **Interfaces:**
+
 - Consumes: `RqbitClient` (1), `toLiveTorrent`, `deriveStateKind` (2), repository + `accumulateCounters` (3), `DownloadsConfig` helpers (4), `EngineStatus` (5).
 - Produces (`engine.types.ts`):
   ```ts
-  export type TorrentSource = { kind: "bytes"; bytes: Uint8Array } | { kind: "magnet"; uri: string };
-  export type TorrentPreview = { infoHash: string; name: string; isMultiFile: boolean; totalBytes: number; files: { index: number; path: string[]; length: number }[] };
-  export type AddTorrentInput = {
-    source: TorrentSource;
-    target: { presetKind: PresetKind } | { outputFolder: string };   // outputFolder is absolute, used by migration and watch replace
-    topicId: string | null; onlyFiles?: number[]; paused?: boolean; addedAt?: Date;
+  export type TorrentSource =
+  	{ kind: "bytes"; bytes: Uint8Array } | { kind: "magnet"; uri: string };
+  export type TorrentPreview = {
+  	infoHash: string;
+  	name: string;
+  	isMultiFile: boolean;
+  	totalBytes: number;
+  	files: { index: number; path: string[]; length: number }[];
   };
-  export type TransferStats = { downloadedBytes: number; uploadedBytes: number; downloadSpeed: number; uploadSpeed: number; freeSpaceBytes: number | null };
-  export type SpeedLimits = { downloadBps: number | null; uploadBps: number | null };
+  export type AddTorrentInput = {
+  	source: TorrentSource;
+  	target: { presetKind: PresetKind } | { outputFolder: string }; // outputFolder is absolute, used by migration and watch replace
+  	topicId: string | null;
+  	onlyFiles?: number[];
+  	paused?: boolean;
+  	addedAt?: Date;
+  };
+  export type TransferStats = {
+  	downloadedBytes: number;
+  	uploadedBytes: number;
+  	downloadSpeed: number;
+  	uploadSpeed: number;
+  	freeSpaceBytes: number | null;
+  };
+  export type SpeedLimits = {
+  	downloadBps: number | null;
+  	uploadBps: number | null;
+  };
   export type Engine = {
-    status(): EngineStatus;
-    listTorrents(): Promise<LiveTorrent[]>;
-    previewTorrent(source: TorrentSource): Promise<TorrentPreview>;
-    addTorrent(input: AddTorrentInput): Promise<{ infoHash: string }>;
-    pause(hashes: string[] | "all"): Promise<void>;
-    resume(hashes: string[] | "all"): Promise<void>;
-    remove(hashes: string[], opts: { deleteFiles: boolean }): Promise<void>;
-    torrentStats(hash: string): Promise<{ state: RqbitStats["state"]; progressBytes: number; totalBytes: number; finished: boolean } | null>;
-    getTransferStats(): Promise<TransferStats>;
-    getFreeSpace(dir?: string): Promise<number | null>;
-    getLimits(): Promise<SpeedLimits>;
-    setLimits(l: SpeedLimits): Promise<void>;
-    applySavedLimits(): Promise<void>;   // passed to the supervisor as onReady
+  	status(): EngineStatus;
+  	listTorrents(): Promise<LiveTorrent[]>;
+  	previewTorrent(source: TorrentSource): Promise<TorrentPreview>;
+  	addTorrent(input: AddTorrentInput): Promise<{ infoHash: string }>;
+  	pause(hashes: string[] | "all"): Promise<void>;
+  	resume(hashes: string[] | "all"): Promise<void>;
+  	remove(hashes: string[], opts: { deleteFiles: boolean }): Promise<void>;
+  	torrentStats(hash: string): Promise<{
+  		state: RqbitStats["state"];
+  		progressBytes: number;
+  		totalBytes: number;
+  		finished: boolean;
+  	} | null>;
+  	getTransferStats(): Promise<TransferStats>;
+  	getFreeSpace(dir?: string): Promise<number | null>;
+  	getLimits(): Promise<SpeedLimits>;
+  	setLimits(l: SpeedLimits): Promise<void>;
+  	applySavedLimits(): Promise<void>; // passed to the supervisor as onReady
   };
   ```
 - Produces: `createEngine(deps: { client: RqbitClient; repo: EngineTorrentRepository; supervisorStatus: () => EngineStatus; loadDownloads: () => Promise<DownloadsConfig>; saveDownloads: (c) => Promise<void>; downloadsDir: string; statfs: (dir: string) => Promise<{ bavail: number; bsize: number }>; now: () => number }): Engine`.
 - Produces: `createOrphanSweeper({ minAbsentLists: 3, minReadyAgeMs: 300_000 })` with `observe(presentHashes: Set<string>, knownHashes: string[], readySinceMs: number, nowMs: number): string[]` → hashes safe to delete.
 
 Behaviour:
+
 - Every method except `status` throws `EngineUnavailableError` when `supervisorStatus().state !== "ready"`.
 - `listTorrents`: client list + `repo.listMeta()`, `toLiveTorrent` each; keeps a `Map<hash, zeroSpeedSinceMs>` for stall detection (set when live and download speed 0, cleared otherwise); passes the sweeper's result to `repo.deleteMeta`; sets `completed_at` the first time a torrent is `finished`.
 - `previewTorrent`: `client.add(body, { listOnly: true })`; `isMultiFile = files.length > 1 || files[0].components.length > 1`.
@@ -332,12 +427,14 @@ Behaviour:
 ### Task 7: Composition, poller, router, add-from-tracker
 
 **Files:**
+
 - Create: `apps/backend/src/engine/index.ts`, `apps/backend/src/engine/engine.router.ts`
 - Move (git mv, then edit): `qbittorent/qbittorent.poller.ts` → `engine/engine.poller.ts`; `qbittorent/add-from-tracker.ts` (+ test) → `engine/add-from-tracker.ts`
 - Modify: the app router file that mounts `qbittorentRouter` (find with `grep -rn qbittorentRouter apps/backend/src`), `apps/backend/src/index.ts` (start the supervisor after migrations; stop it on `SIGTERM`/`SIGINT`)
 - Test: `apps/backend/src/engine/add-from-tracker.test.ts` (updated), `apps/backend/src/engine/engine.router.test.ts`
 
 **Interfaces:**
+
 - Consumes: `createEngine` (6), `createSupervisor`, `rqbitArgs` (5), env (4).
 - Produces (`engine/index.ts`): `export const engine: Engine`, `export function startEngine(): void`, `export function stopEngine(): Promise<void>`, `export const addFromTracker: (torrentFileUrl: string, kind: TitleKind, topicId: string | null) => Promise<void>`, `export function onEngineStatus(cb)`. Real spawn uses `Bun.spawn` with `stdout/stderr: "pipe"`.
 - Produces (`add-from-tracker.ts`): `createAddFromTracker({ fetchTorrentFile, addTorrent: Engine["addTorrent"] })` → `addFromTracker(url, kind, topicId)` calls `addTorrent({ source: { kind: "bytes", bytes }, target: { presetKind: kind }, topicId })`. The `loadConfig`/`AddFromTrackerPreconditionError` path for "qB not configured" goes away (presets always exist); `AddFromTrackerGatewayError` and the URL allow-list stay.
@@ -355,12 +452,14 @@ Behaviour:
 ### Task 8: Rewire title, watch and home through the port; delete qB code
 
 **Files:**
+
 - Modify: `title/topic-tag.ts`, `title/title.types.ts`, `title/title.ts`, `title/waiting-search.ts`, `title/watchlist.ts`, `title/index.ts`, `title/watch/index.ts`, `title/watch/check-topic-now.ts`, `home/index.ts`, `home/transfer-history.ts`, `settings/settings.router.ts` (drop `providers.qbittorrent.set/test`; keep `get` until Task 12 removes it)
 - Rename: `title/watch/replace-torrent-in-qb.ts` → `replace-torrent.ts`, `title/watch/sync-watches-from-qb.ts` → `sync-watches-from-engine.ts` (+ tests)
 - Delete: `qbittorent/` except `qbittorent.client.ts` + `qbittorent.types.ts`, which are moved to `qb-migration/qb.client.ts` / `qb-migration/qb.types.ts` in this task (only the functions Task 11 needs: `getTorrents`, torrent files, export, pause, delete without files; `loadQbittorrentConfig` stays in settings)
 - Tests: every `*.test.ts` under `title/` and `home/` that fakes qB torrents
 
 **Interfaces:**
+
 - Consumes: `engine` + `addFromTracker` from `engine/index.ts`, `LiveTorrent`, `Engine`.
 - Changes:
   - `TaggedLiveTorrent` / `TaggedQbTorrent` → `TopicLiveTorrent = { hash; progress; stateKind: EngineStateKind; stateLabel; downloadSpeed; etaSeconds: number | null; topicId: string | null }`; `TopicTransfer.etaSeconds: number | null`.
@@ -387,11 +486,13 @@ Behaviour:
 ### Task 9: Frontend parity on the engine
 
 **Files:**
+
 - Modify: `apps/frontend/src/features/torrents/transfers-page.tsx`, `features/search/download-torrent-dialog.tsx`, `features/home/home-page.tsx`, `features/home/transfer-stats-widget.tsx`, `shared/lib/trpc-subscription.ts`, `shared/lib/transfer-status.ts`, `shared/i18n/locales/ru.json`, `shared/i18n/locales/en.json`, `features/settings/downloads-settings.tsx`, `routes/settings.tsx`
 - Create: `features/torrents/engine-banner.tsx`, `features/torrents/global-limit-control.tsx`
 - Test: `apps/frontend/src/shared/lib/transfer-status.test.ts`
 
 **Interfaces:**
+
 - Consumes: tRPC `engine.*` (7), `settings.downloads.get/set` (4).
 - Changes:
   - `trpc.qbittorent.*` → `trpc.engine.*` at every call site; `trpc.settings.providers.qbittorrent.get` "is configured" checks → `trpc.engine.status` (`ready`).
@@ -412,10 +513,12 @@ Behaviour:
 ### Task 10: Docker image, compose, release note
 
 **Files:**
+
 - Modify: `Dockerfile`, `docker/docker-compose.yml`, `.env.example` (if present), deploy docs that list env vars (find with `grep -rln "BYPARR_URL" docs README.md`)
 - Create: `changes/unreleased/<YYYYMMDD-HHMMSS>-rqbit-engine.md`
 
 **Interfaces:**
+
 - Dockerfile: new stage `FROM alpine:3 AS rqbit` with `ARG RQBIT_VERSION=9.1.0` and `ARG RQBIT_SHA256=<value>`; `wget -O /rqbit https://github.com/ikatson/rqbit/releases/download/v${RQBIT_VERSION}/rqbit-linux-amd64 && echo "${RQBIT_SHA256}  /rqbit" | sha256sum -c - && chmod +x /rqbit`. Runtime: `COPY --from=rqbit /rqbit /usr/local/bin/rqbit`, `EXPOSE 6881/tcp 6881/udp`. Get the sha256 by downloading the asset once and running `shasum -a 256`; check the release page in case it publishes checksums. Add a `# renovate: datasource=github-releases depName=ikatson/rqbit` comment on the version ARG.
 - Compose (`app` service): `ports: ["6881:6881/tcp", "6881:6881/udp"]`; volumes `${DOWNLOADS_HOST_DIR:-./downloads}:/downloads` and `rqbit-state:/data/rqbit`; env `DOWNLOADS_DIR=/downloads`.
 - Release note (`type: feature`, Russian, user-facing): the torrent client is built in; qBittorrent is no longer needed after the migration in Settings → Загрузки; **compose change required**: publish 6881 TCP/UDP and mount the library root (the same host folder qB uses) at `/downloads`, plus the `rqbit-state` volume.
@@ -431,29 +534,70 @@ Behaviour:
 ### Task 11: qBittorrent migration backend
 
 **Files:**
+
 - Create: `apps/backend/src/qb-migration/plan-migration.ts`, `migration-runner.ts`, `qb-migration.router.ts`, `index.ts`
 - Modify: `qb-migration/qb.client.ts` (from Task 8): add `getTorrentFiles(hash)` → `/api/v2/torrents/files?hash=` (index, priority), `exportTorrent(hash): Promise<Uint8Array>` → `/api/v2/torrents/export?hash=`; the app router (mount `qbMigration`); `settings/provider-config.ts` (`deleteQbittorrent()`)
 - Test: `apps/backend/src/qb-migration/plan-migration.test.ts`, `apps/backend/src/qb-migration/migration-runner.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Engine` (6) — `addTorrent` with `target: { outputFolder }`, `paused: true`, `topicId`, `addedAt`, `onlyFiles`; `torrentStats`, `resume`, `remove`; `extractTopicIdFromTags` (moved in Task 8); `DownloadsConfig` (4).
 - Produces (`plan-migration.ts`):
   ```ts
-  export type PathMapping = { from: string; to: string };   // qB path prefix → absolute path under DOWNLOADS_DIR
-  export type QbItem = { hash: string; name: string; savePath: string; contentPath: string; isMultiFile: boolean; addedOn: number; tags: string; skippedFiles: number[]; fileCount: number };
-  export type PlannedItem = QbItem & { topicId: string | null; outputFolder: string | null; checkPath: string | null;
-    status: "ready" | "no_mapping" | "already_in_engine" };
-  export function defaultMappings(qb: { filmsPath: string; seriesPath: string }, root: string, cfg: DownloadsConfig): PathMapping[]; // filmsPath → films preset path, seriesPath → tv preset path
+  export type PathMapping = { from: string; to: string }; // qB path prefix → absolute path under DOWNLOADS_DIR
+  export type QbItem = {
+  	hash: string;
+  	name: string;
+  	savePath: string;
+  	contentPath: string;
+  	isMultiFile: boolean;
+  	addedOn: number;
+  	tags: string;
+  	skippedFiles: number[];
+  	fileCount: number;
+  };
+  export type PlannedItem = QbItem & {
+  	topicId: string | null;
+  	outputFolder: string | null;
+  	checkPath: string | null;
+  	status: "ready" | "no_mapping" | "already_in_engine";
+  };
+  export function defaultMappings(
+  	qb: { filmsPath: string; seriesPath: string },
+  	root: string,
+  	cfg: DownloadsConfig,
+  ): PathMapping[]; // filmsPath → films preset path, seriesPath → tv preset path
   export function mapPath(p: string, mappings: PathMapping[]): string | null; // longest matching prefix, compared by path segments, trailing "/" ignored
-  export function planMigration(items: QbItem[], mappings: PathMapping[], engineHashes: Set<string>): PlannedItem[];
+  export function planMigration(
+  	items: QbItem[],
+  	mappings: PathMapping[],
+  	engineHashes: Set<string>,
+  ): PlannedItem[];
   ```
   `outputFolder` = mapped `contentPath` for multi-file torrents, mapped `dirname(contentPath)` for single-file (rqbit writes `output_folder/<components>` without the torrent name; qB's `content_path` is the real root folder). `checkPath` = mapped `contentPath`. `onlyFiles` = all indices minus `skippedFiles` (qB priority 0); omitted when nothing is skipped.
 - Produces (`migration-runner.ts`): `createMigrationRunner(deps: { qb: QbClient; engine: Engine; pathExists: (p: string) => Promise<boolean>; sleep; now })` with `run(items: PlannedItem[]): void` (one job at a time; a second `run` while running throws), `status(): MigrationStatus`, `removeFromQb(hashes: string[]): Promise<void>` (deletes keeping files).
+
   ```ts
-  export type MigrationItemResult = { hash: string; name: string;
-    status: "pending" | "running" | "done" | "partial" | "missing" | "failed" | "skipped"; foundPercent: number | null; error: string | null };
-  export type MigrationStatus = { running: boolean; items: MigrationItemResult[] };
+  export type MigrationItemResult = {
+  	hash: string;
+  	name: string;
+  	status:
+  		| "pending"
+  		| "running"
+  		| "done"
+  		| "partial"
+  		| "missing"
+  		| "failed"
+  		| "skipped";
+  	foundPercent: number | null;
+  	error: string | null;
+  };
+  export type MigrationStatus = {
+  	running: boolean;
+  	items: MigrationItemResult[];
+  };
   ```
+
   Per item, sequentially:
   1. skip `no_mapping` / `already_in_engine` → `skipped`;
   2. `pathExists(checkPath)` false → `missing` (**not added**);
@@ -464,6 +608,7 @@ Behaviour:
   7. `progressBytes === totalBytes` → `engine.resume([hash])`, `done`; otherwise `partial` with `foundPercent = floor(progress/total·100)`, left paused.
 
   Any thrown error → `failed` with the message; the run continues with the next item.
+
 - Produces (router `qbMigration`): `scan` (query → `{ configured: boolean; mappings: PathMapping[]; items: PlannedItem[] }`; `configured: false` when no qB settings), `plan({ mappings })` (re-plan with edited mappings), `run({ mappings, hashes })`, `status`, `removeFromQb({ hashes })`, `finish` (deletes the `qbittorrent` provider row). Scan maps qB `NotConfigured`/network errors to `BAD_GATEWAY` with the message.
 
 - [ ] **Step 1: Write the failing tests**
@@ -485,10 +630,12 @@ Behaviour:
 ### Task 12: Migration wizard UI
 
 **Files:**
+
 - Create: `apps/frontend/src/features/settings/qb-migration-wizard.tsx`
 - Modify: `features/settings/downloads-settings.tsx` (show the wizard section while `qbMigration.scan` says `configured: true`), i18n `ru.json`/`en.json`; backend `settings.router.ts` (remove the leftover `providers.qbittorrent` routes and their `provider-config` getters/setters, except `loadQbittorrentConfig` and `deleteQbittorrent` used by `qb-migration`)
 
 **Interfaces:**
+
 - Consumes: tRPC `qbMigration.*` (11), `engine.resume/delete` (7).
 - Copy and steps (section title «Перенос из qBittorrent»):
   1. «Найдено N торрентов в qBittorrent». Mapping table «Путь в qBittorrent → Папка в brotracker» (prefilled, editable, «＋ Добавить сопоставление»); the item list shows per-row plan status (`no_mapping` «нет сопоставления пути», `already_in_engine` «уже перенесён»). Checkboxes to include items (ready ones checked by default). Button «Перенести (N)».

@@ -62,24 +62,24 @@ a later, separate decision.
 
 ### What rqbit 9.1.0 does (verified in source, `crates/librqbit`)
 
-| Need | rqbit |
-|---|---|
-| Add .torrent bytes / magnet | `POST /torrents` |
-| Preview files before adding | `list_only` option; `POST /torrents/resolve_magnet` for magnets |
-| Choose save folder | `output_folder` / `sub_folder` at add time |
-| Choose files | `only_files` at add; `POST /torrents/{id}/update_only_files` at runtime |
-| First + last piece of each file first | always on (`FileInfo::iter_piece_priorities`: first, last, then in order) |
-| Sequential order | effectively the default piece order within a file; no toggle |
-| Global speed limit | `GET/POST /torrents/limits`, changeable at runtime |
-| Per-torrent speed limit | only at add (`AddTorrentOptions.ratelimits`); not changeable; **not persisted** across restarts (`SerializedTorrent` stores only info hash, trackers, output folder, only_files, paused) |
-| Pause / start / forget / delete | `/torrents/{id}/pause`, `/start`, `/forget`, `/delete` |
-| Stats | `/torrents/{id}/stats/v1` (state, file_progress, progress/uploaded/total bytes, live speeds/peers), `/stats` |
-| Peers | `/torrents/{id}/peer_stats` |
-| Streaming with Range | `/torrents/{id}/stream/{file_idx}`; prioritises pieces being read |
-| Playlists | `/torrents/{id}/playlist`, `/torrents/playlist` (m3u) |
-| Persistence / fastresume | yes (JSON in a session dir) |
-| Tags, categories, per-file priority, ratio/time seeding limits, free disk space | **no** |
-| Prebuilt static Linux binaries | `rqbit-linux-amd64`, `rqbit-linux-arm64`, `rqbit-linux-arm-v7` in GitHub releases |
+| Need                                                                            | rqbit                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add .torrent bytes / magnet                                                     | `POST /torrents`                                                                                                                                                                         |
+| Preview files before adding                                                     | `list_only` option; `POST /torrents/resolve_magnet` for magnets                                                                                                                          |
+| Choose save folder                                                              | `output_folder` / `sub_folder` at add time                                                                                                                                               |
+| Choose files                                                                    | `only_files` at add; `POST /torrents/{id}/update_only_files` at runtime                                                                                                                  |
+| First + last piece of each file first                                           | always on (`FileInfo::iter_piece_priorities`: first, last, then in order)                                                                                                                |
+| Sequential order                                                                | effectively the default piece order within a file; no toggle                                                                                                                             |
+| Global speed limit                                                              | `GET/POST /torrents/limits`, changeable at runtime                                                                                                                                       |
+| Per-torrent speed limit                                                         | only at add (`AddTorrentOptions.ratelimits`); not changeable; **not persisted** across restarts (`SerializedTorrent` stores only info hash, trackers, output folder, only_files, paused) |
+| Pause / start / forget / delete                                                 | `/torrents/{id}/pause`, `/start`, `/forget`, `/delete`                                                                                                                                   |
+| Stats                                                                           | `/torrents/{id}/stats/v1` (state, file_progress, progress/uploaded/total bytes, live speeds/peers), `/stats`                                                                             |
+| Peers                                                                           | `/torrents/{id}/peer_stats`                                                                                                                                                              |
+| Streaming with Range                                                            | `/torrents/{id}/stream/{file_idx}`; prioritises pieces being read                                                                                                                        |
+| Playlists                                                                       | `/torrents/{id}/playlist`, `/torrents/playlist` (m3u)                                                                                                                                    |
+| Persistence / fastresume                                                        | yes (JSON in a session dir)                                                                                                                                                              |
+| Tags, categories, per-file priority, ratio/time seeding limits, free disk space | **no**                                                                                                                                                                                   |
+| Prebuilt static Linux binaries                                                  | `rqbit-linux-amd64`, `rqbit-linux-arm64`, `rqbit-linux-arm-v7` in GitHub releases                                                                                                        |
 
 ### Project constraints
 
@@ -133,7 +133,7 @@ New adapter module `apps/backend/src/engine/` replacing `qbittorent/`:
   live speeds: `checking`, `downloading`, `stalled`, `seeding`, `paused`, `completed` (paused and
   finished), `error`, `metadata` (magnet resolving).
 - **Our metadata table** (`engine_torrent`), primary key `info_hash` (lowercase v1 hex), columns
-  (*builder's call on types/indices*): `tracker` (rutracker / kinozal / null for manual adds),
+  (_builder's call on types/indices_): `tracker` (rutracker / kinozal / null for manual adds),
   `topic_id` (what qB tags held; nullable), `folder_preset_id` (nullable), `relative_path` (subfolder
   under the preset), `added_at`, `completed_at`, cumulative `downloaded_bytes` / `uploaded_bytes`
   (only if rqbit counters reset on restart — builder to verify), seeding-rule fields (phase 4:
@@ -147,7 +147,7 @@ New adapter module `apps/backend/src/engine/` replacing `qbittorent/`:
   moves from tags to `engine_torrent.topic_id`. No new link table.
 - **Free space** via `statfs` on each preset's folder from Bun (rqbit doesn't report it); shown per
   preset (they may be different mounts). Home's single "free space" figure uses the download root.
-- **Ports and failure mode** (*my call*): rqbit API port from env `RQBIT_API_PORT` (default `3030`),
+- **Ports and failure mode** (_my call_): rqbit API port from env `RQBIT_API_PORT` (default `3030`),
   bound to `127.0.0.1`; BitTorrent listen port from env `RQBIT_LISTEN_PORT` (default `6881`). If rqbit
   can't start or dies, the backend keeps serving: engine-backed endpoints return a typed
   "engine unavailable" error (the role `QbittorrentNotConfiguredError` plays today), the UI shows a
@@ -167,7 +167,7 @@ Settings → «Загрузки» replaces qB URL/API key/films path/series path
 - **Folder presets**: name, relative path, which Title kind uses it by default (film / series /
   other). Defaults: «Фильмы», «Сериалы».
 - **Subfolder template** per preset, e.g. `{title} ({year})`, filled from the Title linked in the add
-  dialog (*my call*): no Title → the torrent's own name; no year → the `({year})` part is dropped;
+  dialog (_my call_): no Title → the torrent's own name; no year → the `({year})` part is dropped;
   characters invalid in paths are replaced. The resulting subfolder is always editable before adding.
 
 Auto-add from watch/title page uses the preset for the Title's kind, as filmsPath/seriesPath do today.
@@ -237,12 +237,13 @@ the side panel.
 ### Side panel
 
 Header: name, linked Title, folder. Tabs:
+
 - **Файлы**: tree with checkboxes (runtime `update_only_files`), per-file progress, ▶ per playable
   file, quick filters.
 - **Пиры**: from `peer_stats`.
 - **Трекеры**: tracker list and status as far as rqbit exposes it.
 - **Общее**: info hash, path, added date, size, ratio, seeding rule (phase 4), source topic link.
-Actions: pause/resume, m3u, «Удалить…».
+  Actions: pause/resume, m3u, «Удалить…».
 
 ### Delete dialog
 
@@ -270,7 +271,7 @@ migrating).
    failures. Each torrent is paused in qB before rqbit starts it (same files on the same disk); at
    the end the wizard offers to remove them from qB (keeping files). After migration, qB settings are
    deleted.
-   *My call:* every torrent is added **paused** first; after rqbit's check, torrents whose data was
+   _My call:_ every torrent is added **paused** first; after rqbit's check, torrents whose data was
    found are started, and ones with missing or partial data stay paused and are listed in the wizard
    («данные не найдены / найдено N %») for the user to start or drop. qB file selection
    (priority 0 = skipped) maps to `only_files`.
