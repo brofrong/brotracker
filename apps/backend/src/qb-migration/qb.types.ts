@@ -68,3 +68,15 @@ export type QbittorrentTorrent = {
 	uploaded_session: number;
 	upspeed: number;
 };
+
+/** One file inside a torrent, from `GET /torrents/files?hash=`. `priority: 0` means skipped. */
+export type QbittorrentTorrentFile = {
+	index: number;
+	name: string;
+	size: number;
+	progress: number;
+	priority: number;
+	is_seed?: boolean;
+	piece_range: number[];
+	availability: number;
+};

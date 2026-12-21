@@ -16,6 +16,9 @@ function memoryStore(
 		save: async (provider, config) => {
 			data[provider] = config;
 		},
+		delete: async (provider) => {
+			delete data[provider];
+		},
 	};
 }
 
@@ -285,6 +288,24 @@ describe("provider-config qbittorrent", () => {
 			apiKey: "old-key",
 			filmsPath: "/movies",
 			seriesPath: "/tv",
+		});
+	});
+
+	test("deleteQbittorrent removes the stored row", async () => {
+		const store = memoryStore({
+			qbittorrent: { url: "http://qb:8080", apiKey: "key" },
+		});
+		const providers = createProviderConfig(store);
+
+		await providers.deleteQbittorrent();
+
+		expect(store.data.qbittorrent).toBeUndefined();
+		await expect(providers.getQbittorrent()).resolves.toEqual({
+			url: "",
+			apiKey: "",
+			filmsPath: "",
+			seriesPath: "",
+			isConfigured: false,
 		});
 	});
 });

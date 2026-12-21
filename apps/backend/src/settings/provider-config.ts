@@ -33,6 +33,7 @@ export class MissingSecretError extends Error {
 export type ProviderStore = {
 	load: (provider: string) => Promise<unknown | null>;
 	save: (provider: string, config: unknown) => Promise<void>;
+	delete: (provider: string) => Promise<void>;
 };
 
 export type RutrackerPublic = {
@@ -527,6 +528,11 @@ export function createProviderConfig(store: ProviderStore) {
 			const config = downloadsConfigSchema.parse(input);
 			await store.save(DOWNLOADS_PROVIDER, config);
 			return config;
+		},
+
+		/** Called once the qB -> engine migration wizard finishes; qB is no longer used after this. */
+		deleteQbittorrent: async (): Promise<void> => {
+			await store.delete(QBITTORRENT_PROVIDER);
 		},
 	};
 }

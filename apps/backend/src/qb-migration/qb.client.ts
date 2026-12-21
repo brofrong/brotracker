@@ -1,5 +1,5 @@
 import { loadQbittorrentConfig } from "../settings/qbittorrent-config";
-import type { QbittorrentTorrent } from "./qb.types";
+import type { QbittorrentTorrent, QbittorrentTorrentFile } from "./qb.types";
 
 /**
  * Minimal qBittorrent HTTP client kept only for the R1 -> rqbit migration
@@ -45,6 +45,23 @@ async function qbittorrentRequest(
 export async function getTorrents(): Promise<QbittorrentTorrent[]> {
 	const response = await qbittorrentRequest("/torrents/info");
 	return response.json() as Promise<QbittorrentTorrent[]>;
+}
+
+export async function getTorrentFiles(
+	hash: string,
+): Promise<QbittorrentTorrentFile[]> {
+	const response = await qbittorrentRequest(
+		`/torrents/files?hash=${encodeURIComponent(hash)}`,
+	);
+	return response.json() as Promise<QbittorrentTorrentFile[]>;
+}
+
+/** The raw `.torrent` file bytes, straight from qB (used to add it to the engine). */
+export async function exportTorrent(hash: string): Promise<Uint8Array> {
+	const response = await qbittorrentRequest(
+		`/torrents/export?hash=${encodeURIComponent(hash)}`,
+	);
+	return new Uint8Array(await response.arrayBuffer());
 }
 
 function torrentHashesBody(

@@ -27,6 +27,11 @@ export const dbProviderStore: ProviderStore = {
 				set: { config, updatedAt: now },
 			});
 	},
+	delete: async (provider) => {
+		await db
+			.delete(providerSettings)
+			.where(eq(providerSettings.provider, provider));
+	},
 };
 
 export const providerConfig = createProviderConfig(dbProviderStore);
@@ -46,6 +51,11 @@ export async function loadRutorConfig() {
 
 export async function loadQbittorrentConfig() {
 	return providerConfig.loadQbittorrent();
+}
+
+/** Deletes the `qbittorrent` provider row; called once the migration wizard finishes. */
+export async function deleteQbittorrent() {
+	return providerConfig.deleteQbittorrent();
 }
 
 export async function loadTmdbConfig() {
