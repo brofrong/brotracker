@@ -1,3 +1,7 @@
+import type { PresetKind } from "../settings/downloads-config";
+import type { RqbitStats } from "./rqbit.types";
+import type { EngineStatus } from "./supervisor";
+
 export type EngineStateKind =
 	| "checking"
 	| "downloading"
@@ -44,3 +48,57 @@ export class EngineRequestError extends Error {
 		this.status = status;
 	}
 }
+
+export type TorrentSource =
+	{ kind: "bytes"; bytes: Uint8Array } | { kind: "magnet"; uri: string };
+
+export type TorrentPreview = {
+	infoHash: string;
+	name: string;
+	isMultiFile: boolean;
+	totalBytes: number;
+	files: { index: number; path: string[]; length: number }[];
+};
+
+export type AddTorrentInput = {
+	source: TorrentSource;
+	target: { presetKind: PresetKind } | { outputFolder: string }; // outputFolder is absolute, used by migration and watch replace
+	topicId: string | null;
+	onlyFiles?: number[];
+	paused?: boolean;
+	addedAt?: Date;
+};
+
+export type TransferStats = {
+	downloadedBytes: number;
+	uploadedBytes: number;
+	downloadSpeed: number;
+	uploadSpeed: number;
+	freeSpaceBytes: number | null;
+};
+
+export type SpeedLimits = {
+	downloadBps: number | null;
+	uploadBps: number | null;
+};
+
+export type Engine = {
+	status(): EngineStatus;
+	listTorrents(): Promise<LiveTorrent[]>;
+	previewTorrent(source: TorrentSource): Promise<TorrentPreview>;
+	addTorrent(input: AddTorrentInput): Promise<{ infoHash: string }>;
+	pause(hashes: string[] | "all"): Promise<void>;
+	resume(hashes: string[] | "all"): Promise<void>;
+	remove(hashes: string[], opts: { deleteFiles: boolean }): Promise<void>;
+	torrentStats(hash: string): Promise<{
+		state: RqbitStats["state"];
+		progressBytes: number;
+		totalBytes: number;
+		finished: boolean;
+	} | null>;
+	getTransferStats(): Promise<TransferStats>;
+	getFreeSpace(dir?: string): Promise<number | null>;
+	getLimits(): Promise<SpeedLimits>;
+	setLimits(l: SpeedLimits): Promise<void>;
+	applySavedLimits(): Promise<void>;
+};
