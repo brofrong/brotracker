@@ -65,6 +65,12 @@ function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+type ReadyOutcome =
+	| { kind: "ready" }
+	| { kind: "timeout" }
+	| { kind: "exited"; exitCode: number }
+	| { kind: "stopped" };
+
 /**
  * Supervises one rqbit child process: spawns it, waits for it to answer pings, calls `onReady`,
  * and respawns with exponential backoff whenever the binary is missing, it never becomes ready,
@@ -82,6 +88,10 @@ export function createSupervisor(deps: SupervisorDeps): {
 	let attempt = 0;
 	let child: ChildHandle | null = null;
 	let loopPromise: Promise<void> | null = null;
+	// Resolved the instant stop() is called, so an in-flight sleep (backoff or ready-poll) wakes
+	// up immediately instead of waiting out its full delay.
+	let stopSignal: Promise<void> | null = null;
+	let resolveStopSignal: (() => void) | null = null;
 	const listeners = new Set<(s: EngineStatus) => void>();
 
 	function setStatus(next: EngineStatus): void {
@@ -102,48 +112,138 @@ export function createSupervisor(deps: SupervisorDeps): {
 		}
 	}
 
-	/** Polls `ping` every READY_POLL_MS up to READY_TIMEOUT_MS. */
-	async function waitUntilReady(): Promise<boolean> {
-		const maxTries = Math.ceil(READY_TIMEOUT_MS / READY_POLL_MS);
-		for (let i = 0; i < maxTries; i++) {
-			if (await deps.ping()) {
-				return true;
-			}
-			await deps.sleep(READY_POLL_MS);
+	async function interruptibleSleep(ms: number): Promise<void> {
+		if (!stopSignal) {
+			await deps.sleep(ms);
+			return;
 		}
-		return false;
+		await Promise.race([deps.sleep(ms), stopSignal]);
 	}
 
 	async function backoffAndWait(): Promise<void> {
-		await deps.sleep(backoffMs(attempt));
+		await interruptibleSleep(backoffMs(attempt));
 		attempt += 1;
+	}
+
+	/**
+	 * Polls `ping` every READY_POLL_MS up to READY_TIMEOUT_MS, racing each poll against the
+	 * child dying first (so a pre-ready crash is caught instead of polling out the full timeout)
+	 * and checking `stopped` so a stop() during the poll doesn't wait it out either.
+	 */
+	async function waitUntilReady(handle: ChildHandle): Promise<ReadyOutcome> {
+		const maxTries = Math.ceil(READY_TIMEOUT_MS / READY_POLL_MS);
+		for (let i = 0; i < maxTries; i++) {
+			if (stopped) {
+				return { kind: "stopped" };
+			}
+
+			const result = await Promise.race([
+				deps.ping().then((ok) => ({ kind: "ping" as const, ok })),
+				handle.exited.then((exitCode) => ({
+					kind: "exited" as const,
+					exitCode,
+				})),
+			]);
+
+			if (result.kind === "exited") {
+				return { kind: "exited", exitCode: result.exitCode };
+			}
+			if (result.ok) {
+				return { kind: "ready" };
+			}
+			if (stopped) {
+				return { kind: "stopped" };
+			}
+
+			await interruptibleSleep(READY_POLL_MS);
+		}
+		return stopped ? { kind: "stopped" } : { kind: "timeout" };
 	}
 
 	async function runLoop(): Promise<void> {
 		while (!stopped) {
-			const exists = await deps.binExists(deps.binPath);
+			let exists: boolean;
+			try {
+				exists = await deps.binExists(deps.binPath);
+			} catch (error) {
+				const message = `rqbit binExists check failed: ${errorMessage(error)}`;
+				deps.log.warn({ engine: "rqbit" }, message);
+				setStatus({ state: "unavailable", error: message });
+				await backoffAndWait();
+				continue;
+			}
+
+			if (stopped) {
+				break;
+			}
+
 			if (!exists) {
-				const error = `rqbit binary not found: ${deps.binPath}`;
-				deps.log.warn({ engine: "rqbit", binPath: deps.binPath }, error);
-				setStatus({ state: "unavailable", error });
+				const message = `rqbit binary not found: ${deps.binPath}`;
+				deps.log.warn({ engine: "rqbit", binPath: deps.binPath }, message);
+				setStatus({ state: "unavailable", error: message });
 				await backoffAndWait();
 				continue;
 			}
 
 			setStatus({ state: "starting", error: null });
-			const handle = deps.spawn(deps.binPath, deps.args);
+
+			let handle: ChildHandle;
+			try {
+				handle = deps.spawn(deps.binPath, deps.args);
+			} catch (error) {
+				const message = `rqbit spawn failed: ${errorMessage(error)}`;
+				deps.log.warn({ engine: "rqbit" }, message);
+				setStatus({ state: "unavailable", error: message });
+				await backoffAndWait();
+				continue;
+			}
+
+			if (stopped) {
+				handle.kill();
+				break;
+			}
+
 			child = handle;
 			void pipeLines(handle);
 
-			const ready = await waitUntilReady();
-			if (!ready) {
+			const outcome = await waitUntilReady(handle);
+
+			if (outcome.kind === "stopped") {
 				handle.kill();
 				child = null;
-				const error = `rqbit did not become ready within ${READY_TIMEOUT_MS}ms`;
-				deps.log.warn({ engine: "rqbit" }, error);
-				setStatus({ state: "unavailable", error });
+				break;
+			}
+
+			if (outcome.kind === "exited") {
+				child = null;
+				deps.log.warn(
+					{ engine: "rqbit", exitCode: outcome.exitCode },
+					"rqbit exited before becoming ready",
+				);
+				setStatus({
+					state: "unavailable",
+					error: `rqbit exited with code ${outcome.exitCode} before becoming ready`,
+				});
 				await backoffAndWait();
 				continue;
+			}
+
+			if (outcome.kind === "timeout") {
+				handle.kill();
+				child = null;
+				const message = `rqbit did not become ready within ${READY_TIMEOUT_MS}ms`;
+				deps.log.warn({ engine: "rqbit" }, message);
+				setStatus({ state: "unavailable", error: message });
+				await backoffAndWait();
+				continue;
+			}
+
+			// outcome.kind === "ready" — but stop() may have landed in the gap between the
+			// winning ping resolving and us getting here, so onReady must still not run.
+			if (stopped) {
+				handle.kill();
+				child = null;
+				break;
 			}
 
 			attempt = 0;
@@ -181,6 +281,11 @@ export function createSupervisor(deps: SupervisorDeps): {
 			}
 			stopped = false;
 			attempt = 0;
+			let resolve!: () => void;
+			stopSignal = new Promise<void>((r) => {
+				resolve = r;
+			});
+			resolveStopSignal = resolve;
 			loopPromise = runLoop().catch((error) => {
 				deps.log.error(
 					{ engine: "rqbit", error: errorMessage(error) },
@@ -191,6 +296,7 @@ export function createSupervisor(deps: SupervisorDeps): {
 
 		async stop() {
 			stopped = true;
+			resolveStopSignal?.();
 			if (child) {
 				child.kill();
 			}
@@ -198,6 +304,8 @@ export function createSupervisor(deps: SupervisorDeps): {
 				await loopPromise;
 			}
 			loopPromise = null;
+			stopSignal = null;
+			resolveStopSignal = null;
 		},
 
 		status() {

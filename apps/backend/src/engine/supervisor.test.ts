@@ -55,7 +55,7 @@ function emptyLines(): AsyncIterable<string> {
 	};
 }
 
-/** A controllable fake `ChildHandle`: `exit(code)` resolves `exited`, `kill()` is recorded. */
+/** A controllable fake `ChildHandle`: `exit(code)` resolves `exited` by hand, `kill()` is recorded. */
 function fakeChild() {
 	const { promise, resolve } = deferred<number>();
 	const state = { killed: false };
@@ -69,9 +69,16 @@ function fakeChild() {
 	return { handle, exit: resolve, state };
 }
 
-/** Flushes pending microtasks so fake-promise chains (no real timers) settle before assertions. */
-async function flush(times = 30) {
+/** Flushes a fixed number of pending microtasks (no real timers) so fake-promise chains settle. */
+async function flush(times = 50) {
 	for (let i = 0; i < times; i++) {
+		await Promise.resolve();
+	}
+}
+
+/** Flushes microtasks until `predicate` is true or `maxTicks` is hit — robust to how many hops a chain needs. */
+async function flushUntil(predicate: () => boolean, maxTicks = 20_000) {
+	for (let i = 0; i < maxTicks && !predicate(); i++) {
 		await Promise.resolve();
 	}
 }
@@ -168,7 +175,7 @@ describe("createSupervisor", () => {
 		supervisor.onStatusChange((s) => statuses.push(s.state));
 
 		supervisor.start();
-		await flush();
+		await flushUntil(() => supervisor.status().state === "ready");
 
 		expect(statuses).toEqual(["starting", "ready"]);
 		expect(supervisor.status()).toEqual({ state: "ready", error: null });
@@ -199,12 +206,11 @@ describe("createSupervisor", () => {
 		const supervisor = createSupervisor(deps);
 
 		supervisor.start();
-		await flush();
-		expect(supervisor.status().state).toBe("ready");
+		await flushUntil(() => supervisor.status().state === "ready");
 		expect(onReadyCalls).toBe(1);
 
 		children[0]!.exit(1);
-		await flush();
+		await flushUntil(() => supervisor.status().state === "unavailable");
 		expect(supervisor.status()).toEqual({
 			state: "unavailable",
 			error: "rqbit exited with code 1",
@@ -212,9 +218,10 @@ describe("createSupervisor", () => {
 		expect(sleep.calls).toEqual([1000]);
 
 		sleep.resolveNextBackoff();
-		await flush();
+		await flushUntil(() => spawnCount >= 2);
 
 		expect(spawnCount).toBe(2);
+		await flushUntil(() => supervisor.status().state === "ready");
 		expect(supervisor.status()).toEqual({ state: "ready", error: null });
 		expect(onReadyCalls).toBe(2);
 	});
@@ -242,7 +249,7 @@ describe("createSupervisor", () => {
 		const supervisor = createSupervisor(deps);
 
 		supervisor.start();
-		await flush();
+		await flushUntil(() => supervisor.status().state === "ready");
 
 		expect(supervisor.status()).toEqual({ state: "ready", error: null });
 		expect(errors.length).toBe(1);
@@ -264,7 +271,7 @@ describe("createSupervisor", () => {
 		const supervisor = createSupervisor(deps);
 
 		supervisor.start();
-		await flush(400);
+		await flushUntil(() => supervisor.status().state === "unavailable");
 
 		expect(child.state.killed).toBe(true);
 		expect(supervisor.status().state).toBe("unavailable");
@@ -291,8 +298,7 @@ describe("createSupervisor", () => {
 		const supervisor = createSupervisor(deps);
 
 		supervisor.start();
-		await flush();
-		expect(supervisor.status().state).toBe("ready");
+		await flushUntil(() => supervisor.status().state === "ready");
 		expect(spawnCount).toBe(1);
 
 		const stopping = supervisor.stop();
@@ -301,5 +307,252 @@ describe("createSupervisor", () => {
 
 		expect(child.state.killed).toBe(true);
 		expect(spawnCount).toBe(1);
+	});
+
+	test("stop() during a pending binExists: no spawn, no onReady, stop still resolves", async () => {
+		const sleep = fakeSleep();
+		const binExistsGate = deferred<boolean>();
+		let spawnCount = 0;
+		let onReadyCalls = 0;
+		const deps: SupervisorDeps = {
+			binPath: "/usr/local/bin/rqbit",
+			args: [],
+			spawn: () => {
+				spawnCount += 1;
+				return fakeChild().handle;
+			},
+			binExists: () => binExistsGate.promise,
+			ping: async () => true,
+			onReady: async () => {
+				onReadyCalls += 1;
+			},
+			sleep: sleep.sleep,
+			log: fakeLog(),
+		};
+		const supervisor = createSupervisor(deps);
+
+		supervisor.start();
+		await flush();
+
+		const stopping = supervisor.stop();
+		binExistsGate.resolve(true);
+		await stopping;
+
+		expect(spawnCount).toBe(0);
+		expect(onReadyCalls).toBe(0);
+	});
+
+	test("stop() during ready polling ends promptly, without a timeout warning or backoff", async () => {
+		const sleep = fakeSleep();
+		const child = fakeChild();
+		let spawnCount = 0;
+		const warnMessages: string[] = [];
+		const deps: SupervisorDeps = {
+			binPath: "/usr/local/bin/rqbit",
+			args: [],
+			spawn: () => {
+				spawnCount += 1;
+				return child.handle;
+			},
+			binExists: async () => true,
+			ping: async () => false,
+			onReady: async () => {},
+			sleep: sleep.sleep,
+			log: {
+				info: () => {},
+				warn: (_o, m) => warnMessages.push(m),
+				error: () => {},
+			},
+		};
+		const supervisor = createSupervisor(deps);
+
+		supervisor.start();
+		await flushUntil(() => spawnCount >= 1);
+
+		const stopping = supervisor.stop();
+		await stopping;
+
+		expect(child.state.killed).toBe(true);
+		expect(spawnCount).toBe(1);
+		expect(sleep.backoffCalls()).toEqual([]);
+		expect(warnMessages.some((m) => m.includes("did not become ready"))).toBe(
+			false,
+		);
+	});
+
+	test("stop() during onReady: no respawn, winds down once exited resolves", async () => {
+		const sleep = fakeSleep();
+		const child = fakeChild();
+		const onReadyGate = deferred<void>();
+		let spawnCount = 0;
+		let onReadyCalls = 0;
+		const deps: SupervisorDeps = {
+			binPath: "/usr/local/bin/rqbit",
+			args: [],
+			spawn: () => {
+				spawnCount += 1;
+				return child.handle;
+			},
+			binExists: async () => true,
+			ping: async () => true,
+			onReady: () => {
+				onReadyCalls += 1;
+				return onReadyGate.promise;
+			},
+			sleep: sleep.sleep,
+			log: fakeLog(),
+		};
+		const supervisor = createSupervisor(deps);
+
+		supervisor.start();
+		await flushUntil(() => supervisor.status().state === "ready");
+		expect(onReadyCalls).toBe(1);
+
+		const stopping = supervisor.stop();
+		onReadyGate.resolve();
+		child.exit(0);
+		await stopping;
+
+		expect(child.state.killed).toBe(true);
+		expect(spawnCount).toBe(1);
+		expect(onReadyCalls).toBe(1);
+	});
+
+	test("child exits before becoming ready: exit code logged, unavailable, backs off", async () => {
+		const sleep = fakeSleep();
+		const child = fakeChild();
+		let spawnCount = 0;
+		const warnCalls: Array<{ o: object; m: string }> = [];
+		const deps: SupervisorDeps = {
+			binPath: "/usr/local/bin/rqbit",
+			args: [],
+			spawn: () => {
+				spawnCount += 1;
+				return child.handle;
+			},
+			binExists: async () => true,
+			// Never answers — the only way the ready-poll race can resolve is via handle.exited,
+			// so this deterministically exercises the "exit wins the race" path without
+			// depending on microtask-ordering between two already-resolved fakes.
+			ping: () => new Promise<boolean>(() => {}),
+			onReady: async () => {},
+			sleep: sleep.sleep,
+			log: {
+				info: () => {},
+				warn: (o, m) => warnCalls.push({ o, m }),
+				error: () => {},
+			},
+		};
+		const supervisor = createSupervisor(deps);
+
+		supervisor.start();
+		await flushUntil(() => spawnCount >= 1);
+		child.exit(7);
+		await flushUntil(() => supervisor.status().state === "unavailable");
+
+		expect(supervisor.status()).toEqual({
+			state: "unavailable",
+			error: "rqbit exited with code 7 before becoming ready",
+		});
+		expect(sleep.backoffCalls()).toEqual([1000]);
+		expect(
+			warnCalls.some(
+				(c) =>
+					c.m === "rqbit exited before becoming ready" &&
+					(c.o as { exitCode: number }).exitCode === 7,
+			),
+		).toBe(true);
+	});
+
+	test("binExists throwing is logged, goes unavailable, retried with backoff", async () => {
+		const sleep = fakeSleep();
+		let binExistsCalls = 0;
+		const deps: SupervisorDeps = {
+			binPath: "/usr/local/bin/rqbit",
+			args: [],
+			spawn: () => fakeChild().handle,
+			binExists: async () => {
+				binExistsCalls += 1;
+				throw new Error("fs exploded");
+			},
+			ping: async () => true,
+			onReady: async () => {},
+			sleep: sleep.sleep,
+			log: fakeLog(),
+		};
+		const supervisor = createSupervisor(deps);
+
+		supervisor.start();
+		await flush();
+		expect(supervisor.status().state).toBe("unavailable");
+		expect(sleep.backoffCalls()).toEqual([1000]);
+
+		sleep.resolveNextBackoff();
+		await flushUntil(() => binExistsCalls >= 2);
+		expect(sleep.backoffCalls()).toEqual([1000, 2000]);
+
+		const stopping = supervisor.stop();
+		sleep.resolveNextBackoff();
+		await stopping;
+	});
+
+	test("spawn throwing is logged, goes unavailable, retried with backoff", async () => {
+		const sleep = fakeSleep();
+		let spawnAttempts = 0;
+		const deps: SupervisorDeps = {
+			binPath: "/usr/local/bin/rqbit",
+			args: [],
+			spawn: () => {
+				spawnAttempts += 1;
+				throw new Error("ENOENT");
+			},
+			binExists: async () => true,
+			ping: async () => true,
+			onReady: async () => {},
+			sleep: sleep.sleep,
+			log: fakeLog(),
+		};
+		const supervisor = createSupervisor(deps);
+
+		supervisor.start();
+		await flush();
+		expect(supervisor.status().state).toBe("unavailable");
+		expect(sleep.backoffCalls()).toEqual([1000]);
+
+		sleep.resolveNextBackoff();
+		await flushUntil(() => spawnAttempts >= 2);
+		expect(sleep.backoffCalls()).toEqual([1000, 2000]);
+
+		const stopping = supervisor.stop();
+		sleep.resolveNextBackoff();
+		await stopping;
+	});
+
+	test("stop() during backoff resolves without waiting for the sleep", async () => {
+		const sleep = fakeSleep();
+		let spawnCount = 0;
+		const deps: SupervisorDeps = {
+			binPath: "/usr/local/bin/rqbit",
+			args: [],
+			spawn: () => {
+				spawnCount += 1;
+				return fakeChild().handle;
+			},
+			binExists: async () => false,
+			ping: async () => true,
+			onReady: async () => {},
+			sleep: sleep.sleep,
+			log: fakeLog(),
+		};
+		const supervisor = createSupervisor(deps);
+
+		supervisor.start();
+		await flushUntil(() => sleep.calls.length >= 1);
+		expect(sleep.backoffCalls()).toEqual([1000]);
+
+		// Deliberately never call resolveNextBackoff(): stop() must not wait for it.
+		await supervisor.stop();
+
+		expect(spawnCount).toBe(0);
 	});
 });
