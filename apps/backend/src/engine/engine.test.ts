@@ -18,6 +18,22 @@ import type { CounterState } from "./transfer-counters";
 const HASH = "aa".repeat(20);
 const TB = 1_000_000_000_000;
 
+function deferredPromise<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (error: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
+async function flushMicrotasks(times = 20): Promise<void> {
+	for (let i = 0; i < times; i++) {
+		await Promise.resolve();
+	}
+}
+
 function detailsFixture(
 	overrides: Partial<RqbitTorrentDetails> = {},
 ): RqbitTorrentDetails {
@@ -57,6 +73,8 @@ function detailsFixture(
 }
 
 type FakeClient = RqbitClient & {
+	/** The live list `listTorrents()` returns; mutable so a test can simulate torrents appearing/disappearing. */
+	torrents: RqbitTorrentDetails[];
 	addCalls: Array<{ body: Uint8Array | string; opts: AddTorrentOptions }>;
 	pauseCalls: string[];
 	startCalls: string[];
@@ -91,6 +109,7 @@ function createFakeClient(
 	};
 
 	return {
+		torrents,
 		addCalls,
 		pauseCalls,
 		startCalls,
@@ -165,6 +184,9 @@ function createFakeRepo(): FakeRepo {
 		},
 		async listMeta() {
 			return new Map(meta);
+		},
+		async getMeta(hash) {
+			return meta.get(hash.toLowerCase()) ?? null;
 		},
 		async upsertMeta(hash, m) {
 			const key = hash.toLowerCase();
@@ -297,6 +319,135 @@ describe("createEngine", () => {
 
 			expect(repo.metaRows.has(HASH)).toBe(false);
 		});
+
+		test("a pause failure after a successful add does not delete the meta row", async () => {
+			const client = createFakeClient({ previewDetails: detailsFixture() });
+			client.pause = async () => {
+				throw new Error("rqbit refused to pause");
+			};
+			const { engine, repo } = createTestEngine({ client });
+
+			await expect(
+				engine.addTorrent({
+					source: { kind: "magnet", uri: `magnet:?xt=urn:btih:${HASH}` },
+					target: { presetKind: "tv" },
+					topicId: "topic-1",
+					paused: true,
+				}),
+			).rejects.toThrow("rqbit refused to pause");
+
+			// The torrent really was added to rqbit; losing its meta row would strand it with no
+			// topic link forever, so it must survive a pause failure.
+			expect(repo.metaRows.get(HASH)?.topicId).toBe("topic-1");
+		});
+
+		test("re-adding a known hash with topicId: null keeps the existing topicId and folderPresetId", async () => {
+			const { engine, repo } = createTestEngine({
+				client: createFakeClient({ previewDetails: detailsFixture() }),
+			});
+			await repo.upsertMeta(HASH, {
+				topicId: "topic-1",
+				folderPresetId: "preset-1",
+			});
+
+			await engine.addTorrent({
+				source: { kind: "magnet", uri: `magnet:?xt=urn:btih:${HASH}` },
+				target: { outputFolder: "/downloads/manual" },
+				topicId: null,
+			});
+
+			expect(repo.metaRows.get(HASH)?.topicId).toBe("topic-1");
+			expect(repo.metaRows.get(HASH)?.folderPresetId).toBe("preset-1");
+		});
+
+		test("re-adding a known hash with an explicit topicId overrides the existing one", async () => {
+			const { engine, repo } = createTestEngine({
+				client: createFakeClient({ previewDetails: detailsFixture() }),
+			});
+			await repo.upsertMeta(HASH, {
+				topicId: "topic-1",
+				folderPresetId: "preset-1",
+			});
+
+			await engine.addTorrent({
+				source: { kind: "magnet", uri: `magnet:?xt=urn:btih:${HASH}` },
+				target: { presetKind: "tv" },
+				topicId: "topic-2",
+			});
+
+			expect(repo.metaRows.get(HASH)?.topicId).toBe("topic-2");
+		});
+
+		test("a failing re-add of a known hash restores the previous row instead of deleting it", async () => {
+			const { engine, repo } = createTestEngine({
+				client: createFakeClient({
+					previewDetails: detailsFixture(),
+					addError: new Error("rqbit refused"),
+				}),
+			});
+			await repo.upsertMeta(HASH, {
+				topicId: "topic-1",
+				folderPresetId: "preset-1",
+			});
+
+			await expect(
+				engine.addTorrent({
+					source: { kind: "magnet", uri: `magnet:?xt=urn:btih:${HASH}` },
+					target: { presetKind: "tv" },
+					topicId: null,
+				}),
+			).rejects.toThrow("rqbit refused");
+
+			expect(repo.metaRows.get(HASH)?.topicId).toBe("topic-1");
+			expect(repo.metaRows.get(HASH)?.folderPresetId).toBe("preset-1");
+		});
+
+		test("an in-flight add is never swept, even once it has been absent long enough and ready long enough", async () => {
+			let nowMs = 0;
+			const addGate = deferredPromise<RqbitTorrentDetails>();
+			const client = createFakeClient({ previewDetails: detailsFixture() });
+			const originalAdd = client.add.bind(client);
+			client.add = async (
+				body: Uint8Array | string,
+				addOpts: AddTorrentOptions,
+			) => {
+				if (addOpts.listOnly) {
+					return originalAdd(body, addOpts);
+				}
+				client.addCalls.push({ body, opts: addOpts });
+				return addGate.promise;
+			};
+			const { engine, repo } = createTestEngine({ client, now: () => nowMs });
+
+			// Establish readySinceMs at t=0 before anything else happens.
+			await engine.listTorrents();
+
+			const addPromise = engine.addTorrent({
+				source: { kind: "magnet", uri: `magnet:?xt=urn:btih:${HASH}` },
+				target: { presetKind: "tv" },
+				topicId: "topic-1",
+			});
+			await flushMicrotasks();
+			expect(repo.metaRows.has(HASH)).toBe(true);
+
+			// Far past both orphan-sweep thresholds (3 absences, 5 minutes ready), yet the torrent
+			// still isn't in rqbit's list because the add hasn't resolved (e.g. a slow magnet).
+			nowMs = 10 * 60 * 1000;
+			await engine.listTorrents();
+			await engine.listTorrents();
+			await engine.listTorrents();
+			expect(repo.metaRows.has(HASH)).toBe(true);
+
+			addGate.resolve(detailsFixture());
+			await addPromise;
+
+			// Once the add has actually finished, the hash is no longer protected: if rqbit still
+			// never reports it, the normal sweep rules apply again.
+			await engine.listTorrents();
+			await engine.listTorrents();
+			await engine.listTorrents();
+			expect(repo.metaRows.has(HASH)).toBe(false);
+		});
 	});
 
 	test("stall: zero speed at t=0 and t=31s reports stalled on the second list", async () => {
@@ -357,6 +508,38 @@ describe("createEngine", () => {
 		expect(repo.metaRows.get(HASH)?.completedAt).toEqual(new Date(5000));
 	});
 
+	test("a restart that no call observes as unavailable still resets the 5-minute orphan guard, via applySavedLimits", async () => {
+		let nowMs = 0;
+		const client = createFakeClient({ torrents: [detailsFixture()] });
+		const { engine, repo } = createTestEngine({ client, now: () => nowMs });
+		await repo.upsertMeta(HASH, { topicId: "topic-1", folderPresetId: null });
+
+		await engine.listTorrents(); // readySinceMs = 0
+
+		// Simulate an rqbit restart that no call ever observed as "unavailable": the supervisor's
+		// onReady fires again (applySavedLimits), and the torrent briefly stops being reported.
+		nowMs = 10 * 60 * 1000;
+		client.torrents.length = 0;
+		await engine.applySavedLimits();
+
+		// Without the fix, readySinceMs would still be the stale t=0, so `nowMs - readySinceMs`
+		// is already past 5 minutes and these 3 empty lists would sweep the row immediately.
+		await engine.listTorrents();
+		await engine.listTorrents();
+		await engine.listTorrents();
+		expect(repo.metaRows.has(HASH)).toBe(true);
+
+		// Still within 5 minutes of the *new* readySinceMs (10 min): kept.
+		nowMs += 4 * 60 * 1000;
+		await engine.listTorrents();
+		expect(repo.metaRows.has(HASH)).toBe(true);
+
+		// Past 5 minutes of the new readySinceMs: now eligible for the sweep.
+		nowMs += 2 * 60 * 1000;
+		await engine.listTorrents();
+		expect(repo.metaRows.has(HASH)).toBe(false);
+	});
+
 	describe("getTransferStats", () => {
 		test("with no counter row, seeds totals from the last snapshot", async () => {
 			const { engine, repo } = createTestEngine({
@@ -394,6 +577,49 @@ describe("createEngine", () => {
 				first.downloadedBytes,
 			);
 			expect(second.downloadedBytes).toBe(first.downloadedBytes + 500);
+		});
+
+		test("two concurrent calls are serialized: the second never reads counters until the first has saved them", async () => {
+			const order: string[] = [];
+			const firstLoadGate = deferredPromise<void>();
+			let loadCount = 0;
+			const { engine, repo } = createTestEngine({
+				client: createFakeClient({
+					sessionStats: {
+						counters: { fetched_bytes: 1000, uploaded_bytes: 0 },
+						download_speed: { mbps: 0 },
+						upload_speed: { mbps: 0 },
+					},
+				}),
+			});
+			const originalLoadCounters = repo.loadCounters.bind(repo);
+			repo.loadCounters = async () => {
+				loadCount += 1;
+				order.push("load");
+				if (loadCount === 1) {
+					await firstLoadGate.promise;
+				}
+				return originalLoadCounters();
+			};
+			const originalSaveCounters = repo.saveCounters.bind(repo);
+			repo.saveCounters = async (state) => {
+				order.push("save");
+				return originalSaveCounters(state);
+			};
+
+			const first = engine.getTransferStats();
+			await flushMicrotasks();
+			const second = engine.getTransferStats();
+			await flushMicrotasks();
+
+			// The second call must not have started reading counters while the first is still
+			// mid-flight: without the mutex, both loads would race ahead of either save.
+			expect(order).toEqual(["load"]);
+
+			firstLoadGate.resolve();
+			await Promise.all([first, second]);
+
+			expect(order).toEqual(["load", "save", "load", "save"]);
 		});
 	});
 

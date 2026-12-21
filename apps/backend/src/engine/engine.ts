@@ -53,6 +53,25 @@ export function createEngine(deps: EngineDeps): Engine {
 	/** `now()` the first time a call saw the engine `ready` after a non-ready state; reset whenever it isn't. */
 	let readySinceMs: number | null = null;
 
+	/**
+	 * Hashes currently mid-`addTorrent`: the meta row has been written (or is about to be) but the
+	 * torrent may not appear in `client.listTorrents()` yet (e.g. a magnet still resolving metadata,
+	 * which can take minutes). Excluded from the orphan sweeper's `knownHashes` so a slow add never
+	 * gets its own meta row swept out from under it.
+	 */
+	const inFlightAddHashes = new Set<string>();
+
+	/** Serializes a unit of work against the shared mutex below; each call waits for the previous one. */
+	let mutexQueue: Promise<unknown> = Promise.resolve();
+	function withMutex<T>(fn: () => Promise<T>): Promise<T> {
+		const result = mutexQueue.then(fn, fn);
+		mutexQueue = result.then(
+			() => undefined,
+			() => undefined,
+		);
+		return result;
+	}
+
 	function ensureReady(): number {
 		const status = deps.supervisorStatus();
 		if (status.state !== "ready") {
@@ -147,7 +166,9 @@ export function createEngine(deps: EngineDeps): Engine {
 			const presentHashes = new Set(
 				clientList.map((details) => details.info_hash.toLowerCase()),
 			);
-			const knownHashes = [...metaMap.keys()];
+			const knownHashes = [...metaMap.keys()].filter(
+				(hash) => !inFlightAddHashes.has(hash),
+			);
 			const orphans = sweeper.observe(
 				presentHashes,
 				knownHashes,
@@ -186,26 +207,53 @@ export function createEngine(deps: EngineDeps): Engine {
 				folderPresetId = null;
 			}
 
-			await deps.repo.upsertMeta(hash, {
-				topicId: input.topicId,
-				folderPresetId,
-				...(input.addedAt ? { addedAt: input.addedAt } : {}),
-			});
-
+			inFlightAddHashes.add(hash);
 			try {
-				await deps.client.add(sourceBody(input.source), {
-					outputFolder,
-					onlyFiles: input.onlyFiles,
+				// Read any pre-existing row before overwriting it: a re-add (e.g. a watch re-queuing
+				// the same hash) must not wipe a real topicId/folderPresetId link just because this
+				// particular add didn't specify one.
+				const existing = await deps.repo.getMeta(hash);
+				const topicId = input.topicId ?? existing?.topicId ?? null;
+				const resolvedFolderPresetId =
+					folderPresetId ?? existing?.folderPresetId ?? null;
+
+				await deps.repo.upsertMeta(hash, {
+					topicId,
+					folderPresetId: resolvedFolderPresetId,
+					...(input.addedAt ? { addedAt: input.addedAt } : {}),
 				});
+
+				try {
+					await deps.client.add(sourceBody(input.source), {
+						outputFolder,
+						onlyFiles: input.onlyFiles,
+					});
+				} catch (error) {
+					// Only a failed client.add means the torrent never actually got added: restore
+					// whatever row existed before this call (or delete it if there was none), rather
+					// than unconditionally deleting, which would wipe a real pre-existing link.
+					if (existing) {
+						await deps.repo.upsertMeta(hash, {
+							topicId: existing.topicId,
+							folderPresetId: existing.folderPresetId,
+							...(existing.addedAt ? { addedAt: existing.addedAt } : {}),
+						});
+					} else {
+						await deps.repo.deleteMeta([hash]);
+					}
+					throw error;
+				}
+
 				if (input.paused) {
+					// The torrent is now added to rqbit with a correct meta row; a pause failure here
+					// must not undo either of those, so it's outside the add's try/catch above.
 					await deps.client.pause(hash);
 				}
-			} catch (error) {
-				await deps.repo.deleteMeta([hash]);
-				throw error;
-			}
 
-			return { infoHash: hash };
+				return { infoHash: hash };
+			} finally {
+				inFlightAddHashes.delete(hash);
+			}
 		},
 
 		async pause(hashes) {
@@ -260,37 +308,43 @@ export function createEngine(deps: EngineDeps): Engine {
 
 		async getTransferStats(): Promise<TransferStats> {
 			ensureReady();
-			const session = await deps.client.sessionStats();
+			// Serialized: concurrent callers (e.g. overlapping poll ticks) must never interleave the
+			// read-accumulate-save sequence, or a call that reads a now-stale counters row can treat a
+			// perfectly normal session value as if rqbit had restarted and add the whole session again,
+			// permanently inflating the total.
+			return withMutex(async () => {
+				const session = await deps.client.sessionStats();
 
-			let base: CounterState;
-			const prevCounters = await deps.repo.loadCounters();
-			if (prevCounters) {
-				base = prevCounters;
-			} else {
-				const snapshot = await deps.repo.latestTransferSnapshot();
-				base = {
-					totalDownloaded: snapshot?.downloadedBytes ?? 0,
-					totalUploaded: snapshot?.uploadedBytes ?? 0,
-					lastSessionDownloaded: 0,
-					lastSessionUploaded: 0,
+				let base: CounterState;
+				const prevCounters = await deps.repo.loadCounters();
+				if (prevCounters) {
+					base = prevCounters;
+				} else {
+					const snapshot = await deps.repo.latestTransferSnapshot();
+					base = {
+						totalDownloaded: snapshot?.downloadedBytes ?? 0,
+						totalUploaded: snapshot?.uploadedBytes ?? 0,
+						lastSessionDownloaded: 0,
+						lastSessionUploaded: 0,
+					};
+				}
+
+				const next = accumulateCounters(base, {
+					downloaded: session.counters.fetched_bytes,
+					uploaded: session.counters.uploaded_bytes,
+				});
+				await deps.repo.saveCounters(next);
+
+				const freeSpaceBytes = await computeFreeSpace(deps.downloadsDir);
+
+				return {
+					downloadedBytes: next.totalDownloaded,
+					uploadedBytes: next.totalUploaded,
+					downloadSpeed: mibpsToBytes(session.download_speed.mbps),
+					uploadSpeed: mibpsToBytes(session.upload_speed.mbps),
+					freeSpaceBytes,
 				};
-			}
-
-			const next = accumulateCounters(base, {
-				downloaded: session.counters.fetched_bytes,
-				uploaded: session.counters.uploaded_bytes,
 			});
-			await deps.repo.saveCounters(next);
-
-			const freeSpaceBytes = await computeFreeSpace(deps.downloadsDir);
-
-			return {
-				downloadedBytes: next.totalDownloaded,
-				uploadedBytes: next.totalUploaded,
-				downloadSpeed: mibpsToBytes(session.download_speed.mbps),
-				uploadSpeed: mibpsToBytes(session.upload_speed.mbps),
-				freeSpaceBytes,
-			};
 		},
 
 		async getFreeSpace(dir) {
@@ -319,6 +373,16 @@ export function createEngine(deps: EngineDeps): Engine {
 
 		async applySavedLimits() {
 			ensureReady();
+			// This is the supervisor's onReady hook: it runs exactly once per (re)start, right as
+			// status flips to ready. A restart (process dies, backs off, respawns) can happen entirely
+			// between two polls, so no call ever observes `state !== "ready"` and ensureReady()'s
+			// lazy reset never fires. Unconditionally stamping readySinceMs here — and clearing the
+			// sweeper's absence counts, which were tracking torrents against the previous process's
+			// list — means the 5-minute orphan-sweep guard always measures from the real (re)start,
+			// not a stale one, so rqbit's empty/partial list right after respawning can't cause every
+			// engine_torrent row (and its topic link) to be swept.
+			readySinceMs = deps.now();
+			sweeper.reset();
 			const config = await deps.loadDownloads();
 			await deps.client.setLimits({
 				download_bps: config.limits.downloadBps,

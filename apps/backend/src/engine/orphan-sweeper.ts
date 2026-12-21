@@ -18,6 +18,8 @@ export function createOrphanSweeper(options: OrphanSweeperOptions): {
 		readySinceMs: number,
 		nowMs: number,
 	): string[];
+	/** Clears all tracked absence counts, e.g. when the engine has just (re)become ready. */
+	reset(): void;
 } {
 	const absentCounts = new Map<string, number>();
 
@@ -51,6 +53,10 @@ export function createOrphanSweeper(options: OrphanSweeperOptions): {
 			}
 
 			return toDelete;
+		},
+
+		reset() {
+			absentCounts.clear();
 		},
 	};
 }

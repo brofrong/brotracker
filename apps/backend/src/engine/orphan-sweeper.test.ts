@@ -98,4 +98,31 @@ describe("createOrphanSweeper", () => {
 		// The caller deletes the meta row, so the hash drops out of knownHashes.
 		expect(sweeper.observe(absent, [], READY_SINCE, nowMs)).toEqual([]);
 	});
+
+	test("reset clears absence counts, so a hash must accumulate absences again from zero", () => {
+		const sweeper = createOrphanSweeper({
+			minAbsentLists: 3,
+			minReadyAgeMs: 300_000,
+		});
+		const knownHashes = [HASH];
+		const absent = new Set<string>();
+		const nowMs = READY_SINCE + 300_000;
+
+		sweeper.observe(absent, knownHashes, READY_SINCE, nowMs);
+		sweeper.observe(absent, knownHashes, READY_SINCE, nowMs);
+
+		sweeper.reset();
+
+		// Without the reset, the next observe would be the 3rd consecutive absence and would
+		// return the hash; after reset it's back to the 1st.
+		expect(sweeper.observe(absent, knownHashes, READY_SINCE, nowMs)).toEqual(
+			[],
+		);
+		expect(sweeper.observe(absent, knownHashes, READY_SINCE, nowMs)).toEqual(
+			[],
+		);
+		expect(sweeper.observe(absent, knownHashes, READY_SINCE, nowMs)).toEqual([
+			HASH,
+		]);
+	});
 });

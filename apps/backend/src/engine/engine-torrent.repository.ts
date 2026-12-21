@@ -14,6 +14,7 @@ export type EngineTorrentMeta = TorrentMeta & {
 
 export type EngineTorrentRepository = {
 	listMeta(): Promise<Map<string, EngineTorrentMeta>>;
+	getMeta(hash: string): Promise<EngineTorrentMeta | null>;
 	upsertMeta(
 		hash: string,
 		meta: {
@@ -52,6 +53,17 @@ export function createEngineTorrentRepository(
 				meta.set(row.infoHash, fromRow(row));
 			}
 			return meta;
+		},
+
+		async getMeta(hash) {
+			const infoHash = hash.toLowerCase();
+			const rows = await database
+				.select()
+				.from(engineTorrent)
+				.where(eq(engineTorrent.infoHash, infoHash))
+				.limit(1);
+			const row = rows[0];
+			return row ? fromRow(row) : null;
 		},
 
 		async upsertMeta(hash, meta) {
