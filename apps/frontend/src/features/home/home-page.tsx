@@ -205,29 +205,6 @@ export function HomePage() {
 
 				{!transferQuery.isLoading &&
 				!transferQuery.isError &&
-				transfer?.status === "unavailable" ? (
-					<Banner
-						container="section"
-						description={t("transferStats.qbUnavailableDescription")}
-						endContent={
-							<Button
-								label={tCommon("openSettings")}
-								onClick={() =>
-									void navigate({
-										to: "/settings",
-										search: { section: "qbittorrent" },
-									})
-								}
-								variant="secondary"
-							/>
-						}
-						status="warning"
-						title={t("transferStats.qbUnavailableTitle")}
-					/>
-				) : null}
-
-				{!transferQuery.isLoading &&
-				!transferQuery.isError &&
 				transfer?.status === "empty" ? (
 					<EmptyState
 						description={t("transferStats.emptyDescription")}

@@ -248,6 +248,7 @@ export function createSupervisor(deps: SupervisorDeps): {
 
 			attempt = 0;
 			setStatus({ state: "ready", error: null });
+			deps.log.info({ engine: "rqbit" }, "rqbit ready");
 
 			try {
 				await deps.onReady();

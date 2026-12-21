@@ -3,7 +3,6 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { fetchWithProxy } from "../http/fetch-with-proxy";
-import { testQbittorrentConnection } from "../qbittorent/qbittorent.client";
 import { TrackerNotConfiguredError } from "../torrent/torrent.tracker";
 import type { TrackerDiagnosticsResult } from "../torrent/tracker-diagnostics";
 import { trackerDiagnostics } from "../torrent/tracker-diagnostics.live";
@@ -19,7 +18,6 @@ import {
 	resolveTmdbCredentials,
 	saveDownloadsSettings,
 	saveKinozalSettings,
-	saveQbittorrentSettings,
 	saveRutorSettings,
 	saveRutrackerSettings,
 	saveTmdbSettings,
@@ -46,14 +44,6 @@ const kinozalSetInputSchema = trackerSetInputSchema.extend({
 const rutorSetInputSchema = z.object({
 	proxyUrl: proxyUrlSchema,
 	enabled: z.boolean().optional(),
-});
-
-const qbittorrentSetInputSchema = z.object({
-	url: z.string().trim().min(1, "URL is required"),
-	/** Empty string keeps the existing API key. */
-	apiKey: z.string(),
-	filmsPath: z.string(),
-	seriesPath: z.string(),
 });
 
 const tmdbSetInputSchema = z.object({
@@ -180,27 +170,6 @@ export const settingsRouter = router({
 			get: protectedProcedure.query(async () =>
 				providerConfig.getQbittorrent(),
 			),
-
-			set: protectedProcedure
-				.input(qbittorrentSetInputSchema)
-				.mutation(async ({ input }) => {
-					try {
-						return await saveQbittorrentSettings(input);
-					} catch (error) {
-						mapSecretError(error);
-					}
-				}),
-
-			test: protectedProcedure.mutation(async () => {
-				try {
-					return await testQbittorrentConnection();
-				} catch (error) {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: error instanceof Error ? error.message : String(error),
-					});
-				}
-			}),
 		}),
 
 		tmdb: router({

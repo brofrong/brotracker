@@ -24,7 +24,7 @@
 		"emDash": "—",
 		"loadFailed": "Не удалось загрузить",
 		"nothingFound": "Ничего не найдено",
-		"torrentAdded": "Торрент добавлен в qBittorrent",
+		"torrentAdded": "Торрент добавлен в торрент-движок",
 		"torrentAddFailed": "Не удалось добавить торрент",
 		"showPassword": "Показать пароль",
 		"hidePassword": "Скрыть пароль",
@@ -262,8 +262,6 @@
 		"transferStats": {
 			"loading": "Загрузка статистики",
 			"loadFailed": "Не удалось загрузить статистику",
-			"qbUnavailableTitle": "qBittorrent недоступен",
-			"qbUnavailableDescription": "Укажите URL и API key qBittorrent в настройках, чтобы видеть статистику.",
 			"emptyTitle": "Нет данных о передаче",
 			"emptyDescription": "Статистика появится после первой передачи данных.",
 			"heading": "Статистика передачи",
@@ -300,7 +298,7 @@
 				"checkFailed": "Ошибка проверки",
 				"downloadStarted": "Начал качаться",
 				"downloaded": "Скачан",
-				"addFailed": "Не удалось добавить в qBittorrent"
+				"addFailed": "Не удалось добавить в торрент-движок"
 			}
 		}
 	},
@@ -428,7 +426,7 @@
 			"activeStatus": "{{stateLabel}} · {{speed}} · ETA {{eta}}",
 			"download": "Скачать",
 			"onTracker": "На трекере",
-			"added": "Торрент добавлен в qBittorrent",
+			"added": "Торрент добавлен в торрент-движок",
 			"addFailed": "Не удалось добавить торрент",
 			"kindDetectFailed": "Не удалось определить тип (фильм/сериал)",
 			"seasonQuery": "{{name}} сезон {{season}}"
@@ -444,7 +442,7 @@
 			"lastChecked": "Проверено: {{datetime}}",
 			"setFailed": "Не удалось изменить follow",
 			"unchanged": "Раздача не изменилась",
-			"updatedApplied": "Раздача обновлена и подменена в qBittorrent",
+			"updatedApplied": "Раздача обновлена и подменена в торрент-движке",
 			"updated": "Раздача обновилась",
 			"checkFailed": "Не удалось проверить обновление"
 		},

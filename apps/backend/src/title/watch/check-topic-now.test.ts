@@ -56,7 +56,7 @@ describe("checkTopicNow", () => {
 					registeredAt: "2024-01-01T00:00:00.000Z",
 					torrentFileUrl: "https://rutracker.org/forum/dl.php?t=55",
 				}),
-				replaceInQb: async () => {
+				replaceTorrent: async () => {
 					replaceCalls.push("replace");
 				},
 				now: () => "2026-08-02T10:00:00.000Z",
@@ -90,7 +90,7 @@ describe("checkTopicNow", () => {
 					registeredAt: "2025-01-01T00:00:00.000Z",
 					torrentFileUrl: "https://rutracker.org/forum/dl.php?t=55",
 				}),
-				replaceInQb: async ({ topicId }) => {
+				replaceTorrent: async ({ topicId }) => {
 					replaceCalls.push(topicId);
 				},
 				now: () => "2026-08-02T11:00:00.000Z",
@@ -129,7 +129,7 @@ describe("checkTopicNow", () => {
 					registeredAt: null,
 					torrentFileUrl: "https://rutracker.org/forum/dl.php?t=55",
 				}),
-				replaceInQb: async () => {
+				replaceTorrent: async () => {
 					throw new Error("should not replace");
 				},
 				now: () => "2026-08-02T12:00:00.000Z",
@@ -162,7 +162,7 @@ describe("checkTopicNow", () => {
 					registeredAt: "2024-01-01T00:00:00.000Z",
 					torrentFileUrl: "https://rutracker.org/forum/dl.php?t=55",
 				}),
-				replaceInQb: async () => {
+				replaceTorrent: async () => {
 					replaceCalls.push("replace");
 				},
 				now: () => "2026-08-02T15:00:00.000Z",
@@ -192,7 +192,7 @@ describe("checkTopicNow", () => {
 					registeredAt: "2025-01-01T00:00:00.000Z",
 					torrentFileUrl: "https://rutracker.org/forum/dl.php?t=55",
 				}),
-				replaceInQb: async () => {},
+				replaceTorrent: async () => {},
 				now: () => "2026-08-02T11:00:00.000Z",
 				recordEvent: async (event) => {
 					events.push(event);
@@ -229,7 +229,7 @@ describe("checkTopicNow", () => {
 					registeredAt: null,
 					torrentFileUrl: "https://rutracker.org/forum/dl.php?t=55",
 				}),
-				replaceInQb: async () => {},
+				replaceTorrent: async () => {},
 				now: () => "2026-08-02T12:00:00.000Z",
 				recordEvent: async (event) => {
 					events.push(event);
@@ -264,7 +264,7 @@ describe("checkTopicNow", () => {
 					registeredAt: "2024-01-01T00:00:00.000Z",
 					torrentFileUrl: "https://rutracker.org/forum/dl.php?t=55",
 				}),
-				replaceInQb: async () => {
+				replaceTorrent: async () => {
 					throw new Error("should not replace");
 				},
 				now: () => "2026-08-02T10:00:00.000Z",
@@ -289,7 +289,7 @@ describe("checkTopicNow", () => {
 					registeredAt: "2025-01-01T00:00:00.000Z",
 					torrentFileUrl: "https://rutracker.org/forum/dl.php?t=55",
 				}),
-				replaceInQb: async () => {},
+				replaceTorrent: async () => {},
 				now: () => "2026-08-02T11:00:00.000Z",
 				recordEvent: async () => {
 					throw new Error("feed store down");

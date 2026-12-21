@@ -1,7 +1,5 @@
-import {
-	getTransferStats,
-	QbittorrentNotConfiguredError,
-} from "../qbittorent/qbittorent.client";
+import { EngineUnavailableError } from "../engine/engine.types";
+import { engine } from "../engine/index";
 import { resolveTmdbCredentials } from "../settings/provider-settings";
 import { getTitleWatchFeed } from "../title";
 import { logger } from "../utils/logger";
@@ -12,6 +10,7 @@ import {
 	getTransferHistory,
 	recordSpeedSample,
 	recordTransferSnapshot,
+	toTransferStats,
 } from "./transfer-history";
 
 const TITLE_WATCH_FEED_LIMIT = 20;
@@ -19,7 +18,7 @@ const TITLE_WATCH_FEED_LIMIT = 20;
 export const home = createHome({
 	getTransferStats: async () => {
 		try {
-			const stats = await getTransferStats();
+			const stats = toTransferStats(await engine.getTransferStats());
 			recordTransferSnapshot(stats).catch((err: unknown) => {
 				logger.warn({ err }, "Failed to record transfer snapshot");
 			});
@@ -28,7 +27,7 @@ export const home = createHome({
 			});
 			return stats;
 		} catch (error) {
-			if (error instanceof QbittorrentNotConfiguredError) {
+			if (error instanceof EngineUnavailableError) {
 				return null;
 			}
 			throw error;

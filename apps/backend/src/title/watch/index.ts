@@ -2,18 +2,16 @@ import { eq } from "drizzle-orm";
 
 import { db } from "../../db/db";
 import { torrents } from "../../db/torrent/torrent.schema";
-import {
-	addTorrent,
-	deleteTorrent,
-	getTorrents,
-	QbittorrentNotConfiguredError,
-} from "../../qbittorent/qbittorent.client";
-import { loadQbittorrentConfig } from "../../settings/qbittorrent-config";
+import { EngineUnavailableError } from "../../engine/engine.types";
+import { engine } from "../../engine/index";
+import { presetForKind, presetPath } from "../../settings/downloads-config";
+import { loadDownloadsConfig } from "../../settings/provider-config.live";
 import { getTrackerForTorrentId } from "../../torrent/torrent.tracker";
+import { env } from "../../utils/env";
 import { extractTopicId, torrentFileUrlFromId } from "../topic-tag";
 import { isCompletePack } from "./episode-progress";
 import { createNightlyWorker } from "./nightly-worker";
-import { createReplaceTorrentInQb } from "./replace-torrent-in-qb";
+import { createReplaceTorrent } from "./replace-torrent";
 import {
 	appendWatchEvent,
 	listRecentWatchEvents,
@@ -37,18 +35,18 @@ import {
 	saveWatchTask,
 } from "./watch-task.repository";
 
-export async function listQbTorrents() {
+export async function listEngineTorrents() {
 	try {
-		const qbTorrents = await getTorrents();
-		return qbTorrents.map((torrent) => ({
-			hash: torrent.hash,
+		const liveTorrents = await engine.listTorrents();
+		return liveTorrents.map((torrent) => ({
+			hash: torrent.id,
 			name: torrent.name,
-			savePath: torrent.save_path,
-			tags: torrent.tags,
+			savePath: torrent.savePath,
+			topicId: torrent.topicId,
 			size: torrent.size,
 		}));
 	} catch (error) {
-		if (error instanceof QbittorrentNotConfiguredError) {
+		if (error instanceof EngineUnavailableError) {
 			return [];
 		}
 		throw error;
@@ -56,9 +54,9 @@ export async function listQbTorrents() {
 }
 
 async function getSeriesPath(): Promise<string | null> {
-	const config = await loadQbittorrentConfig();
-	const path = config?.seriesPath?.trim();
-	return path ? path : null;
+	const config = await loadDownloadsConfig();
+	const preset = presetForKind(config, "tv");
+	return presetPath(env.DOWNLOADS_DIR, preset);
 }
 
 async function fetchTorrentBytes(torrentFileUrl: string): Promise<Uint8Array> {
@@ -94,18 +92,25 @@ async function fetchTopicMeta(topicUrl: string) {
 	};
 }
 
-const replaceInQb = createReplaceTorrentInQb({
+const replaceTorrent = createReplaceTorrent({
 	listTorrents: async () => {
-		const qbTorrents = await getTorrents();
-		return qbTorrents.map((torrent) => ({
-			hash: torrent.hash,
-			savePath: torrent.save_path,
-			tags: torrent.tags,
+		const liveTorrents = await engine.listTorrents();
+		return liveTorrents.map((torrent) => ({
+			hash: torrent.id,
+			savePath: torrent.savePath,
+			topicId: torrent.topicId,
 		}));
 	},
-	deleteTorrent: (hash, options) => deleteTorrent(hash, options),
-	addTorrent: (bytes, options) => addTorrent(bytes, options),
-	getSeriesPath,
+	removeKeepFiles: (hash) => engine.remove([hash], { deleteFiles: false }),
+	addTorrent: (bytes, target, topicId) =>
+		engine
+			.addTorrent({
+				source: { kind: "bytes", bytes },
+				target,
+				topicId,
+			})
+			.then(() => undefined),
+	seriesFolder: getSeriesPath,
 });
 
 export const watch = createWatch({
@@ -127,8 +132,8 @@ export const watch = createWatch({
 		listPendingIds: listPendingWatchTaskIds,
 	},
 	transfers: {
-		listQbTorrents,
-		replaceInQb,
+		listEngineTorrents,
+		replaceTorrent,
 		getSeriesPath,
 	},
 	tracker: {
@@ -144,7 +149,7 @@ export function getTitleWatchFeed(limit: number) {
 }
 
 export const nightlyWorker = createNightlyWorker({
-	sync: () => watch.syncFromQb(),
+	sync: () => watch.syncFromEngine(),
 	enqueue: () => watch.enqueueNightly(),
 	listPendingTaskIds: () => watch.listPendingTaskIds(),
 	processTask: (taskId) => watch.processTask(taskId),

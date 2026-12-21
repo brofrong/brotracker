@@ -24,7 +24,7 @@
 		"emDash": "—",
 		"loadFailed": "Failed to load",
 		"nothingFound": "Nothing found",
-		"torrentAdded": "Torrent added to qBittorrent",
+		"torrentAdded": "Torrent added to the torrent engine",
 		"torrentAddFailed": "Failed to add torrent",
 		"showPassword": "Show password",
 		"hidePassword": "Hide password",
@@ -262,8 +262,6 @@
 		"transferStats": {
 			"loading": "Loading stats",
 			"loadFailed": "Failed to load stats",
-			"qbUnavailableTitle": "qBittorrent unavailable",
-			"qbUnavailableDescription": "Set the qBittorrent URL and API key in settings to see stats.",
 			"emptyTitle": "No transfer data",
 			"emptyDescription": "Stats will appear after the first data transfer.",
 			"heading": "Transfer stats",
@@ -300,7 +298,7 @@
 				"checkFailed": "Check failed",
 				"downloadStarted": "Started downloading",
 				"downloaded": "Downloaded",
-				"addFailed": "Couldn't add to qBittorrent"
+				"addFailed": "Couldn't add to the torrent engine"
 			}
 		}
 	},
@@ -428,7 +426,7 @@
 			"activeStatus": "{{stateLabel}} · {{speed}} · ETA {{eta}}",
 			"download": "Download",
 			"onTracker": "On tracker",
-			"added": "Torrent added to qBittorrent",
+			"added": "Torrent added to the torrent engine",
 			"addFailed": "Failed to add torrent",
 			"kindDetectFailed": "Could not determine type (movie/TV series)",
 			"seasonQuery": "{{name}} season {{season}}"
@@ -444,7 +442,7 @@
 			"lastChecked": "Checked: {{datetime}}",
 			"setFailed": "Failed to update follow",
 			"unchanged": "Torrent unchanged",
-			"updatedApplied": "Torrent updated and replaced in qBittorrent",
+			"updatedApplied": "Torrent updated and replaced in the torrent engine",
 			"updated": "Torrent updated",
 			"checkFailed": "Failed to check for update"
 		},

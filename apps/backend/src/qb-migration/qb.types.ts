@@ -1,4 +1,4 @@
-export type QbittorentTorrentState =
+export type QbittorrentTorrentState =
 	| "error"
 	| "missingFiles"
 	| "uploading"
@@ -21,7 +21,7 @@ export type QbittorentTorrentState =
 	| "moving"
 	| "unknown";
 
-export type QbittorentTorrent = {
+export type QbittorrentTorrent = {
 	added_on: number;
 	amount_left: number;
 	auto_tmm: boolean;
@@ -57,7 +57,7 @@ export type QbittorentTorrent = {
 	seen_complete: number;
 	seq_dl: boolean;
 	size: number;
-	state: QbittorentTorrentState;
+	state: QbittorrentTorrentState;
 	super_seeding: boolean;
 	tags: string;
 	time_active: number;
@@ -67,10 +67,4 @@ export type QbittorentTorrent = {
 	uploaded: number;
 	uploaded_session: number;
 	upspeed: number;
-};
-
-export type AddTorrentOptions = {
-	pathToSave: string;
-	filename?: string;
-	tags?: string[];
 };

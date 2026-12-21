@@ -154,11 +154,12 @@ describe("createSupervisor", () => {
 		expect(supervisor.status().state).toBe("unavailable");
 	});
 
-	test("healthy start: starting -> ready, onReady called once", async () => {
+	test("healthy start: starting -> ready, onReady called once, logs rqbit ready", async () => {
 		const sleep = fakeSleep();
 		const child = fakeChild();
 		let onReadyCalls = 0;
 		const statuses: string[] = [];
+		const infoCalls: Array<{ o: object; m: string }> = [];
 		const deps: SupervisorDeps = {
 			binPath: "/usr/local/bin/rqbit",
 			args: [],
@@ -169,7 +170,11 @@ describe("createSupervisor", () => {
 				onReadyCalls += 1;
 			},
 			sleep: sleep.sleep,
-			log: fakeLog(),
+			log: {
+				info: (o, m) => infoCalls.push({ o, m }),
+				warn: () => {},
+				error: () => {},
+			},
 		};
 		const supervisor = createSupervisor(deps);
 		supervisor.onStatusChange((s) => statuses.push(s.state));
@@ -180,6 +185,13 @@ describe("createSupervisor", () => {
 		expect(statuses).toEqual(["starting", "ready"]);
 		expect(supervisor.status()).toEqual({ state: "ready", error: null });
 		expect(onReadyCalls).toBe(1);
+		expect(
+			infoCalls.some(
+				(c) =>
+					c.m === "rqbit ready" &&
+					(c.o as { engine: string }).engine === "rqbit",
+			),
+		).toBe(true);
 	});
 
 	test("child exits: unavailable, respawns after sleep(1000), onReady called again", async () => {

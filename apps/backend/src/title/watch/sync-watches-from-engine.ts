@@ -1,17 +1,17 @@
-import { extractTopicIdFromTags, topicUrlFromId } from "../topic-tag";
+import { topicUrlFromId } from "../topic-tag";
 import type { RecordWatchEvent, TitleWatchRecord } from "./check-topic-now";
 import { parseEpisodeProgress } from "./episode-progress";
 
-export type SyncQbTorrent = {
+export type EngineTorrentSummary = {
 	hash: string;
 	name: string;
 	savePath: string;
-	tags: string;
+	topicId: string | null;
 	size: number;
 };
 
-export type SyncWatchesFromQbDeps = {
-	listTorrents: () => Promise<SyncQbTorrent[]>;
+export type SyncWatchesFromEngineDeps = {
+	listTorrents: () => Promise<EngineTorrentSummary[]>;
 	getSeriesPath: () => Promise<string | null>;
 	loadWatch: (topicUrl: string) => Promise<TitleWatchRecord | null>;
 	saveWatch: (record: TitleWatchRecord) => Promise<void>;
@@ -44,8 +44,8 @@ function isUnderSeriesPath(savePath: string, seriesPath: string): boolean {
 	);
 }
 
-export async function syncWatchesFromQb(
-	deps: SyncWatchesFromQbDeps,
+export async function syncWatchesFromEngine(
+	deps: SyncWatchesFromEngineDeps,
 ): Promise<{ upserted: number }> {
 	const seriesPath = await deps.getSeriesPath();
 	if (!seriesPath) {
@@ -60,7 +60,7 @@ export async function syncWatchesFromQb(
 			continue;
 		}
 
-		const topicId = extractTopicIdFromTags(torrent.tags);
+		const topicId = torrent.topicId;
 		if (!topicId) {
 			continue;
 		}
@@ -99,7 +99,7 @@ export async function syncWatchesFromQb(
 		}
 
 		// Only tracking watches progress here; paused/completed/off and the
-		// watchlist states (waiting/downloading) just get the live qB hash.
+		// watchlist states (waiting/downloading) just get the live hash.
 		if (existing.watch !== "tracking") {
 			await deps.saveWatch({
 				...existing,

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import type { TaggedQbTorrent, Title, TitleKind } from "./title.types";
+import type { Title, TitleKind, TopicLiveTorrent } from "./title.types";
 import type { TitleWatchRecord } from "./watch/check-topic-now";
-import type { SyncQbTorrent } from "./watch/sync-watches-from-qb";
+import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
 import {
 	createWatchlist,
 	type WatchlistDeps,
@@ -66,14 +66,16 @@ const title = (kind: TitleKind, overrides: Partial<Title["meta"]> = {}) =>
 		watch: null,
 	}) satisfies Title;
 
-const tagged = (overrides: Partial<TaggedQbTorrent> = {}): TaggedQbTorrent => ({
+const tagged = (
+	overrides: Partial<TopicLiveTorrent> = {},
+): TopicLiveTorrent => ({
 	hash: "h1",
 	progress: 0.4,
 	stateKind: "downloading",
 	stateLabel: "Загрузка",
 	downloadSpeed: 1000,
 	etaSeconds: 60,
-	tags: "brotracker:topic:100",
+	topicId: "rutracker:100",
 	...overrides,
 });
 
@@ -88,8 +90,8 @@ function makeFake(
 	opts: {
 		rows?: TitleWatchRecord[];
 		titles?: Record<string, Title>;
-		torrents?: TaggedQbTorrent[];
-		qbTorrents?: SyncQbTorrent[];
+		torrents?: TopicLiveTorrent[];
+		engineTorrents?: EngineTorrentSummary[];
 		checkWaiting?: (rows: Map<string, TitleWatchRecord>, id: string) => void;
 	} = {},
 ): Fake {
@@ -126,8 +128,8 @@ function makeFake(
 		deleteWatch: async (id) => {
 			rows.delete(id);
 		},
-		listTaggedTorrents: async () => opts.torrents ?? [],
-		listQbTorrents: async () => opts.qbTorrents ?? [],
+		listTopicTorrents: async () => opts.torrents ?? [],
+		listEngineTorrents: async () => opts.engineTorrents ?? [],
 		checkWaiting: async (id) => {
 			checkedWaiting.push(id);
 			opts.checkWaiting?.(rows, id);
@@ -200,12 +202,12 @@ describe("watchlist.wait", () => {
 		const fake = makeFake({
 			rows: [tracking],
 			titles: { "tmdb:tv:2": title("tv") },
-			qbTorrents: [
+			engineTorrents: [
 				{
 					hash: "h1",
 					name: "Одни из нас / Сезон: 2 / Серии: 1-5 из 7",
 					savePath: "/tv",
-					tags: "",
+					topicId: null,
 					size: 1,
 				},
 			],
@@ -434,12 +436,12 @@ describe("watchlist.list", () => {
 				}),
 			],
 			torrents: [tagged()],
-			qbTorrents: [
+			engineTorrents: [
 				{
 					hash: "h1",
 					name: "Одни из нас / Сезон: 2 / Серии: 1-5 из 7",
 					savePath: "/tv",
-					tags: "brotracker:topic:100",
+					topicId: "rutracker:100",
 					size: 1,
 				},
 			],
@@ -452,10 +454,10 @@ describe("watchlist.list", () => {
 
 	test("qBittorrent being down still lists the rows", async () => {
 		const fake = makeFake({ rows: [watchRecord()] });
-		fake.deps.listTaggedTorrents = async () => {
+		fake.deps.listTopicTorrents = async () => {
 			throw new Error("qB down");
 		};
-		fake.deps.listQbTorrents = async () => {
+		fake.deps.listEngineTorrents = async () => {
 			throw new Error("qB down");
 		};
 

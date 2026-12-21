@@ -1,3 +1,4 @@
+import type { EngineStateKind } from "../engine/engine.types";
 import type {
 	RecordWatchEvent,
 	TitleWatchRecord,
@@ -10,7 +11,7 @@ import type {
 	WatchTask,
 	WatchTaskTrigger,
 } from "./watch/process-watch-task";
-import type { SyncQbTorrent } from "./watch/sync-watches-from-qb";
+import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
 
 /** Matches RuTracker MediaType / app domain: films | tv. */
 export type TitleKind = "films" | "tv";
@@ -178,7 +179,7 @@ export type TitleTorrentTransfer = {
 	stateKind: string;
 	stateLabel: string;
 	downloadSpeed: number;
-	etaSeconds: number;
+	etaSeconds: number | null;
 };
 
 /** One row on the «Жду» page. */
@@ -236,14 +237,15 @@ export type TitleTorrentsSearch =
 			trackerError: "unavailable" | "error";
 	  };
 
-export type TaggedQbTorrent = {
+/** A live engine torrent, carrying its native `topicId` (no tag parsing needed). */
+export type TopicLiveTorrent = {
 	hash: string;
 	progress: number;
-	stateKind: string;
+	stateKind: EngineStateKind;
 	stateLabel: string;
 	downloadSpeed: number;
-	etaSeconds: number;
-	tags: string;
+	etaSeconds: number | null;
+	topicId: string | null;
 };
 
 export type TitleDeps = {
@@ -254,11 +256,11 @@ export type TitleDeps = {
 	) => Promise<FetchTmdbMetaOutcome>;
 	getRatings: (ctx: RatingsContext) => Promise<TitleRating[]>;
 	searchTorrents: (query: string) => Promise<TitleTorrentsSearch>;
-	listTaggedTorrents: () => Promise<TaggedQbTorrent[]>;
+	listTopicTorrents: () => Promise<TopicLiveTorrent[]>;
 	addFromTracker: (
 		torrentFileUrl: string,
 		kind: TitleKind,
-		tags: string[],
+		topicId: string | null,
 	) => Promise<void>;
 	loadWatchByTopicUrl: (topicUrl: string) => Promise<TitleWatchRecord | null>;
 	loadWatchByTitleId: (titleId: string) => Promise<TitleWatchRecord | null>;
@@ -266,7 +268,7 @@ export type TitleDeps = {
 	deleteWatch: (id: string) => Promise<void>;
 	/** Feed event (e.g. `download-started` when a waiting watch gets a topic). */
 	recordEvent: RecordWatchEvent;
-	listQbTorrents: () => Promise<SyncQbTorrent[]>;
+	listEngineTorrents: () => Promise<EngineTorrentSummary[]>;
 	now: () => string;
 	/** Enqueues a WatchTask row (manual trigger, always fresh — no dedup). */
 	enqueueWatchTask: (input: {

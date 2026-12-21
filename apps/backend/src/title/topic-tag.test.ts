@@ -1,26 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
+import type { TopicLiveTorrent } from "./title.types";
 import {
 	extractTopicId,
-	extractTopicIdFromTags,
 	findTransferForTopic,
-	TOPIC_TAG_PREFIX,
-	topicTag,
+	normalizeTopicId,
 	topicUrlFromId,
 	torrentFileUrlFromId,
 } from "./topic-tag";
-
-describe("topicTag", () => {
-	test("builds stable brotracker topic tag for namespaced id", () => {
-		expect(topicTag("rutracker:12345")).toBe(
-			`${TOPIC_TAG_PREFIX}rutracker:12345`,
-		);
-	});
-
-	test("builds tag for kinozal id", () => {
-		expect(topicTag("kinozal:99")).toBe(`${TOPIC_TAG_PREFIX}kinozal:99`);
-	});
-});
 
 describe("topicUrlFromId", () => {
 	test("builds RuTracker viewtopic URL", () => {
@@ -98,38 +85,33 @@ describe("extractTopicId", () => {
 	});
 });
 
-describe("extractTopicIdFromTags", () => {
-	test("reads namespaced rutracker tag", () => {
-		expect(
-			extractTopicIdFromTags("foo, brotracker:topic:rutracker:123, bar"),
-		).toBe("rutracker:123");
+describe("normalizeTopicId", () => {
+	test("turns legacy bare rutracker digits into a namespaced id", () => {
+		expect(normalizeTopicId("123")).toBe("rutracker:123");
 	});
 
-	test("reads legacy bare-digit tag as rutracker", () => {
-		expect(extractTopicIdFromTags("brotracker:topic:456")).toBe(
-			"rutracker:456",
-		);
-	});
-
-	test("reads kinozal tag", () => {
-		expect(extractTopicIdFromTags("brotracker:topic:kinozal:77")).toBe(
-			"kinozal:77",
-		);
+	test("leaves an already-namespaced id unchanged", () => {
+		expect(normalizeTopicId("kinozal:77")).toBe("kinozal:77");
 	});
 });
 
 describe("findTransferForTopic", () => {
-	test("matches live torrent by namespaced topic tag", () => {
+	const torrent = (
+		overrides: Partial<TopicLiveTorrent> = {},
+	): TopicLiveTorrent => ({
+		hash: "aaa",
+		progress: 0.4,
+		stateKind: "downloading",
+		stateLabel: "Загрузка",
+		downloadSpeed: 1000,
+		etaSeconds: 120,
+		topicId: null,
+		...overrides,
+	});
+
+	test("matches live torrent by namespaced topic id", () => {
 		const transfer = findTransferForTopic("rutracker:555", [
-			{
-				hash: "aaa",
-				progress: 0.4,
-				stateKind: "downloading",
-				stateLabel: "Загрузка",
-				downloadSpeed: 1000,
-				etaSeconds: 120,
-				tags: "foo, brotracker:topic:rutracker:555, bar",
-			},
+			torrent({ hash: "aaa", topicId: "rutracker:555" }),
 		]);
 
 		expect(transfer).toEqual({
@@ -142,34 +124,26 @@ describe("findTransferForTopic", () => {
 		});
 	});
 
-	test("matches legacy bare-digit tag when topic id is namespaced rutracker", () => {
-		const transfer = findTransferForTopic("rutracker:555", [
-			{
-				hash: "legacy",
-				progress: 1,
-				stateKind: "uploading",
-				stateLabel: "Раздача",
-				downloadSpeed: 0,
-				etaSeconds: 0,
-				tags: "brotracker:topic:555",
-			},
+	test("matches legacy bare-digit topic id when the queried id is namespaced rutracker", () => {
+		const transfer = findTransferForTopic("rutracker:123", [
+			torrent({ hash: "legacy", topicId: "123" }),
 		]);
 
 		expect(transfer?.hash).toBe("legacy");
 	});
 
-	test("returns null when no torrent carries the topic tag", () => {
+	test("matches when the queried id is legacy bare digits and the torrent is namespaced", () => {
+		const transfer = findTransferForTopic("123", [
+			torrent({ hash: "bbb", topicId: "rutracker:123" }),
+		]);
+
+		expect(transfer?.hash).toBe("bbb");
+	});
+
+	test("returns null when no torrent carries the topic id", () => {
 		expect(
 			findTransferForTopic("kinozal:555", [
-				{
-					hash: "bbb",
-					progress: 1,
-					stateKind: "uploading",
-					stateLabel: "Раздача",
-					downloadSpeed: 0,
-					etaSeconds: 0,
-					tags: "other",
-				},
+				torrent({ hash: "ccc", topicId: null }),
 			]),
 		).toBeNull();
 	});

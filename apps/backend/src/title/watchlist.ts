@@ -1,15 +1,15 @@
 import { logger } from "../utils/logger";
-import { listQbTorrentsSafe, toWatchView } from "./title";
+import { listEngineTorrentsSafe, toWatchView } from "./title";
 import type {
-	TaggedQbTorrent,
 	Title,
 	TitleWatchView,
+	TopicLiveTorrent,
 	WatchlistItem,
 } from "./title.types";
 import { extractTopicId, findTransferForTopic } from "./topic-tag";
 import type { TitleWatchRecord } from "./watch/check-topic-now";
 import { parseEpisodeProgress } from "./watch/episode-progress";
-import type { SyncQbTorrent } from "./watch/sync-watches-from-qb";
+import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
 
 export type { WatchlistItem } from "./title.types";
 
@@ -21,9 +21,9 @@ export type WatchlistDeps = {
 	listWatchlistRecords: () => Promise<TitleWatchRecord[]>;
 	saveWatch: (r: TitleWatchRecord) => Promise<void>;
 	deleteWatch: (id: string) => Promise<void>;
-	listTaggedTorrents: () => Promise<TaggedQbTorrent[]>;
+	listTopicTorrents: () => Promise<TopicLiveTorrent[]>;
 	/** For episode progress (`parseEpisodeProgress`). */
-	listQbTorrents: () => Promise<SyncQbTorrent[]>;
+	listEngineTorrents: () => Promise<EngineTorrentSummary[]>;
 	/** `waitingSearch.checkOne`. */
 	checkWaiting: (watchId: string) => Promise<TitleWatchRecord | null>;
 	/** `module.checkTopic`: checks the row that watches this topic. */
@@ -42,19 +42,24 @@ export class WatchlistError extends Error {
 	}
 }
 
-type QbSnapshot = { tagged: TaggedQbTorrent[]; torrents: SyncQbTorrent[] };
+type EngineSnapshot = {
+	topic: TopicLiveTorrent[];
+	torrents: EngineTorrentSummary[];
+};
 
 /** Legacy rows (made before «Жду») backfilled with TMDB name/poster/year per `list()` call. */
 const BACKFILL_PER_LIST = 5;
 
 function toItem(
 	record: TitleWatchRecord & { titleId: string },
-	qb: QbSnapshot,
+	engine: EngineSnapshot,
 ): WatchlistItem {
 	const topicId = record.topicUrl ? extractTopicId(record.topicUrl) : null;
-	const transfer = topicId ? findTransferForTopic(topicId, qb.tagged) : null;
+	const transfer = topicId ? findTransferForTopic(topicId, engine.topic) : null;
 	const hash = record.qbHash ?? transfer?.hash ?? null;
-	const torrent = hash ? qb.torrents.find((item) => item.hash === hash) : null;
+	const torrent = hash
+		? engine.torrents.find((item) => item.hash === hash)
+		: null;
 	return {
 		id: record.id,
 		titleId: record.titleId,
@@ -84,17 +89,17 @@ function isListed(
 
 /** «Жду»: put a Title on the watchlist, list it, take it off, check it now. */
 export function createWatchlist(deps: WatchlistDeps) {
-	/** qB state for transfers/episodes; empty when qB is unreachable. */
-	async function loadQb(): Promise<QbSnapshot> {
-		const [tagged, torrents] = await Promise.all([
-			deps.listTaggedTorrents().catch(() => []),
-			listQbTorrentsSafe(deps),
+	/** Engine state for transfers/episodes; empty when the engine is unreachable. */
+	async function loadEngine(): Promise<EngineSnapshot> {
+		const [topic, torrents] = await Promise.all([
+			deps.listTopicTorrents().catch(() => []),
+			listEngineTorrentsSafe(deps),
 		]);
-		return { tagged, torrents };
+		return { topic, torrents };
 	}
 
 	async function viewOf(record: TitleWatchRecord): Promise<TitleWatchView> {
-		return toWatchView(record, await listQbTorrentsSafe(deps));
+		return toWatchView(record, await listEngineTorrentsSafe(deps));
 	}
 
 	/** Puts a switched-off watch back: a series with its topic resumes tracking. */
@@ -260,7 +265,7 @@ export function createWatchlist(deps: WatchlistDeps) {
 		async list(): Promise<WatchlistItem[]> {
 			const [records, qb] = await Promise.all([
 				deps.listWatchlistRecords(),
-				loadQb(),
+				loadEngine(),
 			]);
 			const listed = await backfillNames(records.filter(isListed));
 			return listed.map((record) => toItem(record, qb));
@@ -288,7 +293,7 @@ export function createWatchlist(deps: WatchlistDeps) {
 			if (record.watch !== input.watch) {
 				await deps.saveWatch(updated);
 			}
-			return toItem(updated, await loadQb());
+			return toItem(updated, await loadEngine());
 		},
 
 		async checkNow(input: { id: string }): Promise<WatchlistItem | null> {
@@ -314,7 +319,7 @@ export function createWatchlist(deps: WatchlistDeps) {
 				(await deps.loadWatchById(record.id)) ??
 				(record.titleId ? await deps.loadWatchByTitleId(record.titleId) : null);
 			if (!current || !isListed(current)) return null;
-			return toItem(current, await loadQb());
+			return toItem(current, await loadEngine());
 		},
 	};
 }

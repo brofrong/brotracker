@@ -10,7 +10,7 @@ import type {
 	WatchTask,
 	WatchTaskTrigger,
 } from "./process-watch-task";
-import type { SyncQbTorrent } from "./sync-watches-from-qb";
+import type { EngineTorrentSummary } from "./sync-watches-from-engine";
 import type { TitleWatchEvent } from "./title-watch-event";
 
 export type WatchStore = {
@@ -38,11 +38,10 @@ export type WatchStore = {
 };
 
 export type WatchTransfers = {
-	listQbTorrents: () => Promise<SyncQbTorrent[]>;
-	replaceInQb: (input: {
+	listEngineTorrents: () => Promise<EngineTorrentSummary[]>;
+	replaceTorrent: (input: {
 		topicId: string;
 		torrentBytes: Uint8Array;
-		tags: string[];
 	}) => Promise<void>;
 	getSeriesPath: () => Promise<string | null>;
 };
@@ -61,8 +60,8 @@ export type WatchDeps = {
 };
 
 export type Watch = {
-	/** Explicit sync from qb tags/paths — not called from Title.get. */
-	syncFromQb: () => Promise<{ upserted: number }>;
+	/** Explicit sync from engine topic ids/paths — not called from Title.get. */
+	syncFromEngine: () => Promise<{ upserted: number }>;
 	processTask: (taskId: string) => Promise<ProcessWatchTaskResult>;
 	checkTopicNow: (input: { topicUrl: string }) => Promise<CheckResult>;
 	enqueueTask: (input: {
@@ -95,5 +94,5 @@ export type {
 	WatchTask,
 	WatchTaskTrigger,
 } from "./process-watch-task";
-export type { SyncQbTorrent } from "./sync-watches-from-qb";
+export type { EngineTorrentSummary } from "./sync-watches-from-engine";
 export type { TitleWatchEvent, TitleWatchEventKind } from "./title-watch-event";

@@ -16,15 +16,10 @@ import type {
 	TitleWatchView,
 	TmdbMeta,
 } from "./title.types";
-import {
-	extractTopicId,
-	extractTopicIdFromTags,
-	findTransferForTopic,
-	topicTag,
-} from "./topic-tag";
+import { extractTopicId, findTransferForTopic } from "./topic-tag";
 import type { CheckResult, TitleWatchRecord } from "./watch/check-topic-now";
 import { parseEpisodeProgress } from "./watch/episode-progress";
-import type { SyncQbTorrent } from "./watch/sync-watches-from-qb";
+import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
 
 export function encodeTopicUrl(topicUrl: string): string {
 	return Buffer.from(topicUrl, "utf8")
@@ -188,12 +183,12 @@ function matchTargetFromTitle(title: Title): MatchTarget | null {
 
 function progressForWatch(
 	record: TitleWatchRecord,
-	qbTorrents: SyncQbTorrent[],
+	engineTorrents: EngineTorrentSummary[],
 ): TitleWatchView["progress"] {
 	if (!record.qbHash) {
 		return null;
 	}
-	const torrent = qbTorrents.find((item) => item.hash === record.qbHash);
+	const torrent = engineTorrents.find((item) => item.hash === record.qbHash);
 	if (!torrent) {
 		return null;
 	}
@@ -202,7 +197,7 @@ function progressForWatch(
 
 export function toWatchView(
 	record: TitleWatchRecord,
-	qbTorrents: SyncQbTorrent[],
+	engineTorrents: EngineTorrentSummary[],
 ): TitleWatchView {
 	return {
 		id: record.id,
@@ -216,16 +211,16 @@ export function toWatchView(
 		lastCheckedAt: record.lastCheckedAt,
 		lastChangedAt: record.lastChangedAt,
 		lastError: record.lastError,
-		progress: progressForWatch(record, qbTorrents),
+		progress: progressForWatch(record, engineTorrents),
 	};
 }
 
-/** qB torrents for episode progress; empty when qB is unreachable. */
-export async function listQbTorrentsSafe(deps: {
-	listQbTorrents: () => Promise<SyncQbTorrent[]>;
-}): Promise<SyncQbTorrent[]> {
+/** Engine torrents for episode progress; empty when the engine is unreachable. */
+export async function listEngineTorrentsSafe(deps: {
+	listEngineTorrents: () => Promise<EngineTorrentSummary[]>;
+}): Promise<EngineTorrentSummary[]> {
 	try {
-		return await deps.listQbTorrents();
+		return await deps.listEngineTorrents();
 	} catch {
 		return [];
 	}
@@ -336,10 +331,10 @@ export function createTitleModule(deps: TitleDeps) {
 				language === WATCH_META_LANGUAGE
 					? await backfillWatch(byTitle, known)
 					: byTitle;
-			return toWatchView(record, await listQbTorrentsSafe(deps));
+			return toWatchView(record, await listEngineTorrentsSafe(deps));
 		}
 
-		// Auto-linking a qB transfer onto the Title is for series only.
+		// Auto-linking an engine transfer onto the Title is for series only.
 		const query = known?.name.trim();
 		if (facet !== "tv" || !query) {
 			return null;
@@ -348,7 +343,7 @@ export function createTitleModule(deps: TitleDeps) {
 		try {
 			const linked = await linkAutoWatchToTitle(titleId, query);
 			return linked
-				? toWatchView(linked, await listQbTorrentsSafe(deps))
+				? toWatchView(linked, await listEngineTorrentsSafe(deps))
 				: null;
 		} catch {
 			return null;
@@ -361,7 +356,7 @@ export function createTitleModule(deps: TitleDeps) {
 	): Promise<TitleWatchRecord | null> {
 		const [search, live] = await Promise.all([
 			deps.searchTorrents(query),
-			deps.listTaggedTorrents(),
+			deps.listTopicTorrents(),
 		]);
 		const candidates = search.status === "ok" ? search.tracker : search.local;
 
@@ -461,7 +456,7 @@ export function createTitleModule(deps: TitleDeps) {
 
 		const [search, live] = await Promise.all([
 			deps.searchTorrents(query),
-			deps.listTaggedTorrents(),
+			deps.listTopicTorrents(),
 		]);
 
 		const candidates = search.status === "ok" ? search.tracker : search.local;
@@ -581,7 +576,7 @@ export function createTitleModule(deps: TitleDeps) {
 
 			const [search, live] = await Promise.all([
 				deps.searchTorrents(query),
-				deps.listTaggedTorrents(),
+				deps.listTopicTorrents(),
 			]);
 
 			let source: "local" | "tracker" = "local";
@@ -624,9 +619,7 @@ export function createTitleModule(deps: TitleDeps) {
 				throw new TitleAddError("Invalid topic URL: missing topic id");
 			}
 
-			await deps.addFromTracker(input.torrentFileUrl, input.kind, [
-				topicTag(topicId),
-			]);
+			await deps.addFromTracker(input.torrentFileUrl, input.kind, topicId);
 
 			// Save topic link for both films and tv when titleId is provided
 			if (input.titleId) {
@@ -776,9 +769,9 @@ export function createTitleModule(deps: TitleDeps) {
 		 * qB hash or Topic.
 		 */
 		async transferLinks(): Promise<{ links: Record<string, string> }> {
-			const [allLinks, qbTorrents, watches] = await Promise.all([
+			const [allLinks, topicTorrents, watches] = await Promise.all([
 				deps.loadAllLinks(),
-				deps.listTaggedTorrents(),
+				deps.listTopicTorrents(),
 				deps.listTitledWatches(),
 			]);
 
@@ -795,8 +788,8 @@ export function createTitleModule(deps: TitleDeps) {
 			}
 
 			const links: Record<string, string> = {};
-			for (const torrent of qbTorrents) {
-				const topicId = extractTopicIdFromTags(torrent.tags);
+			for (const torrent of topicTorrents) {
+				const topicId = torrent.topicId;
 				const titleId =
 					allLinks[`qb:${torrent.hash}`] ??
 					(topicId ? allLinks[`topic:${topicId}`] : undefined) ??

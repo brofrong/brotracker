@@ -83,7 +83,7 @@ type TitleTorrentItem = {
 		stateKind: string;
 		stateLabel: string;
 		downloadSpeed: number;
-		etaSeconds: number;
+		etaSeconds: number | null;
 	} | null;
 };
 

@@ -28,7 +28,7 @@ type Props = {
 	onOpenChange: (open: boolean) => void;
 };
 
-/** Search TMDB and link a qBittorrent Transfer to the picked Title. */
+/** Search TMDB and link a Transfer to the picked Title. */
 export function LinkTitleDialog({ target, onOpenChange }: Props) {
 	const { t } = useTranslation("transfers");
 	const toast = useToast();

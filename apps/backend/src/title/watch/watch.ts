@@ -5,7 +5,7 @@ import {
 } from "./check-topic-now";
 import { enqueueNightlyWatchTasks } from "./enqueue-nightly-tasks";
 import { processWatchTask } from "./process-watch-task";
-import { syncWatchesFromQb } from "./sync-watches-from-qb";
+import { syncWatchesFromEngine } from "./sync-watches-from-engine";
 import type { Watch, WatchDeps } from "./watch.types";
 
 export function createWatch(deps: WatchDeps): Watch {
@@ -30,7 +30,7 @@ export function createWatch(deps: WatchDeps): Watch {
 			saveWatch: deps.store.save,
 			fetchTorrentBytes: deps.tracker.fetchTorrentBytes,
 			fetchTopicMeta: deps.tracker.fetchTopicMeta,
-			replaceInQb: deps.transfers.replaceInQb,
+			replaceTorrent: deps.transfers.replaceTorrent,
 			now: deps.now,
 			recordEvent,
 		});
@@ -48,9 +48,9 @@ export function createWatch(deps: WatchDeps): Watch {
 		);
 	}
 
-	async function syncFromQb() {
-		return syncWatchesFromQb({
-			listTorrents: deps.transfers.listQbTorrents,
+	async function syncFromEngine() {
+		return syncWatchesFromEngine({
+			listTorrents: deps.transfers.listEngineTorrents,
 			getSeriesPath: deps.transfers.getSeriesPath,
 			loadWatch: deps.store.loadByTopicUrl,
 			saveWatch: deps.store.save,
@@ -69,7 +69,7 @@ export function createWatch(deps: WatchDeps): Watch {
 	}
 
 	return {
-		syncFromQb,
+		syncFromEngine,
 		processTask,
 		checkTopicNow: checkTopicNowBound,
 		enqueueTask: deps.store.createTask,
