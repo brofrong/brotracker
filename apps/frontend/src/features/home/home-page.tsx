@@ -21,6 +21,7 @@ import {
 } from "#/features/home/transfer-stats-widget";
 import { useLocale } from "#/shared/i18n/locale-provider";
 import { trpc } from "#/shared/lib/trpc";
+import { EngineBanner } from "#/shared/ui/engine-banner";
 import { TitleCard, type TitleCardData } from "#/shared/ui/title-card";
 import { TmdbAttribution } from "#/shared/ui/tmdb-attribution";
 
@@ -188,6 +189,8 @@ export function HomePage() {
 		<Section padding={4} variant="transparent">
 			<VStack gap={6} width="100%">
 				<Heading level={1}>{t("title")}</Heading>
+
+				<EngineBanner />
 
 				{transferQuery.isLoading ? (
 					<Spinner label={t("transferStats.loading")} />

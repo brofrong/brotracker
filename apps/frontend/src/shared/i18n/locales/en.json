@@ -34,6 +34,10 @@
 		"proxyPlaceholder": "socks5://user:pass@host:1080",
 		"proxyDescription": "http://, https://, or socks5://, with optional user:pass@",
 		"apiKey": "API key",
+		"engine": {
+			"unavailableTitle": "Torrent engine unavailable",
+			"unavailableDescription": "Trying to restart…"
+		},
 		"trackerSource": {
 			"rutracker": "RuTracker",
 			"kinozal": "Kinozal",
@@ -180,20 +184,25 @@
 			"enabledDescription": "Include RuTor in search and torrent lists",
 			"loadFailed": "Failed to load RuTor settings"
 		},
-		"qbittorrent": {
-			"title": "qBittorrent",
-			"description": "WebUI, API key, and save paths for movies and TV series",
-			"url": "URL",
-			"urlPlaceholder": "https://torrent.example.com",
-			"urlDescription": "Base WebUI URL without /api/v2",
-			"filmsPath": "Movies path",
-			"filmsPathPlaceholder": "/data/media/movies",
-			"filmsPathDescription": "Where qBittorrent will save movies",
-			"seriesPath": "TV series path",
-			"seriesPathPlaceholder": "/data/media/tv",
-			"seriesPathDescription": "Where qBittorrent will save TV series",
-			"loadFailed": "Failed to load qBittorrent settings",
-			"testSuccess": "Connected successfully (qBittorrent {{version}}, torrents: {{torrentCount}})"
+		"downloads": {
+			"title": "Downloads",
+			"description": "Download folder, save-path presets, and speed limits for the built-in engine",
+			"root": "Root folder",
+			"port": "BitTorrent port",
+			"loadFailed": "Failed to load download settings",
+			"presetsTitle": "Folder presets",
+			"presetName": "Name",
+			"presetPath": "Path (relative to the root folder)",
+			"presetKind": "Kind",
+			"kindFilms": "Movies",
+			"kindTv": "TV series",
+			"kindOther": "Other",
+			"addPreset": "Add preset",
+			"removePreset": "Remove preset",
+			"limitDownload": "Download limit",
+			"limitUpload": "Upload limit",
+			"limitUnit": "MB/s",
+			"limitUnlimited": "Unlimited"
 		},
 		"tmdb": {
 			"title": "TMDB",
@@ -324,14 +333,14 @@
 		"onTracker": "On tracker",
 		"onForum": "On forum",
 		"dialog": {
-			"title": "Download to qBittorrent",
+			"title": "Download torrent",
 			"meta": "{{size}} · Seeds: {{seeds}} · Leeches: {{leeches}}",
 			"typeLabel": "Type",
 			"film": "Movie",
 			"series": "TV series",
 			"cancel": "Cancel",
 			"download": "Download",
-			"added": "Torrent added to qBittorrent",
+			"added": "Torrent added",
 			"addFailed": "Failed to add torrent"
 		},
 		"trackerFailed": "{{tracker}} did not respond",
@@ -476,7 +485,7 @@
 		}
 	},
 	"transfers": {
-		"title": "Torrents in qBittorrent",
+		"title": "Torrents",
 		"searchLabel": "Search",
 		"searchPlaceholder": "Search by name, path, or status...",
 		"columns": {
@@ -505,12 +514,10 @@
 		"deleteFailed": "Failed to delete torrent",
 		"deleteDialog": {
 			"title": "Delete torrent?",
-			"description": "“{{name}}” will be removed from qBittorrent along with downloaded files. This cannot be undone.",
+			"description": "“{{name}}” will be removed along with downloaded files. This cannot be undone.",
 			"action": "Delete",
 			"cancel": "Cancel"
 		},
-		"notConfiguredTitle": "qBittorrent is not configured",
-		"notConfiguredDescription": "Set the URL and API key to see the torrent list.",
 		"loadFailed": "Failed to load torrents",
 		"emptyTitle": "No active torrents",
 		"emptyFilteredTitle": "Nothing found",
@@ -519,39 +526,36 @@
 			"none": "No connection",
 			"live": "Live (WebSocket)",
 			"error": "Connection error",
-			"notConfiguredTooltip": "qBittorrent is not configured — live updates are unavailable.",
 			"liveTooltip": "Active WebSocket connection: the torrent list updates in real time.",
-			"errorTooltip": "WebSocket disconnected. Statuses are not updating — check the backend and qBittorrent.",
+			"errorTooltip": "WebSocket disconnected. Statuses are not updating — check the backend and the torrent engine.",
 			"waitingTooltip": "Waiting for a WebSocket connection for live updates."
 		},
 		"disk": {
 			"critical": "Low disk space: {{amount}} free (under 200 GB)",
 			"warning": "Disk space running low: {{amount}} (under 500 GB)",
-			"ok": "qBittorrent free disk space: {{amount}}",
+			"ok": "Free disk space: {{amount}}",
 			"unknown": "Free disk space unknown"
 		},
 		"states": {
-			"error": "Error",
-			"missingFiles": "Missing files",
-			"uploading": "Seeding",
-			"pausedUP": "Paused",
-			"stoppedUP": "Paused",
-			"queuedUP": "Queued",
-			"stalledUP": "Seeding",
-			"checkingUP": "Checking",
-			"forcedUP": "Seeding (forced)",
-			"allocating": "Allocating",
+			"checking": "Checking",
 			"downloading": "Downloading",
-			"metaDL": "Metadata",
-			"pausedDL": "Paused",
-			"stoppedDL": "Paused",
-			"queuedDL": "Queued",
-			"stalledDL": "No peers",
-			"checkingDL": "Checking",
-			"forcedDL": "Downloading (forced)",
-			"checkingResumeData": "Checking data",
-			"moving": "Moving",
+			"stalled": "Stalled",
+			"seeding": "Seeding",
+			"paused": "Paused",
+			"completed": "Completed",
+			"error": "Error",
+			"metadata": "Fetching metadata",
 			"unknown": "Unknown"
+		},
+		"limits": {
+			"title": "Speed limit",
+			"download": "Download",
+			"upload": "Upload",
+			"unit": "MB/s",
+			"unlimited": "Unlimited",
+			"save": "Save",
+			"saved": "Limits saved",
+			"saveFailed": "Failed to save limits"
 		},
 		"filters": {
 			"label": "Filter by status",
@@ -579,8 +583,8 @@
 			"deleted_other": "Deleted {{count}} torrents",
 			"deleteFailed": "Failed to delete selected torrents",
 			"deleteDialogTitle": "Delete selected torrents?",
-			"deleteDialogDescription_one": "{{count}} torrent will be removed from qBittorrent along with downloaded files. This cannot be undone.",
-			"deleteDialogDescription_other": "{{count}} torrents will be removed from qBittorrent along with downloaded files. This cannot be undone."
+			"deleteDialogDescription_one": "{{count}} torrent will be removed along with downloaded files. This cannot be undone.",
+			"deleteDialogDescription_other": "{{count}} torrents will be removed along with downloaded files. This cannot be undone."
 		},
 		"menu": {
 			"pauseSelected": "Pause selected ({{count}})",

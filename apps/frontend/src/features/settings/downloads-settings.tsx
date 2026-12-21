@@ -5,51 +5,71 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector, type SelectorOptionType } from "@astryxdesign/core/Selector";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { trpc } from "#/shared/lib/trpc";
 
-import { SecretInput, type StatusMessage } from "./settings-shared";
+import type { StatusMessage } from "./settings-shared";
+
+type PresetKind = "films" | "tv" | "other";
+
+type PresetDraft = {
+	id: string;
+	name: string;
+	relativePath: string;
+	kind: PresetKind;
+};
+
+/** The engine's limits are bytes/s; this form edits them as MB/s (empty = unlimited). */
+const BYTES_PER_MB = 1024 * 1024;
+
+function bpsToMb(bps: number | null): number | null {
+	return bps == null ? null : bps / BYTES_PER_MB;
+}
+
+function mbToBps(mb: number | null): number | null {
+	return mb == null ? null : Math.round(mb * BYTES_PER_MB);
+}
 
 export function DownloadsSettings() {
 	const { t } = useTranslation(["settings", "common"]);
 	const queryClient = useQueryClient();
-	const settingsQuery = useQuery(
-		trpc.settings.providers.qbittorrent.get.queryOptions(),
-	);
+	const settingsQuery = useQuery(trpc.settings.downloads.get.queryOptions());
 
-	const [url, setUrl] = useState("");
-	const [apiKey, setApiKey] = useState("");
-	const [filmsPath, setFilmsPath] = useState("");
-	const [seriesPath, setSeriesPath] = useState("");
+	const [presets, setPresets] = useState<PresetDraft[]>([]);
+	const [downloadMb, setDownloadMb] = useState<number | null>(null);
+	const [uploadMb, setUploadMb] = useState<number | null>(null);
 	const [message, setMessage] = useState<StatusMessage>(null);
 
 	useEffect(() => {
 		if (!settingsQuery.data) {
 			return;
 		}
-		setUrl(settingsQuery.data.url);
-		setApiKey(settingsQuery.data.apiKey);
-		setFilmsPath(settingsQuery.data.filmsPath);
-		setSeriesPath(settingsQuery.data.seriesPath);
+		setPresets(settingsQuery.data.presets);
+		setDownloadMb(bpsToMb(settingsQuery.data.limits.downloadBps));
+		setUploadMb(bpsToMb(settingsQuery.data.limits.uploadBps));
 	}, [settingsQuery.data]);
 
 	const saveMutation = useMutation({
-		...trpc.settings.providers.qbittorrent.set.mutationOptions(),
+		...trpc.settings.downloads.set.mutationOptions(),
 		onSuccess: async (data) => {
 			await queryClient.invalidateQueries({
-				queryKey: trpc.settings.providers.qbittorrent.get.queryKey(),
+				queryKey: trpc.settings.downloads.get.queryKey(),
 			});
-			setUrl(data.url);
-			setApiKey(data.apiKey);
-			setFilmsPath(data.filmsPath);
-			setSeriesPath(data.seriesPath);
+			setPresets(data.presets);
+			setDownloadMb(bpsToMb(data.limits.downloadBps));
+			setUploadMb(bpsToMb(data.limits.uploadBps));
 			setMessage({ status: "success", text: t("saved", { ns: "common" }) });
 		},
 		onError: (error) => {
@@ -60,33 +80,33 @@ export function DownloadsSettings() {
 		},
 	});
 
-	const testMutation = useMutation({
-		...trpc.settings.providers.qbittorrent.test.mutationOptions(),
-		onSuccess: (data) => {
-			setMessage({
-				status: "success",
-				text: t("qbittorrent.testSuccess", {
-					version: data.version,
-					torrentCount: data.torrentCount,
-				}),
-			});
-		},
-		onError: (error) => {
-			setMessage({
-				status: "error",
-				text: error.message || t("testFailed", { ns: "common" }),
-			});
-		},
-	});
+	const updatePreset = (id: string, patch: Partial<PresetDraft>) => {
+		setPresets((current) =>
+			current.map((preset) =>
+				preset.id === id ? { ...preset, ...patch } : preset,
+			),
+		);
+	};
 
-	const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
+	const addPreset = () => {
+		setPresets((current) => [
+			...current,
+			{ id: crypto.randomUUID(), name: "", relativePath: "", kind: "other" },
+		]);
+	};
+
+	const removePreset = (id: string) => {
+		setPresets((current) => current.filter((preset) => preset.id !== id));
+	};
+
+	const onSave = () => {
 		setMessage(null);
 		saveMutation.mutate({
-			url: url.trim(),
-			apiKey,
-			filmsPath: filmsPath.trim(),
-			seriesPath: seriesPath.trim(),
+			presets,
+			limits: {
+				downloadBps: mbToBps(downloadMb),
+				uploadBps: mbToBps(uploadMb),
+			},
 		});
 	};
 
@@ -97,88 +117,131 @@ export function DownloadsSettings() {
 	if (settingsQuery.isError) {
 		return (
 			<Banner
-				status="error"
-				title={t("qbittorrent.loadFailed")}
 				description={settingsQuery.error.message}
+				status="error"
+				title={t("downloads.loadFailed")}
 			/>
 		);
 	}
 
-	const canTest = Boolean(settingsQuery.data?.isConfigured);
-	const isBusy = saveMutation.isPending || testMutation.isPending;
-	const canSave = Boolean(url.trim()) && Boolean(apiKey.trim());
+	const data = settingsQuery.data;
+	const canSave =
+		presets.length > 0 &&
+		presets.every(
+			(preset) =>
+				preset.name.trim() !== "" && preset.relativePath.trim() !== "",
+		);
+
+	const kindOptions: SelectorOptionType[] = [
+		{ value: "films", label: t("downloads.kindFilms") },
+		{ value: "tv", label: t("downloads.kindTv") },
+		{ value: "other", label: t("downloads.kindOther") },
+	];
 
 	return (
-		<form onSubmit={onSubmit}>
-			<Card elevation="low" padding={5} width="100%">
-				<VStack gap={4} width="100%">
-					<VStack gap={1}>
-						<Heading level={2}>{t("qbittorrent.title")}</Heading>
-						<Text type="supporting">{t("qbittorrent.description")}</Text>
-					</VStack>
-
-					<FormLayout>
-						<TextInput
-							label={t("qbittorrent.url")}
-							value={url}
-							onChange={setUrl}
-							isRequired
-							placeholder={t("qbittorrent.urlPlaceholder")}
-							description={t("qbittorrent.urlDescription")}
-							width="100%"
-						/>
-						<SecretInput
-							label={t("apiKey", { ns: "common" })}
-							value={apiKey}
-							onChange={setApiKey}
-							isRequired
-							revealLabel={t("showKey", { ns: "common" })}
-							hideLabel={t("hideKey", { ns: "common" })}
-						/>
-						<TextInput
-							label={t("qbittorrent.filmsPath")}
-							value={filmsPath}
-							onChange={setFilmsPath}
-							placeholder={t("qbittorrent.filmsPathPlaceholder")}
-							description={t("qbittorrent.filmsPathDescription")}
-							width="100%"
-						/>
-						<TextInput
-							label={t("qbittorrent.seriesPath")}
-							value={seriesPath}
-							onChange={setSeriesPath}
-							placeholder={t("qbittorrent.seriesPathPlaceholder")}
-							description={t("qbittorrent.seriesPathDescription")}
-							width="100%"
-						/>
-					</FormLayout>
-
-					{message ? (
-						<Banner status={message.status} title={message.text} />
-					) : null}
-
-					<HStack gap={2} wrap="wrap">
-						<Button
-							label={t("save", { ns: "common" })}
-							type="submit"
-							variant="primary"
-							isLoading={saveMutation.isPending}
-							isDisabled={!canSave || isBusy}
-						/>
-						<Button
-							label={t("test", { ns: "common" })}
-							type="button"
-							variant="secondary"
-							isLoading={testMutation.isPending}
-							isDisabled={!canTest || isBusy}
-							onClick={() => {
-								setMessage(null);
-								testMutation.mutate();
-							}}
-						/>
-					</HStack>
+		<Card elevation="low" padding={5} width="100%">
+			<VStack gap={4} width="100%">
+				<VStack gap={1}>
+					<Heading level={2}>{t("downloads.title")}</Heading>
+					<Text type="supporting">{t("downloads.description")}</Text>
 				</VStack>
-			</Card>
-		</form>
+
+				<FormLayout>
+					<TextInput
+						isReadOnly
+						label={t("downloads.root")}
+						value={data?.root ?? ""}
+						width="100%"
+					/>
+					<TextInput
+						isReadOnly
+						label={t("downloads.port")}
+						value={data ? String(data.listenPort) : ""}
+						width="100%"
+					/>
+				</FormLayout>
+
+				<VStack gap={3} width="100%">
+					<Text type="label">{t("downloads.presetsTitle")}</Text>
+					{presets.map((preset) => (
+						<HStack key={preset.id} gap={2} vAlign="end" width="100%">
+							<TextInput
+								label={t("downloads.presetName")}
+								onChange={(value) => updatePreset(preset.id, { name: value })}
+								value={preset.name}
+								width="100%"
+							/>
+							<TextInput
+								label={t("downloads.presetPath")}
+								onChange={(value) =>
+									updatePreset(preset.id, { relativePath: value })
+								}
+								value={preset.relativePath}
+								width="100%"
+							/>
+							<Selector
+								label={t("downloads.presetKind")}
+								onChange={(value) =>
+									updatePreset(preset.id, { kind: value as PresetKind })
+								}
+								options={kindOptions}
+								value={preset.kind}
+								width={160}
+							/>
+							<IconButton
+								icon={<Icon icon={Trash2} size="sm" />}
+								isDisabled={presets.length <= 1}
+								label={t("downloads.removePreset")}
+								onClick={() => removePreset(preset.id)}
+								variant="ghost"
+							/>
+						</HStack>
+					))}
+					<Button
+						icon={<Icon icon={Plus} size="sm" />}
+						label={t("downloads.addPreset")}
+						onClick={addPreset}
+						variant="secondary"
+					/>
+				</VStack>
+
+				<FormLayout>
+					<NumberInput
+						hasClear
+						label={t("downloads.limitDownload")}
+						min={0}
+						onChange={setDownloadMb}
+						placeholder={t("downloads.limitUnlimited")}
+						units={t("downloads.limitUnit")}
+						value={downloadMb}
+						width="100%"
+					/>
+					<NumberInput
+						hasClear
+						label={t("downloads.limitUpload")}
+						min={0}
+						onChange={setUploadMb}
+						placeholder={t("downloads.limitUnlimited")}
+						units={t("downloads.limitUnit")}
+						value={uploadMb}
+						width="100%"
+					/>
+				</FormLayout>
+
+				{message ? (
+					<Banner status={message.status} title={message.text} />
+				) : null}
+
+				<HStack gap={2} wrap="wrap">
+					<Button
+						isDisabled={!canSave || saveMutation.isPending}
+						isLoading={saveMutation.isPending}
+						label={t("save", { ns: "common" })}
+						onClick={onSave}
+						variant="primary"
+					/>
+				</HStack>
+			</VStack>
+		</Card>
 	);
 }

@@ -13,9 +13,9 @@ export function formatSpeed(bytesPerSec: number): string {
 	return `${formatBytes(bytesPerSec)}/s`;
 }
 
-export function formatEta(seconds: number, locale = "ru-RU"): string {
+export function formatEta(seconds: number | null, locale = "ru-RU"): string {
+	if (seconds == null || seconds <= 0) return "—";
 	if (seconds >= 8640000) return "∞";
-	if (seconds <= 0) return "—";
 	const hours = Math.floor(seconds / 3600);
 	const minutes = Math.floor((seconds % 3600) / 60);
 	const isRu = locale.startsWith("ru");
