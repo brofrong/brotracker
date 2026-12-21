@@ -5,7 +5,6 @@ import {
 	EngineRequestError,
 	EngineUnavailableError,
 } from "../engine/engine.types";
-import { engine } from "../engine/index";
 import {
 	deleteQbittorrent,
 	loadDownloadsConfig,
@@ -13,19 +12,9 @@ import {
 import { loadQbittorrentConfig } from "../settings/qbittorrent-config";
 import { protectedProcedure, router } from "../trpc";
 import { env } from "../utils/env";
-import { migrationRunner } from "./index";
-import {
-	defaultMappings,
-	type PathMapping,
-	planMigration,
-	type PlannedItem,
-	type QbItem,
-} from "./plan-migration";
-import {
-	getTorrentFiles,
-	getTorrents,
-	QbittorrentNotConfiguredError,
-} from "./qb.client";
+import { migrationRunner, migrationScanner } from "./index";
+import { defaultMappings, type PlannedItem } from "./plan-migration";
+import { QbittorrentNotConfiguredError } from "./qb.client";
 
 const pathMappingSchema = z.object({
 	from: z.string().min(1),
@@ -54,43 +43,6 @@ function mapQbMigrationError(error: unknown): never {
 	});
 }
 
-async function loadQbItems(): Promise<QbItem[]> {
-	const torrents = await getTorrents();
-	return Promise.all(
-		torrents.map(async (torrent) => {
-			const files = await getTorrentFiles(torrent.hash);
-			return {
-				hash: torrent.hash,
-				name: torrent.name,
-				savePath: torrent.save_path,
-				contentPath: torrent.content_path,
-				isMultiFile: files.length > 1,
-				addedOn: torrent.added_on,
-				tags: torrent.tags,
-				skippedFiles: files
-					.filter((file) => file.priority === 0)
-					.map((file) => file.index),
-				fileCount: files.length,
-			};
-		}),
-	);
-}
-
-async function loadEngineHashes(): Promise<Set<string>> {
-	const torrents = await engine.listTorrents();
-	return new Set(torrents.map((torrent) => torrent.id.toLowerCase()));
-}
-
-async function buildPlannedItems(
-	mappings: PathMapping[],
-): Promise<PlannedItem[]> {
-	const [qbItems, engineHashes] = await Promise.all([
-		loadQbItems(),
-		loadEngineHashes(),
-	]);
-	return planMigration(qbItems, mappings, engineHashes);
-}
-
 export const qbMigrationRouter = router({
 	scan: protectedProcedure.query(async () => {
 		const qbConfig = await loadQbittorrentConfig();
@@ -105,7 +57,7 @@ export const qbMigrationRouter = router({
 				env.DOWNLOADS_DIR,
 				downloads,
 			);
-			const items = await buildPlannedItems(mappings);
+			const items = await migrationScanner.buildPlannedItems(mappings);
 			return { configured: true as const, mappings, items };
 		} catch (error) {
 			mapQbMigrationError(error);
@@ -116,7 +68,7 @@ export const qbMigrationRouter = router({
 		.input(z.object({ mappings: z.array(pathMappingSchema) }))
 		.query(async ({ input }) => {
 			try {
-				const items = await buildPlannedItems(input.mappings);
+				const items = await migrationScanner.buildPlannedItems(input.mappings);
 				return { items };
 			} catch (error) {
 				mapQbMigrationError(error);
@@ -133,7 +85,7 @@ export const qbMigrationRouter = router({
 		.mutation(async ({ input }) => {
 			let items: PlannedItem[];
 			try {
-				items = await buildPlannedItems(input.mappings);
+				items = await migrationScanner.buildPlannedItems(input.mappings);
 			} catch (error) {
 				mapQbMigrationError(error);
 			}

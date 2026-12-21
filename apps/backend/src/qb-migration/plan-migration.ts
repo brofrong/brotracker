@@ -5,6 +5,7 @@ import {
 	presetForKind,
 	presetPath,
 } from "../settings/downloads-config";
+import type { QbittorrentTorrent, QbittorrentTorrentFile } from "./qb.types";
 import { extractTopicIdFromTags } from "./topic-tag";
 
 /** A qB path prefix mapped to an absolute path under `DOWNLOADS_DIR`. */
@@ -29,6 +30,32 @@ export type PlannedItem = QbItem & {
 	checkPath: string | null;
 	status: "ready" | "no_mapping" | "already_in_engine";
 };
+
+/**
+ * Maps a qB torrent and its file list into the planner's `QbItem` shape. `isMultiFile`
+ * is strictly `files.length > 1`: a single file nested under a folder (its own path has
+ * components, e.g. "Show.S01/file.mkv") is still one file, not a multi-file torrent —
+ * getting this wrong makes `planMigration` point `outputFolder` at the file's parent
+ * folder instead of its grandparent, so rqbit would write `file.mkv` as a *folder*.
+ */
+export function toQbItem(
+	torrent: QbittorrentTorrent,
+	files: QbittorrentTorrentFile[],
+): QbItem {
+	return {
+		hash: torrent.hash,
+		name: torrent.name,
+		savePath: torrent.save_path,
+		contentPath: torrent.content_path,
+		isMultiFile: files.length > 1,
+		addedOn: torrent.added_on,
+		tags: torrent.tags,
+		skippedFiles: files
+			.filter((file) => file.priority === 0)
+			.map((file) => file.index),
+		fileCount: files.length,
+	};
+}
 
 /** Splits a path into non-empty segments; a trailing (or doubled) "/" never produces an empty segment. */
 function segments(p: string): string[] {

@@ -10,7 +10,9 @@ import {
 	type PathMapping,
 	planMigration,
 	type QbItem,
+	toQbItem,
 } from "./plan-migration";
+import type { QbittorrentTorrent, QbittorrentTorrentFile } from "./qb.types";
 
 function qbItem(overrides: Partial<QbItem> = {}): QbItem {
 	return {
@@ -23,6 +25,74 @@ function qbItem(overrides: Partial<QbItem> = {}): QbItem {
 		tags: "",
 		skippedFiles: [],
 		fileCount: 1,
+		...overrides,
+	};
+}
+
+function qbTorrent(
+	overrides: Partial<QbittorrentTorrent> = {},
+): QbittorrentTorrent {
+	return {
+		added_on: 1_700_000_000,
+		amount_left: 0,
+		auto_tmm: false,
+		availability: 1,
+		category: "",
+		completed: 0,
+		completion_on: 0,
+		content_path: "/data/torrents/Movie.2024.mkv",
+		dl_limit: -1,
+		dlspeed: 0,
+		downloaded: 0,
+		downloaded_session: 0,
+		eta: 0,
+		f_l_piece_prio: false,
+		force_start: false,
+		hash: "aa".repeat(20),
+		last_activity: 0,
+		magnet_uri: "",
+		max_ratio: -1,
+		max_seeding_time: -1,
+		name: "Some.Movie.2024",
+		num_complete: 0,
+		num_incomplete: 0,
+		num_leechs: 0,
+		num_seeds: 0,
+		priority: 0,
+		progress: 1,
+		ratio: 0,
+		ratio_limit: -1,
+		save_path: "/data/torrents",
+		seeding_time: 0,
+		seeding_time_limit: -1,
+		seen_complete: 0,
+		seq_dl: false,
+		size: 1000,
+		state: "pausedUP",
+		super_seeding: false,
+		tags: "",
+		time_active: 0,
+		total_size: 1000,
+		tracker: "",
+		up_limit: -1,
+		uploaded: 0,
+		uploaded_session: 0,
+		upspeed: 0,
+		...overrides,
+	};
+}
+
+function qbFile(
+	overrides: Partial<QbittorrentTorrentFile> = {},
+): QbittorrentTorrentFile {
+	return {
+		index: 0,
+		name: "Movie.2024.mkv",
+		size: 1000,
+		progress: 1,
+		priority: 1,
+		piece_range: [0, 0],
+		availability: 1,
 		...overrides,
 	};
 }
@@ -83,6 +153,92 @@ describe("defaultMappings", () => {
 			DEFAULT_DOWNLOADS_CONFIG,
 		);
 		expect(mappings).toEqual([{ from: "/tor/movies", to: "/downloads/films" }]);
+	});
+});
+
+describe("toQbItem", () => {
+	test("a single file nested in a folder is not multi-file", () => {
+		const torrent = qbTorrent({
+			content_path: "/data/torrents/Show.S01/file.mkv",
+		});
+		const files = [qbFile({ index: 0, name: "Show.S01/file.mkv" })];
+		expect(toQbItem(torrent, files).isMultiFile).toBe(false);
+	});
+
+	test("a plain single file is not multi-file", () => {
+		const torrent = qbTorrent({
+			content_path: "/data/torrents/Movie.2024.mkv",
+		});
+		const files = [qbFile({ index: 0, name: "Movie.2024.mkv" })];
+		expect(toQbItem(torrent, files).isMultiFile).toBe(false);
+	});
+
+	test("more than one file is multi-file", () => {
+		const torrent = qbTorrent({ content_path: "/data/torrents/Show.S01" });
+		const files = [
+			qbFile({ index: 0, name: "Show.S01/e01.mkv" }),
+			qbFile({ index: 1, name: "Show.S01/e02.mkv" }),
+		];
+		expect(toQbItem(torrent, files).isMultiFile).toBe(true);
+	});
+
+	test("priority-0 files become skippedFiles, keyed by index", () => {
+		const torrent = qbTorrent();
+		const files = [
+			qbFile({ index: 0, priority: 1 }),
+			qbFile({ index: 1, priority: 0 }),
+			qbFile({ index: 2, priority: 1 }),
+		];
+		const item = toQbItem(torrent, files);
+		expect(item.skippedFiles).toEqual([1]);
+		expect(item.fileCount).toBe(3);
+		expect(onlyFilesFor(item)).toEqual([0, 2]);
+	});
+});
+
+describe("toQbItem + planMigration: outputFolder", () => {
+	const mappings: PathMapping[] = [
+		{ from: "/data/torrents", to: "/downloads" },
+	];
+
+	test("a single file nested in a folder maps outputFolder to the mapped dirname, not the folder itself", () => {
+		const torrent = qbTorrent({
+			content_path: "/data/torrents/Show.S01/file.mkv",
+		});
+		const files = [qbFile({ index: 0, name: "Show.S01/file.mkv" })];
+		const [planned] = planMigration(
+			[toQbItem(torrent, files)],
+			mappings,
+			new Set(),
+		);
+		expect(planned?.outputFolder).toBe("/downloads/Show.S01");
+	});
+
+	test("a multi-file torrent maps outputFolder to the mapped content path", () => {
+		const torrent = qbTorrent({ content_path: "/data/torrents/Show.S01" });
+		const files = [
+			qbFile({ index: 0, name: "Show.S01/e01.mkv" }),
+			qbFile({ index: 1, name: "Show.S01/e02.mkv" }),
+		];
+		const [planned] = planMigration(
+			[toQbItem(torrent, files)],
+			mappings,
+			new Set(),
+		);
+		expect(planned?.outputFolder).toBe("/downloads/Show.S01");
+	});
+
+	test("a plain single file maps outputFolder to the mapped dirname", () => {
+		const torrent = qbTorrent({
+			content_path: "/data/torrents/Movie.2024.mkv",
+		});
+		const files = [qbFile({ index: 0, name: "Movie.2024.mkv" })];
+		const [planned] = planMigration(
+			[toQbItem(torrent, files)],
+			mappings,
+			new Set(),
+		);
+		expect(planned?.outputFolder).toBe("/downloads");
 	});
 });
 

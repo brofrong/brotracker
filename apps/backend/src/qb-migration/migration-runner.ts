@@ -83,12 +83,20 @@ export function createMigrationRunner(
 	): Promise<void> {
 		result.status = "running";
 		try {
-			const bytes = await deps.qb.exportTorrent(item.hash);
-			await deps.qb.pause(item.hash);
+			if (item.checkPath === null || !(await deps.pathExists(item.checkPath))) {
+				result.status = "missing";
+				return;
+			}
 
+			// Checked before touching qB at all: a `ready` item always has an
+			// outputFolder (see planMigration), but if that ever stopped being true,
+			// pausing the qB torrent for nothing would be worse than failing early.
 			if (item.outputFolder === null) {
 				throw new Error(`Item ${item.hash} has no outputFolder`);
 			}
+
+			const bytes = await deps.qb.exportTorrent(item.hash);
+			await deps.qb.pause(item.hash);
 
 			await deps.engine.addTorrent({
 				source: { kind: "bytes", bytes },
@@ -102,6 +110,14 @@ export function createMigrationRunner(
 			const stats = await waitUntilChecked(item.hash);
 			if (stats === null) {
 				throw new Error(`Torrent ${item.hash} not found in the engine`);
+			}
+			if (stats.state === "error") {
+				// rqbit's own recheck failed (e.g. permission denied on the mount, or the
+				// file moved). This must not fall through to the progress comparison below:
+				// progressBytes/totalBytes on an errored torrent is not a real completion
+				// percentage, and reporting it as "partial" would read as "files missing"
+				// on what might be a perfectly fine, already-complete download.
+				throw new Error(`Torrent ${item.hash} failed the engine's check`);
 			}
 
 			if (stats.progressBytes === stats.totalBytes) {
@@ -140,13 +156,6 @@ export function createMigrationRunner(
 						const planned = plannedItems[i];
 						const result = items[i];
 						if (!planned || !result || planned.status !== "ready") {
-							continue;
-						}
-						if (
-							planned.checkPath === null ||
-							!(await deps.pathExists(planned.checkPath))
-						) {
-							result.status = "missing";
 							continue;
 						}
 						await processItem(planned, result);

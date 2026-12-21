@@ -36,8 +36,7 @@ type FakeEngineOpts = {
 	>;
 };
 
-function createFakeEngine(opts: FakeEngineOpts = {}) {
-	const calls: string[] = [];
+function createFakeEngine(opts: FakeEngineOpts = {}, calls: string[] = []) {
 	const statsCallCount: Record<string, number> = {};
 
 	const engine: Engine = {
@@ -88,8 +87,8 @@ function createFakeQb(
 		exportTorrent?: (hash: string) => Promise<Uint8Array>;
 		pause?: (hash: string) => Promise<void>;
 	} = {},
+	calls: string[] = [],
 ) {
-	const calls: string[] = [];
 	const qb: QbClient = {
 		exportTorrent: async (hash) => {
 			calls.push(`export:${hash}`);
@@ -126,19 +125,26 @@ async function waitUntil(
 describe("createMigrationRunner", () => {
 	test("found torrent: exportTorrent -> pause -> addTorrent(paused) -> ... -> resume, ends done", async () => {
 		const hash = "aa".repeat(20);
-		const { engine, calls: engineCalls } = createFakeEngine({
-			statsSequence: {
-				[hash]: [
-					{
-						state: "live",
-						progressBytes: 1000,
-						totalBytes: 1000,
-						finished: true,
-					},
-				],
+		// Both fakes log into the same array, so the order assertions below prove the
+		// real cross-system sequence (qb export -> qb pause -> engine add), not just
+		// each fake's own internal order.
+		const calls: string[] = [];
+		const { engine } = createFakeEngine(
+			{
+				statsSequence: {
+					[hash]: [
+						{
+							state: "live",
+							progressBytes: 1000,
+							totalBytes: 1000,
+							finished: true,
+						},
+					],
+				},
 			},
-		});
-		const { qb, calls: qbCalls } = createFakeQb();
+			calls,
+		);
+		const { qb } = createFakeQb({}, calls);
 
 		const runner = createMigrationRunner({
 			qb,
@@ -161,9 +167,71 @@ describe("createMigrationRunner", () => {
 				error: null,
 			},
 		]);
-		expect(qbCalls).toEqual([`export:${hash}`, `pause:${hash}`]);
-		expect(engineCalls[0]).toContain(`add:/downloads/films:rutracker:1:true`);
-		expect(engineCalls.at(-1)).toBe(`resume:["${hash}"]`);
+
+		const exportIdx = calls.findIndex((c) => c.startsWith("export:"));
+		const pauseIdx = calls.findIndex((c) => c.startsWith("pause:"));
+		const addIdx = calls.findIndex((c) => c.startsWith("add:"));
+		const resumeIdx = calls.findIndex((c) => c.startsWith("resume:"));
+		expect(exportIdx).toBe(0);
+		expect(pauseIdx).toBeGreaterThan(exportIdx);
+		expect(addIdx).toBeGreaterThan(pauseIdx);
+		expect(resumeIdx).toBeGreaterThan(addIdx);
+		expect(calls[addIdx]).toContain(`add:/downloads/films:rutracker:1:true`);
+		expect(calls[resumeIdx]).toBe(`resume:["${hash}"]`);
+	});
+
+	test("ready item with no outputFolder (defensive): failed without touching qb", async () => {
+		const hash = "99".repeat(20);
+		const { engine } = createFakeEngine();
+		const { qb, calls: qbCalls } = createFakeQb();
+
+		const runner = createMigrationRunner({
+			qb,
+			engine,
+			pathExists: async () => true,
+			sleep: async () => {},
+			now: () => Date.now(),
+		});
+
+		runner.run([plannedItem({ hash, outputFolder: null })]);
+		await waitUntil(() => !runner.status().running);
+
+		const items = runner.status().items;
+		expect(items[0]).toMatchObject({ hash, status: "failed" });
+		expect(qbCalls).toEqual([]);
+	});
+
+	test("engine check ends in error state: failed, no resume", async () => {
+		const hash = "77".repeat(20);
+		const { engine, calls: engineCalls } = createFakeEngine({
+			statsSequence: {
+				[hash]: [
+					{
+						state: "error",
+						progressBytes: 0,
+						totalBytes: 1000,
+						finished: false,
+					},
+				],
+			},
+		});
+		const { qb } = createFakeQb();
+
+		const runner = createMigrationRunner({
+			qb,
+			engine,
+			pathExists: async () => true,
+			sleep: async () => {},
+			now: () => Date.now(),
+		});
+
+		runner.run([plannedItem({ hash })]);
+		await waitUntil(() => !runner.status().running);
+
+		const items = runner.status().items;
+		expect(items[0]?.status).toBe("failed");
+		expect(items[0]?.foundPercent).toBeNull();
+		expect(engineCalls.some((c) => c.startsWith("resume:"))).toBe(false);
 	});
 
 	test("missing content path: missing, addTorrent never called", async () => {
