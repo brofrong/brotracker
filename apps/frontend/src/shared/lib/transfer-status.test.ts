@@ -16,7 +16,7 @@ import {
 const BUCKET_BY_STATE: Record<EngineStateKind, TransferBucket> = {
 	error: "error",
 	paused: "paused",
-	completed: "paused",
+	completed: "ready",
 	seeding: "seeding",
 	downloading: "downloading",
 	stalled: "downloading",

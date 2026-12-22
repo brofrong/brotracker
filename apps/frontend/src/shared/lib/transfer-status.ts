@@ -27,10 +27,12 @@ function isKnownState(stateKind: string): stateKind is EngineStateKind {
 }
 
 /** Coarse status group used by the Torrents page filter. */
-export type TransferBucket = "downloading" | "seeding" | "paused" | "error";
+export type TransferBucket =
+	"downloading" | "ready" | "seeding" | "paused" | "error";
 
 export const TRANSFER_BUCKETS: readonly TransferBucket[] = [
 	"downloading",
+	"ready",
 	"seeding",
 	"paused",
 	"error",
@@ -39,7 +41,7 @@ export const TRANSFER_BUCKETS: readonly TransferBucket[] = [
 const BUCKET_BY_STATE: Record<EngineStateKind, TransferBucket> = {
 	error: "error",
 	paused: "paused",
-	completed: "paused",
+	completed: "ready",
 	seeding: "seeding",
 	downloading: "downloading",
 	stalled: "downloading",

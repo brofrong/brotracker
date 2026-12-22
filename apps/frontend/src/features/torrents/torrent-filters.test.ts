@@ -1,0 +1,117 @@
+import { describe, expect, test } from "vitest";
+
+import {
+	applyFilters,
+	bucketOf,
+	countBuckets,
+	type FilterableTorrent,
+	matchesSearch,
+	type TorrentFilters,
+} from "./torrent-filters";
+
+function torrent(patch: Partial<FilterableTorrent> = {}): FilterableTorrent {
+	return {
+		name: "Some.Movie",
+		stateKind: "downloading",
+		folderPresetId: null,
+		tracker: null,
+		...patch,
+	};
+}
+
+const NO_FILTERS: TorrentFilters = {
+	bucket: "all",
+	search: "",
+	presetId: null,
+	tracker: null,
+};
+
+describe("bucketOf", () => {
+	test.each([
+		["downloading", "downloading"],
+		["stalled", "downloading"],
+		["metadata", "downloading"],
+		["checking", "downloading"],
+		["completed", "ready"],
+		["seeding", "seeding"],
+		["paused", "paused"],
+		["error", "error"],
+	] as const)("%s → %s", (stateKind, bucket) => {
+		expect(bucketOf(torrent({ stateKind }))).toBe(bucket);
+	});
+});
+
+describe("countBuckets", () => {
+	test("counts every bucket and the total", () => {
+		const list = [
+			torrent({ stateKind: "downloading" }),
+			torrent({ stateKind: "stalled" }),
+			torrent({ stateKind: "completed" }),
+			torrent({ stateKind: "paused" }),
+		];
+		expect(countBuckets(list)).toEqual({
+			all: 4,
+			downloading: 2,
+			ready: 1,
+			seeding: 0,
+			paused: 1,
+			error: 0,
+		});
+	});
+});
+
+describe("matchesSearch", () => {
+	test("treats dots and underscores as spaces, ignoring case", () => {
+		expect(
+			matchesSearch(torrent({ name: "Padre.Pio.2022" }), "padre pio"),
+		).toBe(true);
+		expect(matchesSearch(torrent({ name: "Padre_Pio" }), "PADRE PIO")).toBe(
+			true,
+		);
+		expect(matchesSearch(torrent({ name: "Padre Pio" }), "padre.pio")).toBe(
+			true,
+		);
+	});
+
+	test("an empty or blank query matches, a different one does not", () => {
+		expect(matchesSearch(torrent(), "  ")).toBe(true);
+		expect(matchesSearch(torrent(), "dune")).toBe(false);
+	});
+});
+
+describe("applyFilters", () => {
+	const manual = torrent({ name: "Manual", folderPresetId: "films" });
+	const rutracker = torrent({
+		name: "Ru",
+		tracker: "rutracker",
+		stateKind: "seeding",
+		folderPresetId: "tv",
+	});
+	const kinozal = torrent({ name: "Kino", tracker: "kinozal" });
+	const list = [manual, rutracker, kinozal];
+
+	test("returns everything without filters", () => {
+		expect(applyFilters(list, NO_FILTERS)).toEqual(list);
+	});
+
+	test('tracker "manual" matches torrents without a tracker', () => {
+		expect(applyFilters(list, { ...NO_FILTERS, tracker: "manual" })).toEqual([
+			manual,
+		]);
+		expect(applyFilters(list, { ...NO_FILTERS, tracker: "kinozal" })).toEqual([
+			kinozal,
+		]);
+	});
+
+	test("filters by bucket, preset and search together", () => {
+		expect(applyFilters(list, { ...NO_FILTERS, bucket: "seeding" })).toEqual([
+			rutracker,
+		]);
+		expect(applyFilters(list, { ...NO_FILTERS, presetId: "films" })).toEqual([
+			manual,
+		]);
+		expect(
+			applyFilters(list, { ...NO_FILTERS, presetId: "films", search: "ru" }),
+		).toEqual([]);
+	});
+});

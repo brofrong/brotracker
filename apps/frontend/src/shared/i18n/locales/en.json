@@ -534,7 +534,13 @@
 	"transfers": {
 		"title": "Torrents",
 		"searchLabel": "Search",
-		"searchPlaceholder": "Search by name, path, or status...",
+		"searchPlaceholder": "Search by name...",
+		"add": "＋ Add torrent",
+		"view": {
+			"label": "View",
+			"simple": "Simple",
+			"detailed": "Detailed"
+		},
 		"columns": {
 			"name": "Name",
 			"state": "Status",
@@ -608,6 +614,7 @@
 			"label": "Filter by status",
 			"all": "All",
 			"downloading": "Downloading",
+			"ready": "Ready",
 			"seeding": "Seeding",
 			"paused": "Paused",
 			"error": "Errors"

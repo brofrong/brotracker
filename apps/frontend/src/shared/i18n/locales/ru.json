@@ -538,7 +538,13 @@
 	"transfers": {
 		"title": "Торренты",
 		"searchLabel": "Поиск",
-		"searchPlaceholder": "Поиск по названию, пути или статусу...",
+		"searchPlaceholder": "Поиск по названию...",
+		"add": "＋ Добавить торрент",
+		"view": {
+			"label": "Вид",
+			"simple": "Простой",
+			"detailed": "Подробный"
+		},
 		"columns": {
 			"name": "Название",
 			"state": "Статус",
@@ -612,6 +618,7 @@
 			"label": "Фильтр по статусу",
 			"all": "Все",
 			"downloading": "Качаются",
+			"ready": "Готово",
 			"seeding": "Раздаются",
 			"paused": "Пауза",
 			"error": "Ошибки"
