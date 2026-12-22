@@ -2,7 +2,7 @@ import path from "node:path";
 
 import {
 	type DownloadsConfig,
-	presetForKind,
+	findPresetForKind,
 	presetPath,
 } from "../settings/downloads-config";
 import type { QbittorrentTorrent, QbittorrentTorrentFile } from "./qb.types";
@@ -20,9 +20,13 @@ export type QbItem = {
 	isMultiFile: boolean;
 	addedOn: number;
 	tags: string;
+	/** qB's own file `index` of each skipped (priority 0) file; may have gaps (BEP47 pad files are hidden). */
 	skippedFiles: number[];
-	fileCount: number;
+	/** The files to keep, as qB reports them: its `index`, path (`name`) and size. */
+	wantedFiles: QbWantedFile[];
 };
+
+export type QbWantedFile = { index: number; name: string; size: number };
 
 export type PlannedItem = QbItem & {
 	topicId: string | null;
@@ -53,7 +57,9 @@ export function toQbItem(
 		skippedFiles: files
 			.filter((file) => file.priority === 0)
 			.map((file) => file.index),
-		fileCount: files.length,
+		wantedFiles: files
+			.filter((file) => file.priority !== 0)
+			.map((file) => ({ index: file.index, name: file.name, size: file.size })),
 	};
 }
 
@@ -64,7 +70,9 @@ function segments(p: string): string[] {
 
 /**
  * One mapping per configured qB save-path field: `filmsPath` → the `films` preset's
- * absolute path, `seriesPath` → the `tv` preset's. Empty qB paths are skipped.
+ * absolute path, `seriesPath` → the `tv` preset's. Empty qB paths are skipped, and so is a
+ * field whose preset kind doesn't exist: defaulting series into the films folder (or the
+ * reverse) would misplace the library, so the user has to add that mapping by hand.
  */
 export function defaultMappings(
 	qb: { filmsPath: string; seriesPath: string },
@@ -72,17 +80,13 @@ export function defaultMappings(
 	cfg: DownloadsConfig,
 ): PathMapping[] {
 	const mappings: PathMapping[] = [];
-	if (qb.filmsPath) {
-		mappings.push({
-			from: qb.filmsPath,
-			to: presetPath(root, presetForKind(cfg, "films")),
-		});
+	const films = findPresetForKind(cfg, "films");
+	if (qb.filmsPath && films) {
+		mappings.push({ from: qb.filmsPath, to: presetPath(root, films) });
 	}
-	if (qb.seriesPath) {
-		mappings.push({
-			from: qb.seriesPath,
-			to: presetPath(root, presetForKind(cfg, "tv")),
-		});
+	const series = findPresetForKind(cfg, "tv");
+	if (qb.seriesPath && series) {
+		mappings.push({ from: qb.seriesPath, to: presetPath(root, series) });
 	}
 	return mappings;
 }
@@ -121,22 +125,85 @@ export function mapPath(p: string, mappings: PathMapping[]): string | null {
 	return `/${[...best.to, ...rest].join("/")}`;
 }
 
-/** All file indices for the torrent minus `skippedFiles`; `undefined` when nothing was skipped. */
-export function onlyFilesFor(item: {
-	skippedFiles: number[];
-	fileCount: number;
-}): number[] | undefined {
+export class OnlyFilesMismatchError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "OnlyFilesMismatchError";
+	}
+}
+
+/** A file in the engine's own view of the torrent (`previewTorrent`), indexed the way `only_files` is. */
+export type EngineTorrentFile = {
+	index: number;
+	path: string[];
+	length: number;
+};
+
+function joinPath(parts: string[]): string {
+	return parts.filter((part) => part.length > 0).join("/");
+}
+
+/**
+ * The engine-side `only_files` indices for the files the user kept in qB; `undefined` when
+ * nothing was skipped (the engine then takes every file).
+ *
+ * Indices can't be carried over from qB: qB hides BEP47 pad files from its file list while
+ * keeping libtorrent's index, and the engine indexes every file in the torrent's info
+ * (pads included). So each wanted qB file is matched to the engine's list by path and size.
+ * qB names a multi-file torrent's files `<root folder>/<path in torrent>` (the root can be
+ * renamed), and the engine lists the path in the torrent only, so the qB name is tried
+ * without its first segment first, then as is (single-file or no-subfolder layouts).
+ * Throws `OnlyFilesMismatchError` if any wanted file has no match; guessing could fetch a
+ * file the user skipped into the library.
+ */
+export function resolveOnlyFiles(
+	item: { skippedFiles: number[]; wantedFiles: QbWantedFile[] },
+	engineFiles: EngineTorrentFile[],
+): number[] | undefined {
 	if (item.skippedFiles.length === 0) {
 		return undefined;
 	}
-	const skipped = new Set(item.skippedFiles);
-	const indices: number[] = [];
-	for (let i = 0; i < item.fileCount; i++) {
-		if (!skipped.has(i)) {
-			indices.push(i);
-		}
+	if (item.wantedFiles.length === 0) {
+		throw new OnlyFilesMismatchError(
+			"All files of this torrent are skipped in qBittorrent; nothing to migrate",
+		);
 	}
-	return indices;
+
+	const byPath = new Map<string, EngineTorrentFile>();
+	for (const file of engineFiles) {
+		byPath.set(joinPath(file.path), file);
+	}
+
+	const indices = new Set<number>();
+	for (const wanted of item.wantedFiles) {
+		const parts = wanted.name.split(/[/\\]+/).filter((part) => part.length > 0);
+		const candidates =
+			parts.length > 1
+				? [joinPath(parts.slice(1)), joinPath(parts)]
+				: [joinPath(parts)];
+		const matches = new Set(
+			candidates
+				.map((candidate) => byPath.get(candidate))
+				.filter(
+					(file): file is EngineTorrentFile =>
+						file !== undefined && file.length === wanted.size,
+				),
+		);
+		const [match, ...others] = [...matches];
+		if (!match) {
+			throw new OnlyFilesMismatchError(
+				`File "${wanted.name}" from qBittorrent was not found in the torrent; selected files can't be carried over`,
+			);
+		}
+		if (others.length > 0) {
+			throw new OnlyFilesMismatchError(
+				`File "${wanted.name}" from qBittorrent matches more than one file in the torrent; selected files can't be carried over`,
+			);
+		}
+		indices.add(match.index);
+	}
+
+	return [...indices].sort((a, b) => a - b);
 }
 
 /**

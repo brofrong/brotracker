@@ -6,10 +6,11 @@ import { DEFAULT_DOWNLOADS_CONFIG } from "../settings/downloads-config";
 import {
 	defaultMappings,
 	mapPath,
-	onlyFilesFor,
+	OnlyFilesMismatchError,
 	type PathMapping,
 	planMigration,
 	type QbItem,
+	resolveOnlyFiles,
 	toQbItem,
 } from "./plan-migration";
 import type { QbittorrentTorrent, QbittorrentTorrentFile } from "./qb.types";
@@ -24,7 +25,7 @@ function qbItem(overrides: Partial<QbItem> = {}): QbItem {
 		addedOn: 1_700_000_000,
 		tags: "",
 		skippedFiles: [],
-		fileCount: 1,
+		wantedFiles: [{ index: 0, name: "Some.Movie.2024", size: 1000 }],
 		...overrides,
 	};
 }
@@ -154,6 +155,34 @@ describe("defaultMappings", () => {
 		);
 		expect(mappings).toEqual([{ from: "/tor/movies", to: "/downloads/films" }]);
 	});
+
+	test("no tv preset: the series path gets no default mapping instead of the films folder", () => {
+		const mappings = defaultMappings(
+			{ filmsPath: "/tor/movies", seriesPath: "/tor/tv" },
+			"/downloads",
+			{
+				...DEFAULT_DOWNLOADS_CONFIG,
+				presets: [
+					{ id: "films", name: "Фильмы", relativePath: "films", kind: "films" },
+				],
+			},
+		);
+		expect(mappings).toEqual([{ from: "/tor/movies", to: "/downloads/films" }]);
+	});
+
+	test("no films preset: the films path gets no default mapping instead of the series folder", () => {
+		const mappings = defaultMappings(
+			{ filmsPath: "/tor/movies", seriesPath: "/tor/tv" },
+			"/downloads",
+			{
+				...DEFAULT_DOWNLOADS_CONFIG,
+				presets: [
+					{ id: "series", name: "Сериалы", relativePath: "series", kind: "tv" },
+				],
+			},
+		);
+		expect(mappings).toEqual([{ from: "/tor/tv", to: "/downloads/series" }]);
+	});
 });
 
 describe("toQbItem", () => {
@@ -182,17 +211,20 @@ describe("toQbItem", () => {
 		expect(toQbItem(torrent, files).isMultiFile).toBe(true);
 	});
 
-	test("priority-0 files become skippedFiles, keyed by index", () => {
+	test("priority-0 files become skippedFiles, the rest wantedFiles, keyed by qB's own index", () => {
 		const torrent = qbTorrent();
+		// qB hides BEP47 pad files but keeps libtorrent's index, so its indices have gaps.
 		const files = [
-			qbFile({ index: 0, priority: 1 }),
-			qbFile({ index: 1, priority: 0 }),
-			qbFile({ index: 2, priority: 1 }),
+			qbFile({ index: 0, name: "S/a.mkv", size: 10, priority: 1 }),
+			qbFile({ index: 2, name: "S/b.mkv", size: 20, priority: 0 }),
+			qbFile({ index: 4, name: "S/c.mkv", size: 30, priority: 1 }),
 		];
 		const item = toQbItem(torrent, files);
-		expect(item.skippedFiles).toEqual([1]);
-		expect(item.fileCount).toBe(3);
-		expect(onlyFilesFor(item)).toEqual([0, 2]);
+		expect(item.skippedFiles).toEqual([2]);
+		expect(item.wantedFiles).toEqual([
+			{ index: 0, name: "S/a.mkv", size: 10 },
+			{ index: 4, name: "S/c.mkv", size: 30 },
+		]);
 	});
 });
 
@@ -242,13 +274,91 @@ describe("toQbItem + planMigration: outputFolder", () => {
 	});
 });
 
-describe("onlyFilesFor", () => {
-	test("skipped file 1 of 3 -> onlyFiles [0, 2]", () => {
-		expect(onlyFilesFor({ skippedFiles: [1], fileCount: 3 })).toEqual([0, 2]);
+describe("resolveOnlyFiles", () => {
+	const engineFiles = [
+		{ index: 0, path: ["e01.mkv"], length: 100 },
+		{ index: 1, path: [".pad", "0"], length: 12 },
+		{ index: 2, path: ["e02.mkv"], length: 100 },
+		{ index: 3, path: [".pad", "1"], length: 12 },
+		{ index: 4, path: ["Extras", "e03.mkv"], length: 200 },
+	];
+
+	test("nothing skipped -> undefined (no preview needed)", () => {
+		expect(
+			resolveOnlyFiles({ skippedFiles: [], wantedFiles: [] }, []),
+		).toBeUndefined();
 	});
 
-	test("nothing skipped -> undefined", () => {
-		expect(onlyFilesFor({ skippedFiles: [], fileCount: 3 })).toBeUndefined();
+	test("pad-file gaps: wanted files are matched by path, not by qB's index or array position", () => {
+		const onlyFiles = resolveOnlyFiles(
+			{
+				skippedFiles: [1],
+				// qB's indices (0 and 2) differ from the engine's (0 and 4) and from array positions.
+				wantedFiles: [
+					{ index: 0, name: "Show.S01/e01.mkv", size: 100 },
+					{ index: 2, name: "Show.S01/Extras/e03.mkv", size: 200 },
+				],
+			},
+			engineFiles,
+		);
+		expect(onlyFiles).toEqual([0, 4]);
+	});
+
+	test("a qB name without the root folder (no-subfolder layout) still matches", () => {
+		expect(
+			resolveOnlyFiles(
+				{
+					skippedFiles: [1],
+					wantedFiles: [{ index: 0, name: "Extras/e03.mkv", size: 200 }],
+				},
+				engineFiles,
+			),
+		).toEqual([4]);
+	});
+
+	test("a wanted path the engine doesn't list throws OnlyFilesMismatchError", () => {
+		expect(() =>
+			resolveOnlyFiles(
+				{
+					skippedFiles: [1],
+					wantedFiles: [{ index: 0, name: "Show.S01/e09.mkv", size: 100 }],
+				},
+				engineFiles,
+			),
+		).toThrow(OnlyFilesMismatchError);
+	});
+
+	test("a matching path with a different size throws OnlyFilesMismatchError", () => {
+		expect(() =>
+			resolveOnlyFiles(
+				{
+					skippedFiles: [1],
+					wantedFiles: [{ index: 0, name: "Show.S01/e01.mkv", size: 999 }],
+				},
+				engineFiles,
+			),
+		).toThrow(OnlyFilesMismatchError);
+	});
+
+	test("a qB name that could be two different engine files throws OnlyFilesMismatchError", () => {
+		expect(() =>
+			resolveOnlyFiles(
+				{
+					skippedFiles: [1],
+					wantedFiles: [{ index: 0, name: "Extras/e03.mkv", size: 200 }],
+				},
+				[
+					{ index: 0, path: ["e03.mkv"], length: 200 },
+					{ index: 1, path: ["Extras", "e03.mkv"], length: 200 },
+				],
+			),
+		).toThrow(OnlyFilesMismatchError);
+	});
+
+	test("every file skipped throws OnlyFilesMismatchError", () => {
+		expect(() =>
+			resolveOnlyFiles({ skippedFiles: [0], wantedFiles: [] }, engineFiles),
+		).toThrow(OnlyFilesMismatchError);
 	});
 });
 

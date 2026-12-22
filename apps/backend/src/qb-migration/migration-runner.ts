@@ -1,5 +1,5 @@
 import type { Engine } from "../engine/engine.types";
-import { onlyFilesFor, type PlannedItem } from "./plan-migration";
+import { type PlannedItem, resolveOnlyFiles } from "./plan-migration";
 
 /** The slice of the legacy qB client the runner needs; see `qb.client.ts`. */
 export type QbClient = {
@@ -96,14 +96,29 @@ export function createMigrationRunner(
 			}
 
 			const bytes = await deps.qb.exportTorrent(item.hash);
+			const source = { kind: "bytes" as const, bytes };
+
+			// Resolved before pausing qB, so a file list that can't be matched leaves qB untouched.
+			// Only needed when some files were skipped; the engine takes every file otherwise.
+			const onlyFiles =
+				item.skippedFiles.length === 0
+					? undefined
+					: resolveOnlyFiles(
+							item,
+							(await deps.engine.previewTorrent(source)).files,
+						);
+
 			await deps.qb.pause(item.hash);
 
+			// Added unpaused on purpose: pausing rqbit while it is still `initializing` freezes the
+			// hash check until the torrent is started again, so waitUntilChecked would hang. The
+			// check runs first either way; only a partial result is paused afterwards.
 			await deps.engine.addTorrent({
-				source: { kind: "bytes", bytes },
+				source,
 				target: { outputFolder: item.outputFolder },
 				topicId: item.topicId,
-				onlyFiles: onlyFilesFor(item),
-				paused: true,
+				onlyFiles,
+				paused: false,
 				addedAt: new Date(item.addedOn * 1000),
 			});
 
@@ -121,9 +136,12 @@ export function createMigrationRunner(
 			}
 
 			if (stats.progressBytes === stats.totalBytes) {
-				await deps.engine.resume([item.hash]);
+				// Complete: it is already live (seeding), so there is nothing to resume.
 				result.status = "done";
 			} else {
+				// Data is missing: stop it before it fetches the rest onto the shared disk; the
+				// user decides in the wizard whether to start or drop it.
+				await deps.engine.pause([item.hash]);
 				result.status = "partial";
 				result.foundPercent = Math.floor(
 					(stats.progressBytes / stats.totalBytes) * 100,

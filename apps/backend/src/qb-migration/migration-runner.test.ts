@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Engine } from "../engine/engine.types";
+import type { Engine, TorrentPreview } from "../engine/engine.types";
 import { createMigrationRunner, type QbClient } from "./migration-runner";
 import type { PlannedItem } from "./plan-migration";
 
@@ -14,7 +14,7 @@ function plannedItem(overrides: Partial<PlannedItem> = {}): PlannedItem {
 		addedOn: 1_700_000_000,
 		tags: "",
 		skippedFiles: [],
-		fileCount: 1,
+		wantedFiles: [{ index: 0, name: "Some.Movie.2024", size: 1000 }],
 		topicId: "rutracker:1",
 		outputFolder: "/downloads/films",
 		checkPath: "/downloads/films/Some.Movie.2024",
@@ -34,6 +34,8 @@ type FakeEngineOpts = {
 			finished: boolean;
 		} | null>
 	>;
+	/** What `previewTorrent` returns (the engine's own file list); throws "not used" when unset. */
+	preview?: TorrentPreview;
 };
 
 function createFakeEngine(opts: FakeEngineOpts = {}, calls: string[] = []) {
@@ -43,7 +45,11 @@ function createFakeEngine(opts: FakeEngineOpts = {}, calls: string[] = []) {
 		status: () => ({ state: "ready" }) as never,
 		listTorrents: async () => [],
 		previewTorrent: async () => {
-			throw new Error("not used");
+			calls.push("preview");
+			if (!opts.preview) {
+				throw new Error("not used");
+			}
+			return opts.preview;
 		},
 		addTorrent: async (input) => {
 			const outputFolder =
@@ -53,8 +59,8 @@ function createFakeEngine(opts: FakeEngineOpts = {}, calls: string[] = []) {
 			);
 			return { infoHash: "aa".repeat(20) };
 		},
-		pause: async () => {
-			throw new Error("not used");
+		pause: async (hashes) => {
+			calls.push(`engine-pause:${JSON.stringify(hashes)}`);
 		},
 		resume: async (hashes) => {
 			calls.push(`resume:${JSON.stringify(hashes)}`);
@@ -123,7 +129,7 @@ async function waitUntil(
 }
 
 describe("createMigrationRunner", () => {
-	test("found torrent: exportTorrent -> pause -> addTorrent(paused) -> ... -> resume, ends done", async () => {
+	test("found torrent: export -> qb pause -> add unpaused -> stats, ends done, never paused or resumed", async () => {
 		const hash = "aa".repeat(20);
 		// Both fakes log into the same array, so the order assertions below prove the
 		// real cross-system sequence (qb export -> qb pause -> engine add), not just
@@ -133,6 +139,12 @@ describe("createMigrationRunner", () => {
 			{
 				statsSequence: {
 					[hash]: [
+						{
+							state: "initializing",
+							progressBytes: 200,
+							totalBytes: 1000,
+							finished: false,
+						},
 						{
 							state: "live",
 							progressBytes: 1000,
@@ -168,16 +180,16 @@ describe("createMigrationRunner", () => {
 			},
 		]);
 
-		const exportIdx = calls.findIndex((c) => c.startsWith("export:"));
-		const pauseIdx = calls.findIndex((c) => c.startsWith("pause:"));
-		const addIdx = calls.findIndex((c) => c.startsWith("add:"));
-		const resumeIdx = calls.findIndex((c) => c.startsWith("resume:"));
-		expect(exportIdx).toBe(0);
-		expect(pauseIdx).toBeGreaterThan(exportIdx);
-		expect(addIdx).toBeGreaterThan(pauseIdx);
-		expect(resumeIdx).toBeGreaterThan(addIdx);
-		expect(calls[addIdx]).toContain(`add:/downloads/films:rutracker:1:true`);
-		expect(calls[resumeIdx]).toBe(`resume:["${hash}"]`);
+		expect(calls.map((c) => c.split(":")[0])).toEqual([
+			"export",
+			"pause",
+			"add",
+			"stats",
+			"stats",
+		]);
+		expect(calls[2]).toBe(`add:/downloads/films:rutracker:1:false:null`);
+		expect(calls.some((c) => c.startsWith("resume:"))).toBe(false);
+		expect(calls.some((c) => c.startsWith("engine-pause:"))).toBe(false);
 	});
 
 	test("ready item with no outputFolder (defensive): failed without touching qb", async () => {
@@ -232,6 +244,7 @@ describe("createMigrationRunner", () => {
 		expect(items[0]?.status).toBe("failed");
 		expect(items[0]?.foundPercent).toBeNull();
 		expect(engineCalls.some((c) => c.startsWith("resume:"))).toBe(false);
+		expect(engineCalls.some((c) => c.startsWith("engine-pause:"))).toBe(false);
 	});
 
 	test("missing content path: missing, addTorrent never called", async () => {
@@ -262,7 +275,7 @@ describe("createMigrationRunner", () => {
 		expect(qbCalls).toEqual([]);
 	});
 
-	test("40% found: partial with foundPercent 40, no resume", async () => {
+	test("40% found: paused after the check, partial with foundPercent 40, no resume", async () => {
 		const hash = "cc".repeat(20);
 		const { engine, calls: engineCalls } = createFakeEngine({
 			statsSequence: {
@@ -299,6 +312,119 @@ describe("createMigrationRunner", () => {
 			},
 		]);
 		expect(engineCalls.some((c) => c.startsWith("resume:"))).toBe(false);
+		const statsIdx = engineCalls.findIndex((c) => c.startsWith("stats:"));
+		const pauseIdx = engineCalls.indexOf(`engine-pause:["${hash}"]`);
+		expect(pauseIdx).toBeGreaterThan(statsIdx);
+		expect(engineCalls[0]).toContain(":false:");
+	});
+
+	test("skipped files: preview before qb pause, onlyFiles mapped by path to the engine's indices", async () => {
+		const hash = "ab".repeat(20);
+		const calls: string[] = [];
+		const { engine } = createFakeEngine(
+			{
+				statsSequence: {
+					[hash]: [
+						{
+							state: "live",
+							progressBytes: 300,
+							totalBytes: 300,
+							finished: true,
+						},
+					],
+				},
+				// The engine lists a pad file at index 1 that qB hides, so qB's indices 0/2/3
+				// are the engine's 0/2/3, and only matching by path gets that right.
+				preview: {
+					infoHash: hash,
+					name: "Show.S01",
+					isMultiFile: true,
+					totalBytes: 500,
+					files: [
+						{ index: 0, path: ["e01.mkv"], length: 100 },
+						{ index: 1, path: [".pad", "0"], length: 50 },
+						{ index: 2, path: ["e02.mkv"], length: 100 },
+						{ index: 3, path: ["e03.mkv"], length: 200 },
+					],
+				},
+			},
+			calls,
+		);
+		const { qb } = createFakeQb({}, calls);
+
+		const runner = createMigrationRunner({
+			qb,
+			engine,
+			pathExists: async () => true,
+			sleep: async () => {},
+			now: () => Date.now(),
+		});
+
+		runner.run([
+			plannedItem({
+				hash,
+				isMultiFile: true,
+				skippedFiles: [2],
+				wantedFiles: [
+					{ index: 0, name: "Show.S01/e01.mkv", size: 100 },
+					{ index: 3, name: "Show.S01/e03.mkv", size: 200 },
+				],
+			}),
+		]);
+		await waitUntil(() => !runner.status().running);
+
+		expect(runner.status().items[0]?.status).toBe("done");
+		expect(calls.slice(0, 4).map((c) => c.split(":")[0])).toEqual([
+			"export",
+			"preview",
+			"pause",
+			"add",
+		]);
+		expect(calls[3]).toEndWith(":false:[0,3]");
+	});
+
+	test("a wanted file the engine doesn't list: failed, qb untouched beyond export, nothing added", async () => {
+		const hash = "ac".repeat(20);
+		const calls: string[] = [];
+		const { engine } = createFakeEngine(
+			{
+				preview: {
+					infoHash: hash,
+					name: "Show.S01",
+					isMultiFile: true,
+					totalBytes: 200,
+					files: [
+						{ index: 0, path: ["e01.mkv"], length: 100 },
+						{ index: 1, path: ["e02.mkv"], length: 100 },
+					],
+				},
+			},
+			calls,
+		);
+		const { qb } = createFakeQb({}, calls);
+
+		const runner = createMigrationRunner({
+			qb,
+			engine,
+			pathExists: async () => true,
+			sleep: async () => {},
+			now: () => Date.now(),
+		});
+
+		runner.run([
+			plannedItem({
+				hash,
+				isMultiFile: true,
+				skippedFiles: [1],
+				wantedFiles: [{ index: 0, name: "Show.S01/renamed.mkv", size: 100 }],
+			}),
+		]);
+		await waitUntil(() => !runner.status().running);
+
+		const item = runner.status().items[0];
+		expect(item?.status).toBe("failed");
+		expect(item?.error).toContain("Show.S01/renamed.mkv");
+		expect(calls).toEqual([`export:${hash}`, "preview"]);
 	});
 
 	test("export throws: failed, next item still runs", async () => {
