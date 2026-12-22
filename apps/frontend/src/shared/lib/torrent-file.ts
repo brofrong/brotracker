@@ -30,6 +30,16 @@ export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
 	return bytes;
 }
 
+export function bytesToBase64(bytes: Uint8Array): string {
+	// Chunked: spreading a whole file into one call overflows the stack.
+	const chunk = 0x8000;
+	let binary = "";
+	for (let i = 0; i < bytes.length; i += chunk) {
+		binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+	}
+	return btoa(binary);
+}
+
 /** Hand the bytes to the browser as a download named `fileName`. */
 export function saveTorrentFile(base64: string, fileName: string): void {
 	const blob = new Blob([base64ToBytes(base64)], {

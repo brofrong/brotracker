@@ -1,9 +1,12 @@
 "use client";
 
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Card } from "@astryxdesign/core/Card";
+import { Center } from "@astryxdesign/core/Center";
+import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -16,6 +19,8 @@ import {
 	subscribeToTransferUpdates,
 } from "#/shared/lib/trpc-subscription";
 
+import { magnetFromPaste, torrentFilesFromDataTransfer } from "./add-entry";
+import { AddTorrentDialog, type AddTorrentInitial } from "./add-torrent-dialog";
 import { DetailedView, type PauseAction } from "./detailed-view";
 import { LinkTitleDialog, type LinkTitleTarget } from "./link-title-dialog";
 import { PageHeader } from "./page-header";
@@ -27,6 +32,9 @@ interface PendingDelete {
 	/** Set for a single torrent; bulk deletes show a count instead. */
 	name: string | null;
 }
+
+/** `dragover` repeats while a drag is over the page; this long without one ends it. */
+const DRAG_IDLE_MS = 600;
 
 /** `window.localStorage`, or null where even reading the property is forbidden. */
 function browserStorage(): Storage | null {
@@ -59,6 +67,70 @@ export function TransfersPage() {
 		null,
 	);
 	const [linkTarget, setLinkTarget] = useState<LinkTitleTarget | null>(null);
+
+	const [isAddOpen, setIsAddOpen] = useState(false);
+	const [addInitial, setAddInitial] = useState<AddTorrentInitial | null>(null);
+	const [isDragging, setIsDragging] = useState(false);
+	// While any dialog is open, page-level drop and paste do nothing.
+	const isDialogOpen =
+		isAddOpen || linkTarget !== null || pendingDelete !== null;
+
+	const openAdd = useCallback((initial: AddTorrentInitial | null) => {
+		setAddInitial(initial);
+		setIsAddOpen(true);
+	}, []);
+
+	useEffect(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const stopDragging = () => {
+			clearTimeout(timer);
+			setIsDragging(false);
+		};
+		const carriesFiles = (event: DragEvent) =>
+			event.dataTransfer?.types.includes("Files") ?? false;
+
+		const handleDragOver = (event: DragEvent) => {
+			if (!carriesFiles(event)) return;
+			// Without this the browser opens the dropped file instead.
+			event.preventDefault();
+			if (isDialogOpen) return;
+			clearTimeout(timer);
+			setIsDragging(true);
+			timer = setTimeout(stopDragging, DRAG_IDLE_MS);
+		};
+		const handleDragLeave = (event: DragEvent) => {
+			if (event.relatedTarget === null) stopDragging();
+		};
+		const handleDrop = (event: DragEvent) => {
+			stopDragging();
+			if (!event.dataTransfer || !carriesFiles(event)) return;
+			event.preventDefault();
+			const files = torrentFilesFromDataTransfer(event.dataTransfer);
+			if (!isDialogOpen && files.length > 0) openAdd({ files });
+		};
+		const handlePaste = (event: ClipboardEvent) => {
+			if (isDialogOpen) return;
+			const magnet = magnetFromPaste(
+				event.target,
+				event.clipboardData?.getData("text") ?? "",
+			);
+			if (!magnet) return;
+			event.preventDefault();
+			openAdd({ magnet });
+		};
+
+		document.addEventListener("dragover", handleDragOver);
+		document.addEventListener("dragleave", handleDragLeave);
+		document.addEventListener("drop", handleDrop);
+		document.addEventListener("paste", handlePaste);
+		return () => {
+			stopDragging();
+			document.removeEventListener("dragover", handleDragOver);
+			document.removeEventListener("dragleave", handleDragLeave);
+			document.removeEventListener("drop", handleDrop);
+			document.removeEventListener("paste", handlePaste);
+		};
+	}, [isDialogOpen, openAdd]);
 
 	const pauseMutation = useMutation({
 		...trpc.engine.pause.mutationOptions(),
@@ -217,6 +289,7 @@ export function TransfersPage() {
 	const header = (
 		<PageHeader
 			downloadSpeed={totals.downloadSpeed}
+			onAdd={() => openAdd(null)}
 			onSearchChange={setSearch}
 			onViewChange={handleViewChange}
 			search={search}
@@ -278,6 +351,21 @@ export function TransfersPage() {
 				}}
 				target={linkTarget}
 			/>
+			<AddTorrentDialog
+				initial={addInitial}
+				onOpenChange={setIsAddOpen}
+				open={isAddOpen}
+			/>
+			{isDragging ? (
+				<Card
+					className="pointer-events-none fixed inset-4 z-50 opacity-90"
+					variant="blue"
+				>
+					<Center height="100%" width="100%">
+						<Text type="large">{t("addDialog.dropHint")}</Text>
+					</Center>
+				</Card>
+			) : null}
 		</>
 	);
 }

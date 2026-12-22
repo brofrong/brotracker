@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { base64ToBytes, torrentFileName } from "./torrent-file";
+import { base64ToBytes, bytesToBase64, torrentFileName } from "./torrent-file";
 
 describe("torrentFileName", () => {
 	test("keeps a plain title and adds the extension", () => {
@@ -40,5 +40,12 @@ describe("base64ToBytes", () => {
 describe("torrentFileName control characters", () => {
 	test("drops control characters", () => {
 		expect(torrentFileName("Film\u0000\u001f\tname")).toBe("Filmname.torrent");
+	});
+});
+
+describe("bytesToBase64", () => {
+	test("round-trips binary data larger than one chunk", () => {
+		const bytes = Uint8Array.from({ length: 100_000 }, (_, i) => i % 256);
+		expect(base64ToBytes(bytesToBase64(bytes))).toEqual(bytes);
 	});
 });
