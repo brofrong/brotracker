@@ -306,6 +306,26 @@ describe("createStreamHandler", () => {
 		expect(openCalls).toHaveLength(0);
 	});
 
+	test("a file excluded from the download is 404", async () => {
+		const { handler, openCalls } = setup({
+			session: { user: {} },
+			detail: async () =>
+				detail([file(0, "a.mkv"), file(2, "b.mkv", { included: false })]),
+		});
+		const { res } = await run(handler, `/api/stream/${HASH}/2`);
+
+		expect(res.statusCode).toBe(404);
+		expect(openCalls).toEqual([]);
+	});
+
+	test("file and playlist responses forbid content sniffing", async () => {
+		const { handler } = setup({ session: { user: {} } });
+		for (const leaf of ["0", "playlist.m3u"]) {
+			const { res } = await run(handler, `/api/stream/${HASH}/${leaf}`);
+			expect(res.header("X-Content-Type-Options")).toBe("nosniff");
+		}
+	});
+
 	test("an unknown torrent is 404", async () => {
 		const { handler, openCalls } = setup({
 			session: { user: {} },

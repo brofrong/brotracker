@@ -43,6 +43,10 @@ export function FileTreeView({
 }) {
 	const { t } = useTranslation("transfers");
 	const tree = useMemo(() => buildTree(files), [files]);
+	/** Left out of the download: the backend refuses to stream these. */
+	const excluded = new Set(
+		files.filter((file) => file.included === false).map((file) => file.index),
+	);
 
 	const toItem = (node: FileNode): TreeListItemData => {
 		const state =
@@ -91,7 +95,8 @@ export function FileTreeView({
 					{mode === "runtime" &&
 					onPlay &&
 					node.kind === "file" &&
-					node.playable ? (
+					node.playable &&
+					!excluded.has(node.index) ? (
 						<IconButton
 							icon={<Play />}
 							label={t("files.play", { name: node.name })}

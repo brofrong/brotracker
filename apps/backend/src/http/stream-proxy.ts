@@ -178,6 +178,7 @@ export function createStreamHandler(deps: StreamHandlerDeps) {
 		}));
 		res.statusCode = 200;
 		res.setHeader("Content-Type", "audio/x-mpegurl");
+		res.setHeader("X-Content-Type-Options", "nosniff");
 		res.setHeader("Content-Length", Buffer.byteLength(body));
 		res.setHeader(
 			"Content-Disposition",
@@ -220,6 +221,8 @@ export function createStreamHandler(deps: StreamHandlerDeps) {
 			}
 
 			res.statusCode = upstream.status;
+			// A torrent's bytes are untrusted: no browser may guess a type for them.
+			res.setHeader("X-Content-Type-Options", "nosniff");
 			for (const name of PASSED_HEADERS) {
 				const value = upstream.headers.get(name);
 				if (value !== null) {
@@ -302,7 +305,8 @@ export function createStreamHandler(deps: StreamHandlerDeps) {
 			}
 			// Pad files are absent from `files`, so their indices land here too.
 			const file = detail.files.find((f) => f.index === target);
-			if (!file) {
+			// A file left out of the download is no more servable than a missing one.
+			if (!file?.included) {
 				return reply(res, 404, "Not found");
 			}
 			return await serveFile(req, res, method, hash, file);
