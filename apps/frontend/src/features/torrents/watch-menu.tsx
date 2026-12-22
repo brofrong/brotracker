@@ -8,10 +8,11 @@ import { useTranslation } from "react-i18next";
 
 import { queryClient, trpc } from "#/shared/lib/trpc";
 
-import { readyPlayableFiles } from "./watch-files";
-
-/** While nothing is ready, how often to look again so the button re-enables. */
-const NOT_READY_POLL_MS = 5000;
+import {
+	hasWatchCandidates,
+	readyPlayableFiles,
+	watchPollInterval,
+} from "./watch-files";
 
 type Props = {
 	hash: string;
@@ -32,15 +33,14 @@ export function WatchMenu({ hash, name, onPlay }: Props) {
 	const detail = useQuery({
 		...detailOptions,
 		enabled: isRequested,
-		refetchInterval: (query) =>
-			query.state.data !== undefined &&
-			readyPlayableFiles(query.state.data?.files ?? []).length === 0
-				? NOT_READY_POLL_MS
-				: false,
+		refetchInterval: (query) => watchPollInterval(isOpen, query.state.data),
 	});
 	const files = readyPlayableFiles(detail.data?.files ?? []);
-	const isNothingReady =
-		isRequested && detail.data !== undefined && files.length === 0;
+	/** Nothing here can ever be watched, as opposed to nothing being ready yet. */
+	const isUnwatchable =
+		isRequested &&
+		detail.data !== undefined &&
+		!hasWatchCandidates(detail.data?.files ?? []);
 
 	const showError = (error: unknown) => {
 		toast({
@@ -71,7 +71,10 @@ export function WatchMenu({ hash, name, onPlay }: Props) {
 			setIsRequested(true);
 			if (!isOpenRef.current) return;
 			const ready = readyPlayableFiles(data?.files ?? []);
-			if (ready.length > 1) return;
+			// With nothing ready yet the menu stays open and waits for the first file.
+			const isWaiting =
+				ready.length === 0 && hasWatchCandidates(data?.files ?? []);
+			if (ready.length > 1 || isWaiting) return;
 			setMenuOpen(false);
 			const [only] = ready;
 			if (only) onPlay(only.index, only.path.at(-1) ?? name);
@@ -99,12 +102,14 @@ export function WatchMenu({ hash, name, onPlay }: Props) {
 	};
 
 	const episodes = [
-		...files.map((file) => ({
-			id: String(file.index),
-			label: file.path.at(-1) ?? name,
-			description: file.path.slice(0, -1).join("/") || undefined,
-			onClick: () => onPlay(file.index, file.path.at(-1) ?? name),
-		})),
+		...(files.length === 0
+			? [{ id: "not-ready", label: t("watch.noFiles"), isDisabled: true }]
+			: files.map((file) => ({
+					id: String(file.index),
+					label: file.path.at(-1) ?? name,
+					description: file.path.slice(0, -1).join("/") || undefined,
+					onClick: () => onPlay(file.index, file.path.at(-1) ?? name),
+				}))),
 		{ type: "divider" as const },
 		{
 			id: "playlist",
@@ -118,8 +123,8 @@ export function WatchMenu({ hash, name, onPlay }: Props) {
 			button={{
 				label: t("watch.button"),
 				size: "sm",
-				isDisabled: isNothingReady,
-				tooltip: isNothingReady ? t("watch.noFiles") : undefined,
+				isDisabled: isUnwatchable,
+				tooltip: isUnwatchable ? t("watch.noFiles") : undefined,
 			}}
 			isMenuOpen={isOpen}
 			items={
