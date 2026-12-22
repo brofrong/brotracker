@@ -181,14 +181,14 @@ function measureHeaderMinWidth(th: HTMLTableCellElement): number {
 		: DEFAULT_HEADER_MIN_WIDTH;
 }
 
-const TitleRouterLink = forwardRef<
+export const TitleRouterLink = forwardRef<
 	HTMLAnchorElement,
 	ComponentPropsWithoutRef<"a"> & { href?: string }
 >(function TitleRouterLink({ href, ...props }, ref) {
 	return <RouterLink ref={ref} to={href ?? "/"} {...props} />;
 });
 
-function titleHref(titleId: string): string {
+export function titleHref(titleId: string): string {
 	return `/title/${encodeURIComponent(titleId)}`;
 }
 

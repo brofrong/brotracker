@@ -746,7 +746,44 @@
 		"card": {
 			"downloaded": "{{done}} of {{total}}"
 		},
-		"columnPicker": "Columns"
+		"columnPicker": "Columns",
+		"panel": {
+			"label": "Torrent",
+			"tabs": {
+				"files": "Files",
+				"peers": "Peers",
+				"trackers": "Trackers",
+				"general": "General"
+			},
+			"apply": "Apply",
+			"applyFailed": "Could not change the file selection",
+			"filesHint": "Unchecked files are not deleted from disk",
+			"noPeers": "No connected peers",
+			"noTrackers": "Tracker list is unavailable (the torrent was added from a magnet link)",
+			"peers": {
+				"address": "Address",
+				"client": "Client",
+				"connKind": "Connection",
+				"downloaded": "Downloaded",
+				"uploaded": "Uploaded"
+			},
+			"info": {
+				"hash": "Info hash",
+				"path": "Path",
+				"added": "Added",
+				"size": "Size",
+				"ratio": "Ratio",
+				"source": "Source"
+			},
+			"openTopic": "Topic page",
+			"copyHash": "Copy info hash",
+			"hashCopied": "Info hash copied",
+			"hashCopyFailed": "Could not copy the info hash",
+			"playlist": "m3u playlist",
+			"delete": "Delete…",
+			"notFound": "Torrent not found",
+			"loadFailed": "Could not load the torrent details"
+		}
 	},
 	"stats": {
 		"title": "Stats",

@@ -39,6 +39,7 @@ import { LinkTitleDialog, type LinkTitleTarget } from "./link-title-dialog";
 import { PageFooter } from "./page-footer";
 import { PageHeader } from "./page-header";
 import { PlayerDialog, type PlayerTarget } from "./player-dialog";
+import { SidePanel } from "./side-panel";
 import { SimpleView, SimpleViewSkeleton } from "./simple-view";
 import {
 	applyColumns,
@@ -84,6 +85,8 @@ export function TransfersPage() {
 	});
 
 	const [transfers, setTransfers] = useState<LiveTransfer[]>([]);
+	/** The torrent shown in the side panel. */
+	const [selectedHash, setSelectedHash] = useState<string | null>(null);
 	const [view, setView] = useState<TorrentsView>(() =>
 		loadView(browserStorage()),
 	);
@@ -91,7 +94,7 @@ export function TransfersPage() {
 	// Several TMDB requests per linked title and no server cache: ask rarely.
 	const transferCardsQuery = useQuery({
 		...trpc.title.transferCards.queryOptions(),
-		enabled: view === "simple",
+		enabled: view === "simple" || selectedHash !== null,
 		staleTime: 30 * 60_000,
 		refetchOnWindowFocus: false,
 	});
@@ -115,8 +118,6 @@ export function TransfersPage() {
 	);
 	const [linkTarget, setLinkTarget] = useState<LinkTitleTarget | null>(null);
 	const [playTarget, setPlayTarget] = useState<PlayerTarget | null>(null);
-	/** The torrent whose details were asked for. */
-	const [, setSelectedHash] = useState<string | null>(null);
 	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
 		() => new Set(),
 	);
@@ -129,7 +130,8 @@ export function TransfersPage() {
 		isAddOpen ||
 		linkTarget !== null ||
 		pendingDelete !== null ||
-		playTarget !== null;
+		playTarget !== null ||
+		selectedHash !== null;
 
 	const openAdd = useCallback((initial: AddTorrentInitial | null) => {
 		setAddInitial(initial);
@@ -281,6 +283,7 @@ export function TransfersPage() {
 		(hash) => titleLinks?.[hash] ?? [],
 	);
 	const [selectedTitleId] = titledIds;
+	const panelTitleId = selectedHash ? titleLinks?.[selectedHash] : undefined;
 	const openSelectedTitle =
 		titledIds.length === 1 && selectedTitleId
 			? () =>
@@ -362,6 +365,9 @@ export function TransfersPage() {
 			current.filter((transfer) => !deleting.has(transfer.id)),
 		);
 		setPendingDelete(null);
+		if (selectedHash !== null && deleting.has(selectedHash)) {
+			setSelectedHash(null);
+		}
 
 		try {
 			if (ids.length === 1 && ids[0]) {
@@ -530,6 +536,22 @@ export function TransfersPage() {
 				}
 				header={toolbar}
 				height="fill"
+			/>
+			<SidePanel
+				hash={selectedHash}
+				onClose={() => setSelectedHash(null)}
+				onPauseAction={runPauseAction}
+				onPlay={(hash, fileIdx, name) => setPlayTarget({ hash, fileIdx, name })}
+				onRequestDelete={requestDelete}
+				title={
+					selectedHash && panelTitleId
+						? {
+								id: panelTitleId,
+								name: transferCardsQuery.data?.cards[selectedHash]?.name,
+							}
+						: undefined
+				}
+				transfer={transfers.find((item) => item.id === selectedHash)}
 			/>
 			<AlertDialog
 				actionLabel={t("deleteDialog.action")}
