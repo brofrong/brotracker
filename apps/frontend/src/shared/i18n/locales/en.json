@@ -723,6 +723,23 @@
 			"copied": "Link copied",
 			"copyFailed": "Couldn't copy the link",
 			"linkFailed": "Couldn't get the link"
+		},
+		"chips": {
+			"all": "All",
+			"downloading": "Downloading",
+			"ready": "Ready",
+			"seeding": "Seeding",
+			"paused": "Paused",
+			"error": "Error"
+		},
+		"groups": {
+			"downloading": "Downloading",
+			"ready": "Ready to watch",
+			"seeding": "Seeding",
+			"eta": "{{eta}} left"
+		},
+		"card": {
+			"downloaded": "{{done}} of {{total}}"
 		}
 	},
 	"stats": {

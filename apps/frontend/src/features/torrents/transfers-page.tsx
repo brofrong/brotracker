@@ -40,6 +40,8 @@ import {
 import { LinkTitleDialog, type LinkTitleTarget } from "./link-title-dialog";
 import { PageFooter } from "./page-footer";
 import { PageHeader } from "./page-header";
+import { PlayerDialog, type PlayerTarget } from "./player-dialog";
+import { SimpleView, SimpleViewSkeleton } from "./simple-view";
 import {
 	applyFilters,
 	bucketOf,
@@ -80,6 +82,14 @@ export function TransfersPage() {
 	const [view, setView] = useState<TorrentsView>(() =>
 		loadView(browserStorage()),
 	);
+
+	// Several TMDB requests per linked title and no server cache: ask rarely.
+	const transferCardsQuery = useQuery({
+		...trpc.title.transferCards.queryOptions(),
+		enabled: view === "simple",
+		staleTime: 30 * 60_000,
+		refetchOnWindowFocus: false,
+	});
 	const [search, setSearch] = useState("");
 	const [bucketFilter, setBucketFilter] = useState<StatusBucket>("all");
 	const [isLoading, setIsLoading] = useState(true);
@@ -89,6 +99,9 @@ export function TransfersPage() {
 		null,
 	);
 	const [linkTarget, setLinkTarget] = useState<LinkTitleTarget | null>(null);
+	const [playTarget, setPlayTarget] = useState<PlayerTarget | null>(null);
+	/** The torrent whose details were asked for. */
+	const [, setSelectedHash] = useState<string | null>(null);
 	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
 		() => new Set(),
 	);
@@ -98,7 +111,10 @@ export function TransfersPage() {
 	const [isDragging, setIsDragging] = useState(false);
 	// While any dialog is open, page-level drop and paste do nothing.
 	const isDialogOpen =
-		isAddOpen || linkTarget !== null || pendingDelete !== null;
+		isAddOpen ||
+		linkTarget !== null ||
+		pendingDelete !== null ||
+		playTarget !== null;
 
 	const openAdd = useCallback((initial: AddTorrentInitial | null) => {
 		setAddInitial(initial);
@@ -360,24 +376,26 @@ export function TransfersPage() {
 					uploadSpeed={totals.uploadSpeed}
 					view={view}
 				/>
-				<SegmentedControl
-					label={t("filters.label")}
-					onChange={(value) => setBucketFilter(value as StatusBucket)}
-					size="sm"
-					value={bucketFilter}
-				>
-					<SegmentedControlItem
-						label={`${t("filters.all")} ${bucketCounts.all}`}
-						value="all"
-					/>
-					{TRANSFER_BUCKETS.map((item) => (
+				{view === "detailed" ? (
+					<SegmentedControl
+						label={t("filters.label")}
+						onChange={(value) => setBucketFilter(value as StatusBucket)}
+						size="sm"
+						value={bucketFilter}
+					>
 						<SegmentedControlItem
-							key={item}
-							label={`${t(`filters.${item}`)} ${bucketCounts[item]}`}
-							value={item}
+							label={`${t("filters.all")} ${bucketCounts.all}`}
+							value="all"
 						/>
-					))}
-				</SegmentedControl>
+						{TRANSFER_BUCKETS.map((item) => (
+							<SegmentedControlItem
+								key={item}
+								label={`${t(`filters.${item}`)} ${bucketCounts[item]}`}
+								value={item}
+							/>
+						))}
+					</SegmentedControl>
+				) : null}
 			</VStack>
 		</LayoutHeader>
 	);
@@ -389,7 +407,13 @@ export function TransfersPage() {
 					<LayoutContent padding={0}>
 						<EngineBanner />
 
-						{isLoading ? <TransfersTableSkeleton /> : null}
+						{isLoading ? (
+							view === "simple" ? (
+								<SimpleViewSkeleton />
+							) : (
+								<TransfersTableSkeleton />
+							)
+						) : null}
 
 						{error ? (
 							<Section padding={4} variant="transparent">
@@ -402,17 +426,30 @@ export function TransfersPage() {
 							</Section>
 						) : null}
 
-						{/* Both views show the table until the simple view exists. */}
-						<DetailedView
-							isHidden={isHidden}
-							onLinkTitle={setLinkTarget}
-							onPauseAction={runPauseAction}
-							onRequestDelete={requestDelete}
-							selectedKeys={selectedKeys}
-							setSelectedKeys={setSelectedKeys}
-							titleLinks={titleLinks}
-							torrents={visible}
-						/>
+						{view === "detailed" ? (
+							<DetailedView
+								isHidden={isHidden}
+								onLinkTitle={setLinkTarget}
+								onPauseAction={runPauseAction}
+								onRequestDelete={requestDelete}
+								selectedKeys={selectedKeys}
+								setSelectedKeys={setSelectedKeys}
+								titleLinks={titleLinks}
+								torrents={visible}
+							/>
+						) : isHidden ? null : (
+							<SimpleView
+								bucket={bucketFilter}
+								cards={transferCardsQuery.data?.cards}
+								onBucketChange={setBucketFilter}
+								onOpen={setSelectedHash}
+								onPauseAction={runPauseAction}
+								onPlay={(hash, fileIdx, name) =>
+									setPlayTarget({ hash, fileIdx, name })
+								}
+								torrents={searched}
+							/>
+						)}
 
 						{!isHidden && visible.length === 0 ? (
 							<EmptyState
@@ -433,7 +470,7 @@ export function TransfersPage() {
 						onClearSelection={() => setSelectedKeys(new Set())}
 						onPauseAction={runPauseAction}
 						onRequestDelete={requestDelete}
-						selectedIds={[...selectedKeys]}
+						selectedIds={view === "detailed" ? [...selectedKeys] : []}
 						uploadSpeed={totals.uploadSpeed}
 					/>
 				}
@@ -475,6 +512,14 @@ export function TransfersPage() {
 					}
 				}}
 				target={linkTarget}
+			/>
+			<PlayerDialog
+				onOpenChange={(open) => {
+					if (!open) {
+						setPlayTarget(null);
+					}
+				}}
+				target={playTarget}
 			/>
 			<AddTorrentDialog
 				initial={addInitial}

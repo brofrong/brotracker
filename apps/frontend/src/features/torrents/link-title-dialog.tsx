@@ -25,10 +25,15 @@ export function LinkTitleDialog({ target, onOpenChange }: Props) {
 	const toast = useToast();
 	const linkMutation = useMutation({
 		...trpc.title.linkTransfer.mutationOptions(),
-		onSuccess: () =>
-			queryClient.invalidateQueries({
+		onSuccess: () => {
+			// Cards cost TMDB calls and go stale slowly; do not wait for them.
+			void queryClient.invalidateQueries({
+				queryKey: trpc.title.transferCards.queryKey(),
+			});
+			return queryClient.invalidateQueries({
 				queryKey: trpc.title.transferLinks.queryKey(),
-			}),
+			});
+		},
 	});
 
 	const handlePick = async (item: TitleCardData) => {

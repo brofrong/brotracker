@@ -6,6 +6,7 @@ import {
 	countBuckets,
 	type FilterableTorrent,
 	matchesSearch,
+	maxEta,
 	type TorrentFilters,
 } from "./torrent-filters";
 
@@ -113,5 +114,18 @@ describe("applyFilters", () => {
 		expect(
 			applyFilters(list, { ...NO_FILTERS, presetId: "films", search: "ru" }),
 		).toEqual([]);
+	});
+});
+
+describe("maxEta", () => {
+	test("is the longest known ETA", () => {
+		expect(
+			maxEta([{ etaSeconds: 60 }, { etaSeconds: null }, { etaSeconds: 3600 }]),
+		).toBe(3600);
+	});
+
+	test("is null when nothing has an ETA", () => {
+		expect(maxEta([])).toBeNull();
+		expect(maxEta([{ etaSeconds: null }])).toBeNull();
 	});
 });

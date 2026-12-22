@@ -733,6 +733,23 @@
 			"copied": "Ссылка скопирована",
 			"copyFailed": "Не удалось скопировать ссылку",
 			"linkFailed": "Не удалось получить ссылку"
+		},
+		"chips": {
+			"all": "Все",
+			"downloading": "Качается",
+			"ready": "Готово",
+			"seeding": "Раздаётся",
+			"paused": "Пауза",
+			"error": "Ошибка"
+		},
+		"groups": {
+			"downloading": "Качается",
+			"ready": "Готово к просмотру",
+			"seeding": "Раздаётся",
+			"eta": "ещё {{eta}}"
+		},
+		"card": {
+			"downloaded": "{{done}} из {{total}}"
 		}
 	},
 	"stats": {

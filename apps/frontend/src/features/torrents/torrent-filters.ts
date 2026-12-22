@@ -77,3 +77,11 @@ export function sumSpeeds(
 		{ downloadSpeed: 0, uploadSpeed: 0 },
 	);
 }
+
+/** When the whole list is done: the longest known ETA, seconds. */
+export function maxEta(
+	torrents: readonly { etaSeconds: number | null }[],
+): number | null {
+	const known = torrents.flatMap((torrent) => torrent.etaSeconds ?? []);
+	return known.length > 0 ? Math.max(...known) : null;
+}

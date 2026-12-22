@@ -296,6 +296,9 @@ function AddTorrentFlow({
 			void queryClient.invalidateQueries({
 				queryKey: trpc.title.transferLinks.queryKey(),
 			});
+			void queryClient.invalidateQueries({
+				queryKey: trpc.title.transferCards.queryKey(),
+			});
 		}
 		isSubmittingRef.current = false;
 		if (!isMountedRef.current) return;
