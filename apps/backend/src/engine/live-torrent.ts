@@ -1,4 +1,5 @@
-import { trackerSourceFromTopicId } from "../title/topic-tag";
+import { parseTorrentId } from "@brotracker/rutracker-ts/tracker/torrent-id";
+
 import { deriveStateKind, mibpsToBytes, STATE_LABELS } from "./engine-state";
 import type { LiveTorrent, TorrentMeta } from "./engine.types";
 import type { RqbitTorrentDetails } from "./rqbit.types";
@@ -9,7 +10,7 @@ function trackerOf(topicId: string | null): LiveTorrent["tracker"] {
 		return null;
 	}
 	try {
-		const source = trackerSourceFromTopicId(topicId);
+		const { source } = parseTorrentId(topicId);
 		return source === "rutor" ? null : source;
 	} catch {
 		// An unparseable id must not break the whole list.
