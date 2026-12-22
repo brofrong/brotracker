@@ -16,6 +16,9 @@ function memoryStore(
 		save: async (provider, config) => {
 			data[provider] = config;
 		},
+		delete: async (provider) => {
+			delete data[provider];
+		},
 	};
 }
 
@@ -235,7 +238,7 @@ describe("provider-config kinozal", () => {
 });
 
 describe("provider-config qbittorrent", () => {
-	test("get returns stored apiKey", async () => {
+	test("loadQbittorrent returns the stored, normalized config", async () => {
 		const store = memoryStore({
 			qbittorrent: {
 				url: "http://qb:8080/",
@@ -246,46 +249,24 @@ describe("provider-config qbittorrent", () => {
 		});
 		const providers = createProviderConfig(store);
 
-		await expect(providers.getQbittorrent()).resolves.toEqual({
+		await expect(providers.loadQbittorrent()).resolves.toEqual({
 			url: "http://qb:8080",
 			apiKey: "key",
 			filmsPath: "/films",
 			seriesPath: "/series",
-			isConfigured: true,
 		});
 	});
 
-	test("save keeps existing apiKey when incoming is empty", async () => {
+	test("deleteQbittorrent removes the stored row", async () => {
 		const store = memoryStore({
-			qbittorrent: {
-				url: "http://qb:8080",
-				apiKey: "old-key",
-				filmsPath: "/films",
-				seriesPath: "/series",
-			},
+			qbittorrent: { url: "http://qb:8080", apiKey: "key" },
 		});
 		const providers = createProviderConfig(store);
 
-		const result = await providers.saveQbittorrent({
-			url: "http://qb:9090/",
-			apiKey: "",
-			filmsPath: "/movies/",
-			seriesPath: "/tv/",
-		});
+		await providers.deleteQbittorrent();
 
-		expect(result.public).toEqual({
-			url: "http://qb:9090",
-			apiKey: "old-key",
-			filmsPath: "/movies",
-			seriesPath: "/tv",
-			isConfigured: true,
-		});
-		expect(store.data.qbittorrent).toEqual({
-			url: "http://qb:9090",
-			apiKey: "old-key",
-			filmsPath: "/movies",
-			seriesPath: "/tv",
-		});
+		expect(store.data.qbittorrent).toBeUndefined();
+		await expect(providers.loadQbittorrent()).resolves.toBeNull();
 	});
 });
 

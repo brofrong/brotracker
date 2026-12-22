@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { TitleWatchRecord } from "./check-topic-now";
 import type { WatchTask } from "./process-watch-task";
-import type { SyncQbTorrent } from "./sync-watches-from-qb";
+import type { EngineTorrentSummary } from "./sync-watches-from-engine";
 import type { TitleWatchEvent } from "./title-watch-event";
 import { createWatch } from "./watch";
 import type {
@@ -17,7 +17,7 @@ const TOPIC_URL = "https://rutracker.org/forum/viewtopic.php?t=100";
 
 function createInMemoryDeps(
 	options: {
-		qbTorrents?: SyncQbTorrent[];
+		engineTorrents?: EngineTorrentSummary[];
 		seriesPath?: string | null;
 		torrentBytes?: Uint8Array;
 		topicMeta?: {
@@ -116,10 +116,10 @@ function createInMemoryDeps(
 	};
 
 	const transfers: WatchTransfers = {
-		listQbTorrents: async () => options.qbTorrents ?? [],
+		listEngineTorrents: async () => options.engineTorrents ?? [],
 		getSeriesPath: async () =>
 			options.seriesPath === undefined ? "/data/tv" : options.seriesPath,
-		replaceInQb: async (input) => {
+		replaceTorrent: async (input) => {
 			replaceCalls.push({ topicId: input.topicId });
 		},
 	};
@@ -151,28 +151,28 @@ function createInMemoryDeps(
 }
 
 describe("createWatch", () => {
-	test("syncFromQb upserts a tracking TitleWatch for seriesPath torrents with topic tags", async () => {
+	test("syncFromEngine upserts a tracking TitleWatch for seriesPath torrents with topic ids", async () => {
 		const { deps, watches } = createInMemoryDeps({
-			qbTorrents: [
+			engineTorrents: [
 				{
 					hash: "h1",
 					name: "Show S01",
 					savePath: "/data/tv/Show",
-					tags: "brotracker:topic:100",
+					topicId: "rutracker:100",
 					size: 1000,
 				},
 				{
 					hash: "h2",
 					name: "Movie",
 					savePath: "/data/films",
-					tags: "brotracker:topic:200",
+					topicId: "rutracker:200",
 					size: 2000,
 				},
 			],
 		});
 		const watch = createWatch(deps);
 
-		const result = await watch.syncFromQb();
+		const result = await watch.syncFromEngine();
 
 		expect(result.upserted).toBe(1);
 		expect(await watch.loadByTopicUrl(TOPIC_URL)).toMatchObject({

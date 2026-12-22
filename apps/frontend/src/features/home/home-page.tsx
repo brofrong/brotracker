@@ -21,6 +21,7 @@ import {
 } from "#/features/home/transfer-stats-widget";
 import { useLocale } from "#/shared/i18n/locale-provider";
 import { trpc } from "#/shared/lib/trpc";
+import { EngineBanner } from "#/shared/ui/engine-banner";
 import { TitleCard, type TitleCardData } from "#/shared/ui/title-card";
 import { TmdbAttribution } from "#/shared/ui/tmdb-attribution";
 
@@ -189,6 +190,8 @@ export function HomePage() {
 			<VStack gap={6} width="100%">
 				<Heading level={1}>{t("title")}</Heading>
 
+				<EngineBanner />
+
 				{transferQuery.isLoading ? (
 					<Spinner label={t("transferStats.loading")} />
 				) : null}
@@ -197,29 +200,6 @@ export function HomePage() {
 					<EmptyState
 						description={transferQuery.error.message}
 						title={t("transferStats.loadFailed")}
-					/>
-				) : null}
-
-				{!transferQuery.isLoading &&
-				!transferQuery.isError &&
-				transfer?.status === "unavailable" ? (
-					<Banner
-						container="section"
-						description={t("transferStats.qbUnavailableDescription")}
-						endContent={
-							<Button
-								label={tCommon("openSettings")}
-								onClick={() =>
-									void navigate({
-										to: "/settings",
-										search: { section: "qbittorrent" },
-									})
-								}
-								variant="secondary"
-							/>
-						}
-						status="warning"
-						title={t("transferStats.qbUnavailableTitle")}
 					/>
 				) : null}
 

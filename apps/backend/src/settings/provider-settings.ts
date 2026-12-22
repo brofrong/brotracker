@@ -5,7 +5,10 @@ import {
 	invalidateTracker,
 } from "../torrent/torrent.tracker";
 import { warmUpTracker } from "../torrent/tracker-warmup";
+import { logger } from "../utils/logger";
+import type { DownloadsConfig } from "./downloads-config";
 import {
+	loadDownloadsConfig,
 	loadKinozalConfig,
 	loadQbittorrentConfig,
 	loadRutorConfig,
@@ -15,6 +18,7 @@ import {
 } from "./provider-config.live";
 
 export {
+	loadDownloadsConfig,
 	loadKinozalConfig,
 	loadQbittorrentConfig,
 	loadRutorConfig,
@@ -79,22 +83,45 @@ export async function saveRutorSettings(input: {
 	return result.public;
 }
 
-export async function saveQbittorrentSettings(input: {
-	url: string;
-	apiKey: string;
-	filmsPath: string;
-	seriesPath: string;
-}) {
-	const result = await providerConfig.saveQbittorrent(input);
-	return result.public;
-}
-
 export async function saveTmdbSettings(input: {
 	apiKey: string;
 	proxyUrl: string | null | undefined;
 }) {
 	const result = await providerConfig.saveTmdb(input);
 	return result.public;
+}
+
+type DownloadsLimitsChangedHandler = (
+	limits: DownloadsConfig["limits"],
+) => void | Promise<void>;
+
+/**
+ * Called after `settings.downloads.set` persists the config, with the new
+ * limits. Defaults to a no-op; engine composition (Task 6) injects the
+ * handler that re-applies limits to rqbit. A throw here is logged and does
+ * not fail the save — the config is already persisted.
+ */
+let onDownloadsLimitsChanged: DownloadsLimitsChangedHandler = () => {};
+
+export function setOnDownloadsLimitsChanged(
+	handler: DownloadsLimitsChangedHandler,
+): void {
+	onDownloadsLimitsChanged = handler;
+}
+
+export async function saveDownloadsSettings(
+	input: DownloadsConfig,
+): Promise<DownloadsConfig> {
+	const config = await providerConfig.saveDownloads(input);
+	try {
+		await onDownloadsLimitsChanged(config.limits);
+	} catch (error) {
+		logger.warn(
+			{ err: error instanceof Error ? error.message : String(error) },
+			"onDownloadsLimitsChanged handler failed; downloads config was still saved",
+		);
+	}
+	return config;
 }
 
 export type TmdbCredentials = {

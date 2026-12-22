@@ -6,11 +6,11 @@ import {
 } from "../settings/watchlist-settings";
 import { logger } from "../utils/logger";
 import type {
-	TaggedQbTorrent,
 	TitleKind,
 	TitleTorrentCandidate,
+	TopicLiveTorrent,
 } from "./title.types";
-import { extractTopicId, topicTag } from "./topic-tag";
+import { extractTopicId } from "./topic-tag";
 import {
 	createWaitingSearch,
 	type WaitingSearchDeps,
@@ -74,7 +74,7 @@ const filmTarget: WaitingTarget = {
 	queries: ["Одиссея 2026"],
 };
 
-type AddCall = { url: string; kind: TitleKind; tags: string[] };
+type AddCall = { url: string; kind: TitleKind; topicId: string | null };
 
 type Fake = {
 	deps: WaitingSearchDeps;
@@ -90,8 +90,8 @@ function makeFake(
 		targets?: Record<string, WaitingTarget | null>;
 		search?: (query: string) => Promise<TitleTorrentCandidate[]>;
 		rules?: WatchlistSettings;
-		addToQb?: (call: AddCall) => Promise<void>;
-		torrents?: TaggedQbTorrent[];
+		addToEngine?: (call: AddCall) => Promise<void>;
+		torrents?: TopicLiveTorrent[];
 		/** Stale snapshot returned by `listWaiting` instead of the live rows. */
 		waitingSnapshot?: TitleWatchRecord[];
 		recordEvent?: (e: RecordWatchEventInput) => Promise<void>;
@@ -137,12 +137,12 @@ function makeFake(
 			return opts.search ? opts.search(query) : [candidate()];
 		},
 		loadRules: async () => opts.rules ?? DEFAULT_WATCHLIST_SETTINGS,
-		addToQb: async (url, kind, tags) => {
-			const call = { url, kind, tags };
-			if (opts.addToQb) await opts.addToQb(call);
+		addToEngine: async (url, kind, topicId) => {
+			const call = { url, kind, topicId };
+			if (opts.addToEngine) await opts.addToEngine(call);
 			adds.push(call);
 		},
-		listTaggedTorrents: async () => opts.torrents ?? [],
+		listTopicTorrents: async () => opts.torrents ?? [],
 		recordEvent: async (e) => {
 			if (opts.recordEvent) await opts.recordEvent(e);
 			events.push(e);
@@ -173,7 +173,7 @@ describe("createWaitingSearch.checkOne", () => {
 			{
 				url: release.torrentFileUrl,
 				kind: "films",
-				tags: [topicTag(topicIdOf(release.topicUrl))],
+				topicId: topicIdOf(release.topicUrl),
 			},
 		]);
 		const row = fake.rows.get("w1");
@@ -254,7 +254,7 @@ describe("createWaitingSearch.checkOne", () => {
 			{
 				url: release.torrentFileUrl,
 				kind: "tv",
-				tags: [topicTag(topicIdOf(release.topicUrl))],
+				topicId: topicIdOf(release.topicUrl),
 			},
 		]);
 		expect(fake.rows.get("w1")).toMatchObject({
@@ -309,10 +309,10 @@ describe("createWaitingSearch.checkOne", () => {
 		});
 	});
 
-	test("addToQb throws -> stays waiting, lastError, add-failed event", async () => {
+	test("addToEngine throws -> stays waiting, lastError, add-failed event", async () => {
 		const fake = makeFake({
 			rows: [watchRecord()],
-			addToQb: async () => {
+			addToEngine: async () => {
 				throw new Error("qBittorrent недоступен");
 			},
 		});
@@ -587,7 +587,7 @@ describe("createWaitingSearch stale and repeated runs", () => {
 					stateLabel: "Загружается",
 					downloadSpeed: 1000,
 					etaSeconds: 60,
-					tags: topicTag(topicIdOf(release.topicUrl)),
+					topicId: topicIdOf(release.topicUrl),
 				},
 			],
 		});
@@ -607,7 +607,7 @@ describe("createWaitingSearch stale and repeated runs", () => {
 		let message = "qBittorrent недоступен";
 		const fake = makeFake({
 			rows: [watchRecord()],
-			addToQb: async () => {
+			addToEngine: async () => {
 				throw new Error(message);
 			},
 		});
@@ -628,14 +628,14 @@ describe("createWaitingSearch stale and repeated runs", () => {
 
 describe("createWaitingSearch.syncDownloads", () => {
 	const topicUrl = "https://rutracker.org/forum/viewtopic.php?t=100";
-	const torrent = (progress: number): TaggedQbTorrent => ({
+	const torrent = (progress: number): TopicLiveTorrent => ({
 		hash: "abc",
 		progress,
 		stateKind: "seeding",
 		stateLabel: "Раздаётся",
 		downloadSpeed: 0,
 		etaSeconds: 0,
-		tags: topicTag(topicIdOf(topicUrl)),
+		topicId: topicIdOf(topicUrl),
 	});
 
 	test("downloaded film -> completed + downloaded event", async () => {

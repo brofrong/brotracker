@@ -4,10 +4,9 @@ import { db } from "../db/db";
 import { transferDailySpeedStats } from "../db/transfer/transfer-daily-speed-stats.schema";
 import { transferSnapshots } from "../db/transfer/transfer-snapshot.schema";
 import { transferSpeedSamples } from "../db/transfer/transfer-speed-sample.schema";
-import {
-	getTransferStats,
-	QbittorrentNotConfiguredError,
-} from "../qbittorent/qbittorent.client";
+import { EngineUnavailableError } from "../engine/engine.types";
+import type { TransferStats as EngineTransferStats } from "../engine/engine.types";
+import { engine } from "../engine/index";
 import { logger } from "../utils/logger";
 import {
 	applyActiveSpeedSample,
@@ -33,6 +32,21 @@ const DAY_MS = 86_400_000;
 
 function utcToday(): string {
 	return new Date().toISOString().slice(0, 10);
+}
+
+/** Maps the engine's transfer counters onto Home's public shape, adding the upload/download ratio. */
+export function toTransferStats(stats: EngineTransferStats): TransferStats {
+	return {
+		downloadedBytes: stats.downloadedBytes,
+		uploadedBytes: stats.uploadedBytes,
+		downloadSpeed: stats.downloadSpeed,
+		uploadSpeed: stats.uploadSpeed,
+		freeSpaceBytes: stats.freeSpaceBytes ?? undefined,
+		ratio:
+			stats.downloadedBytes > 0
+				? stats.uploadedBytes / stats.downloadedBytes
+				: undefined,
+	};
 }
 
 function toDayRow(
@@ -250,7 +264,7 @@ export async function backfillDailySpeedStatsIfEmpty(): Promise<void> {
 }
 
 async function captureTransferState(): Promise<void> {
-	const stats = await getTransferStats();
+	const stats = toTransferStats(await engine.getTransferStats());
 	await recordTransferSnapshot(stats);
 	await recordSpeedSample(stats);
 	await pruneSpeedSamples();
@@ -266,7 +280,7 @@ export function startTransferSnapshotScheduler(
 
 	const tick = () =>
 		captureTransferState().catch((err) => {
-			if (!(err instanceof QbittorrentNotConfiguredError)) {
+			if (!(err instanceof EngineUnavailableError)) {
 				logger.warn({ err }, "Transfer snapshot failed");
 			}
 		});

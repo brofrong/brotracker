@@ -1,4 +1,4 @@
-export type QbittorentTorrentState =
+export type QbittorrentTorrentState =
 	| "error"
 	| "missingFiles"
 	| "uploading"
@@ -21,7 +21,7 @@ export type QbittorentTorrentState =
 	| "moving"
 	| "unknown";
 
-export type QbittorentTorrent = {
+export type QbittorrentTorrent = {
 	added_on: number;
 	amount_left: number;
 	auto_tmm: boolean;
@@ -57,7 +57,7 @@ export type QbittorentTorrent = {
 	seen_complete: number;
 	seq_dl: boolean;
 	size: number;
-	state: QbittorentTorrentState;
+	state: QbittorrentTorrentState;
 	super_seeding: boolean;
 	tags: string;
 	time_active: number;
@@ -69,8 +69,14 @@ export type QbittorentTorrent = {
 	upspeed: number;
 };
 
-export type AddTorrentOptions = {
-	pathToSave: string;
-	filename?: string;
-	tags?: string[];
+/** One file inside a torrent, from `GET /torrents/files?hash=`. `priority: 0` means skipped. */
+export type QbittorrentTorrentFile = {
+	index: number;
+	name: string;
+	size: number;
+	progress: number;
+	priority: number;
+	is_seed?: boolean;
+	piece_range: number[];
+	availability: number;
 };

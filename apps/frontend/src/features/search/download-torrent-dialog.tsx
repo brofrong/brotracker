@@ -45,7 +45,7 @@ export function DownloadTorrentDialog({ item, isOpen, onOpenChange }: Props) {
 	const [mediaType, setMediaType] = useState<"" | MediaType>("");
 
 	const addMutation = useMutation({
-		...trpc.qbittorent.add.mutationOptions(),
+		...trpc.engine.add.mutationOptions(),
 	});
 
 	useEffect(() => {

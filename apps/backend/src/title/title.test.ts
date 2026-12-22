@@ -78,14 +78,14 @@ function deps(overrides: Partial<TitleDeps> = {}): TitleDeps {
 			local: [],
 			trackerError: "unavailable",
 		}),
-		listTaggedTorrents: async () => [],
+		listTopicTorrents: async () => [],
 		addFromTracker: async () => {},
 		loadWatchByTopicUrl: async () => null,
 		loadWatchByTitleId: async () => null,
 		saveWatch: async () => {},
 		deleteWatch: async () => {},
 		recordEvent: async () => {},
-		listQbTorrents: async () => [],
+		listEngineTorrents: async () => [],
 		now: () => "2026-08-02T00:00:00.000Z",
 		enqueueWatchTask: async (input) => ({
 			id: "task-1",
@@ -402,7 +402,7 @@ describe("title.transferLinks", () => {
 					"qb:abc123": "tmdb:films:123",
 					"topic:rutracker:12345": "tmdb:films:456",
 				}),
-				listTaggedTorrents: async () => [
+				listTopicTorrents: async () => [
 					{
 						hash: "abc123",
 						progress: 100,
@@ -410,7 +410,7 @@ describe("title.transferLinks", () => {
 						stateLabel: "Completed",
 						downloadSpeed: 0,
 						etaSeconds: 0,
-						tags: "brotracker:topic:rutracker:12345",
+						topicId: "rutracker:12345",
 					},
 				],
 			}),
@@ -427,7 +427,7 @@ describe("title.transferLinks", () => {
 				loadAllLinks: async () => ({
 					"topic:rutracker:12345": "tmdb:films:456",
 				}),
-				listTaggedTorrents: async () => [
+				listTopicTorrents: async () => [
 					{
 						hash: "def456",
 						progress: 50,
@@ -435,7 +435,7 @@ describe("title.transferLinks", () => {
 						stateLabel: "Downloading",
 						downloadSpeed: 1000000,
 						etaSeconds: 3600,
-						tags: "brotracker:topic:rutracker:12345",
+						topicId: "rutracker:12345",
 					},
 				],
 			}),
@@ -462,24 +462,24 @@ describe("title.transferLinks", () => {
 						qbHash: null,
 					},
 				],
-				listTaggedTorrents: async () => [
+				listTopicTorrents: async () => [
 					{
 						hash: "byhash",
 						progress: 1,
-						stateKind: "uploading",
+						stateKind: "seeding",
 						stateLabel: "",
 						downloadSpeed: 0,
 						etaSeconds: 0,
-						tags: "",
+						topicId: null,
 					},
 					{
 						hash: "bytopic",
 						progress: 1,
-						stateKind: "uploading",
+						stateKind: "seeding",
 						stateLabel: "",
 						downloadSpeed: 0,
 						etaSeconds: 0,
-						tags: "brotracker:topic:222",
+						topicId: "rutracker:222",
 					},
 				],
 			}),
@@ -501,15 +501,15 @@ describe("title.transferLinks", () => {
 						qbHash: "h",
 					},
 				],
-				listTaggedTorrents: async () => [
+				listTopicTorrents: async () => [
 					{
 						hash: "h",
 						progress: 1,
-						stateKind: "uploading",
+						stateKind: "seeding",
 						stateLabel: "",
 						downloadSpeed: 0,
 						etaSeconds: 0,
-						tags: "",
+						topicId: null,
 					},
 				],
 			}),
@@ -524,15 +524,15 @@ describe("title.transferLinks", () => {
 		const title = createTitleModule(
 			deps({
 				loadAllLinks: async () => ({}),
-				listTaggedTorrents: async () => [
+				listTopicTorrents: async () => [
 					{
 						hash: "ghi789",
 						progress: 0,
-						stateKind: "allocating",
+						stateKind: "checking",
 						stateLabel: "Allocating",
 						downloadSpeed: 0,
 						etaSeconds: 0,
-						tags: "",
+						topicId: null,
 					},
 				],
 			}),

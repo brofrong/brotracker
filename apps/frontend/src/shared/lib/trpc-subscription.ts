@@ -4,9 +4,13 @@ import type { inferRouterOutputs } from "@trpc/server";
 
 import { env } from "./env";
 
-/** Live qBittorrent Transfer (runtime session state). */
+/** Live engine torrent (runtime session state). */
 export type LiveTransfer =
-	inferRouterOutputs<AppRouter>["qbittorent"]["list"][number];
+	inferRouterOutputs<AppRouter>["engine"]["list"][number];
+
+/** Engine supervisor status (starting / ready / unavailable), plus its listen port. */
+export type EngineStatusUpdate =
+	inferRouterOutputs<AppRouter>["engine"]["status"];
 
 function getBackendWsUrl(): string {
 	const host = env.VITE_BACKEND_URL.trim();
@@ -55,7 +59,18 @@ export function subscribeToTransferUpdates(handlers: {
 	onData: (transfers: LiveTransfer[]) => void;
 	onError: (error: Error) => void;
 }) {
-	return getSubscriptionClient().qbittorent.listUpdates.subscribe(undefined, {
+	return getSubscriptionClient().engine.listUpdates.subscribe(undefined, {
+		onData: handlers.onData,
+		onError: handlers.onError,
+	});
+}
+
+/** Streams the engine's own status (starting/ready/unavailable) over the same WS link. */
+export function subscribeToEngineStatus(handlers: {
+	onData: (status: EngineStatusUpdate) => void;
+	onError: (error: Error) => void;
+}) {
+	return getSubscriptionClient().engine.statusUpdates.subscribe(undefined, {
 		onData: handlers.onData,
 		onError: handlers.onError,
 	});

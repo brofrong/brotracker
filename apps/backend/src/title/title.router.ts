@@ -1,11 +1,11 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
 
-import { toTmdbLanguage } from "../i18n/locale";
 import {
 	AddFromTrackerGatewayError,
 	AddFromTrackerPreconditionError,
-} from "../qbittorent/qbittorent.service";
+} from "../engine/add-from-tracker";
+import { toTmdbLanguage } from "../i18n/locale";
 import type { BrowseOutcome } from "../tmdb/browse";
 import { protectedProcedure, router } from "../trpc";
 import {

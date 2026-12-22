@@ -1,15 +1,11 @@
 import type { CatalogSearchResult } from "../catalog";
 import { catalog } from "../catalog";
-import { toLiveTorrent } from "../qbittorent/live-torrent";
-import {
-	getTorrents,
-	QbittorrentNotConfiguredError,
-} from "../qbittorent/qbittorent.client";
-import { addFromTracker } from "../qbittorent/qbittorent.service";
+import { addFromTracker, engine } from "../engine/index";
 import { resolveTmdbCredentials } from "../settings/provider-settings";
 import { loadWatchlistSettings } from "../settings/watchlist-settings";
 import { createTmdbBrowse } from "../tmdb/browse";
 import { logger } from "../utils/logger";
+import { createListTopicTorrents } from "./engine-torrents";
 import { createFetchTmdbMeta } from "./fetch-tmdb-meta";
 import { createDefaultRatingsPort } from "./ratings-port";
 import {
@@ -25,7 +21,7 @@ import { buildWaitingTarget } from "./waiting-target";
 import {
 	deleteWatch,
 	getTitleWatchFeed,
-	listQbTorrents,
+	listEngineTorrents,
 	listTitledWatches,
 	listWatchesByState,
 	listWatchlistRecords,
@@ -85,28 +81,7 @@ async function searchTorrentsForTitle(
 	}
 }
 
-async function listTaggedTorrents() {
-	try {
-		const qbTorrents = await getTorrents();
-		return qbTorrents.map((torrent) => {
-			const live = toLiveTorrent(torrent);
-			return {
-				hash: live.id,
-				progress: live.progress,
-				stateKind: live.stateKind,
-				stateLabel: live.stateLabel,
-				downloadSpeed: live.downloadSpeed,
-				etaSeconds: live.etaSeconds,
-				tags: live.tags,
-			};
-		});
-	} catch (error) {
-		if (error instanceof QbittorrentNotConfiguredError) {
-			return [];
-		}
-		throw error;
-	}
-}
+const listTopicTorrents = createListTopicTorrents(engine);
 
 const ratingsPort = createDefaultRatingsPort();
 
@@ -114,16 +89,14 @@ export const titleModule = createTitleModule({
 	fetchTmdbMeta: createFetchTmdbMeta(resolveTmdbCredentials),
 	getRatings: ratingsPort.getRatings,
 	searchTorrents: searchTorrentsForTitle,
-	listTaggedTorrents,
-	addFromTracker: async (torrentFileUrl, kind, tags) => {
-		await addFromTracker(torrentFileUrl, kind, tags);
-	},
+	listTopicTorrents,
+	addFromTracker,
 	loadWatchByTopicUrl: watch.loadByTopicUrl,
 	loadWatchByTitleId: watch.loadByTitleId,
 	saveWatch: watch.save,
 	deleteWatch,
 	recordEvent: watch.recordEvent,
-	listQbTorrents,
+	listEngineTorrents,
 	now: watch.now,
 	enqueueWatchTask: watch.enqueueTask,
 	processWatchTask: watch.processTask,
@@ -155,10 +128,8 @@ export const waitingSearch = createWaitingSearch({
 			: null,
 	searchTracker,
 	loadRules: loadWatchlistSettings,
-	addToQb: async (torrentFileUrl, kind, tags) => {
-		await addFromTracker(torrentFileUrl, kind, tags);
-	},
-	listTaggedTorrents,
+	addToEngine: addFromTracker,
+	listTopicTorrents,
 	recordEvent: watch.recordEvent,
 	now: watch.now,
 });
@@ -170,8 +141,8 @@ export const watchlist = createWatchlist({
 	listWatchlistRecords,
 	saveWatch: watch.save,
 	deleteWatch,
-	listTaggedTorrents,
-	listQbTorrents,
+	listTopicTorrents,
+	listEngineTorrents,
 	checkWaiting: (watchId) => waitingSearch.checkOne(watchId),
 	checkTracking: (target) => titleModule.checkTopic(target),
 	now: watch.now,

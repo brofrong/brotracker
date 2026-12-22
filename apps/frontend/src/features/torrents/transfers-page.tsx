@@ -86,8 +86,10 @@ import {
 	type LiveTransfer,
 	subscribeToTransferUpdates,
 } from "#/shared/lib/trpc-subscription";
+import { EngineBanner } from "#/shared/ui/engine-banner";
 import { TransferProgressBar } from "#/shared/ui/transfer-progress-bar";
 
+import { GlobalLimitControl } from "./global-limit-control";
 import { LinkTitleDialog, type LinkTitleTarget } from "./link-title-dialog";
 
 type SortKey =
@@ -116,7 +118,7 @@ interface TransferRow extends Record<string, unknown> {
 	size: number;
 	downloadSpeed: number;
 	uploadSpeed: number;
-	etaSeconds: number;
+	etaSeconds: number | null;
 	addedOn: number;
 	savePath: string;
 	titleId: string | null;
@@ -422,23 +424,16 @@ export function TransfersPage() {
 	const navigate = useNavigate();
 	const toast = useToast();
 	const { t } = useTranslation("transfers");
-	const { t: tCommon } = useTranslation("common");
 	const { bcp47 } = useLocale();
-	const qbSettingsQuery = useQuery(
-		trpc.settings.providers.qbittorrent.get.queryOptions(),
-	);
-	const isConfigured = Boolean(qbSettingsQuery.data?.isConfigured);
 
 	const freeSpaceQuery = useQuery({
-		...trpc.qbittorent.freeSpace.queryOptions(),
-		enabled: isConfigured,
-		refetchInterval: isConfigured ? 5000 : false,
+		...trpc.engine.freeSpace.queryOptions(),
+		refetchInterval: 5000,
 	});
 
 	const transferLinksQuery = useQuery({
 		...trpc.title.transferLinks.queryOptions(),
-		enabled: isConfigured,
-		refetchInterval: isConfigured ? 30_000 : false,
+		refetchInterval: 30_000,
 	});
 
 	const [transfers, setTransfers] = useState<LiveTransfer[]>([]);
@@ -458,28 +453,28 @@ export function TransfersPage() {
 	);
 
 	const pauseMutation = useMutation({
-		...trpc.qbittorent.pause.mutationOptions(),
+		...trpc.engine.pause.mutationOptions(),
 	});
 	const pauseManyMutation = useMutation({
-		...trpc.qbittorent.pauseMany.mutationOptions(),
+		...trpc.engine.pauseMany.mutationOptions(),
 	});
 	const pauseAllMutation = useMutation({
-		...trpc.qbittorent.pauseAll.mutationOptions(),
+		...trpc.engine.pauseAll.mutationOptions(),
 	});
 	const resumeMutation = useMutation({
-		...trpc.qbittorent.resume.mutationOptions(),
+		...trpc.engine.resume.mutationOptions(),
 	});
 	const resumeManyMutation = useMutation({
-		...trpc.qbittorent.resumeMany.mutationOptions(),
+		...trpc.engine.resumeMany.mutationOptions(),
 	});
 	const resumeAllMutation = useMutation({
-		...trpc.qbittorent.resumeAll.mutationOptions(),
+		...trpc.engine.resumeAll.mutationOptions(),
 	});
 	const deleteMutation = useMutation({
-		...trpc.qbittorent.delete.mutationOptions(),
+		...trpc.engine.delete.mutationOptions(),
 	});
 	const deleteManyMutation = useMutation({
-		...trpc.qbittorent.deleteMany.mutationOptions(),
+		...trpc.engine.deleteMany.mutationOptions(),
 	});
 
 	const freeSpaceOnDisk = freeSpaceQuery.data?.freeSpaceOnDisk ?? null;
@@ -501,18 +496,6 @@ export function TransfersPage() {
 	);
 
 	useEffect(() => {
-		if (qbSettingsQuery.isLoading) {
-			return;
-		}
-
-		if (!isConfigured) {
-			setIsLoading(false);
-			setIsConnected(false);
-			setError(null);
-			setTransfers([]);
-			return;
-		}
-
 		setIsLoading(true);
 		const subscription = subscribeToTransferUpdates({
 			onData(data) {
@@ -535,9 +518,9 @@ export function TransfersPage() {
 			subscription.unsubscribe();
 			setIsConnected(false);
 		};
-	}, [isConfigured, qbSettingsQuery.isLoading]);
+	}, []);
 
-	// Drop selected ids that are no longer in qBittorrent.
+	// Drop selected ids that are no longer tracked by the engine.
 	useEffect(() => {
 		setSelectedKeys((current) => {
 			if (current.size === 0) {
@@ -613,9 +596,12 @@ export function TransfersPage() {
 				case "uploadSpeed":
 					comparison = left.uploadSpeed - right.uploadSpeed;
 					break;
-				case "eta":
-					comparison = left.etaSeconds - right.etaSeconds;
+				case "eta": {
+					const leftEta = left.etaSeconds ?? Number.POSITIVE_INFINITY;
+					const rightEta = right.etaSeconds ?? Number.POSITIVE_INFINITY;
+					comparison = leftEta - rightEta;
 					break;
+				}
 				case "addedOn":
 					comparison = left.addedOn - right.addedOn;
 					break;
@@ -677,7 +663,7 @@ export function TransfersPage() {
 	};
 
 	/**
-	 * Optimistically pause/resume `ids` (or every torrent), then call qBittorrent;
+	 * Optimistically pause/resume `ids` (or every torrent), then call the engine;
 	 * rolls back to the snapshot and toasts on failure.
 	 */
 	const runPauseAction = async (action: PauseAction, ids: string[] | "all") => {
@@ -1131,29 +1117,23 @@ export function TransfersPage() {
 		},
 	});
 
-	const connectionStatus = !isConfigured
-		? "neutral"
-		: isConnected
-			? "success"
-			: error
-				? "error"
-				: "neutral";
+	const connectionStatus = isConnected
+		? "success"
+		: error
+			? "error"
+			: "neutral";
 
-	const connectionLabel = !isConfigured
-		? t("connection.none")
-		: isConnected
-			? t("connection.live")
-			: error
-				? t("connection.error")
-				: t("connection.none");
+	const connectionLabel = isConnected
+		? t("connection.live")
+		: error
+			? t("connection.error")
+			: t("connection.none");
 
-	const connectionTooltip = !isConfigured
-		? t("connection.notConfiguredTooltip")
-		: isConnected
-			? t("connection.liveTooltip")
-			: error
-				? t("connection.errorTooltip")
-				: t("connection.waitingTooltip");
+	const connectionTooltip = isConnected
+		? t("connection.liveTooltip")
+		: error
+			? t("connection.errorTooltip")
+			: t("connection.waitingTooltip");
 
 	const connectionIconColor =
 		connectionStatus === "success"
@@ -1166,39 +1146,41 @@ export function TransfersPage() {
 		<LayoutHeader className="bg-body" hasDivider padding={3}>
 			<HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
 				<Heading level={1}>{t("title")}</Heading>
-				{isConfigured ? (
-					<HStack gap={3} vAlign="center" wrap="wrap">
-						<SegmentedControl
-							label={t("filters.label")}
-							onChange={(value) => setBucketFilter(value as BucketFilter)}
-							size="sm"
-							value={bucketFilter}
-						>
-							<SegmentedControlItem
-								label={`${t("filters.all")} ${searchedRows.length}`}
-								value="all"
-							/>
-							{TRANSFER_BUCKETS.map((bucket) => (
-								<SegmentedControlItem
-									key={bucket}
-									label={`${t(`filters.${bucket}`)} ${bucketCounts[bucket]}`}
-									value={bucket}
-								/>
-							))}
-						</SegmentedControl>
-						<TextInput
-							hasClear
-							isLabelHidden
-							label={t("searchLabel")}
-							onChange={setSearch}
-							placeholder={t("searchPlaceholder")}
-							size="sm"
-							startIcon="search"
-							value={search}
-							width={280}
+				<HStack gap={3} vAlign="center" wrap="wrap">
+					<SegmentedControl
+						label={t("filters.label")}
+						onChange={(value) => setBucketFilter(value as BucketFilter)}
+						size="sm"
+						value={bucketFilter}
+					>
+						<SegmentedControlItem
+							label={`${t("filters.all")} ${searchedRows.length}`}
+							value="all"
 						/>
-					</HStack>
-				) : null}
+						{TRANSFER_BUCKETS.map((bucket) => (
+							<SegmentedControlItem
+								key={bucket}
+								label={`${t(`filters.${bucket}`)} ${bucketCounts[bucket]}`}
+								value={bucket}
+							/>
+						))}
+					</SegmentedControl>
+					<TextInput
+						hasClear
+						isLabelHidden
+						label={t("searchLabel")}
+						onChange={setSearch}
+						placeholder={t("searchPlaceholder")}
+						size="sm"
+						startIcon="search"
+						value={search}
+						width={280}
+					/>
+					<GlobalLimitControl
+						downloadSpeed={totals.downloadSpeed}
+						uploadSpeed={totals.uploadSpeed}
+					/>
+				</HStack>
 			</HStack>
 		</LayoutHeader>
 	);
@@ -1304,31 +1286,25 @@ export function TransfersPage() {
 							/>
 						</Tooltip>
 					)}
-					{isConfigured ? (
-						<HStack gap={1} vAlign="center">
-							<IconButton
-								clickAction={() => runPauseAction("pause", "all")}
-								icon={<Icon color="warning" icon={Pause} size="sm" />}
-								label={t("pauseAll")}
-								size="sm"
-								tooltip={t("pauseAll")}
-								variant="ghost"
-							/>
-							<IconButton
-								clickAction={() => runPauseAction("resume", "all")}
-								icon={<Icon color="success" icon={Play} size="sm" />}
-								label={t("resumeAll")}
-								size="sm"
-								tooltip={t("resumeAll")}
-								variant="ghost"
-							/>
-						</HStack>
-					) : null}
-					{isConfigured
-						? selectedKeys.size > 0
-							? selectionBar
-							: summary
-						: null}
+					<HStack gap={1} vAlign="center">
+						<IconButton
+							clickAction={() => runPauseAction("pause", "all")}
+							icon={<Icon color="warning" icon={Pause} size="sm" />}
+							label={t("pauseAll")}
+							size="sm"
+							tooltip={t("pauseAll")}
+							variant="ghost"
+						/>
+						<IconButton
+							clickAction={() => runPauseAction("resume", "all")}
+							icon={<Icon color="success" icon={Play} size="sm" />}
+							label={t("resumeAll")}
+							size="sm"
+							tooltip={t("resumeAll")}
+							variant="ghost"
+						/>
+					</HStack>
+					{selectedKeys.size > 0 ? selectionBar : summary}
 				</HStack>
 				<Tooltip content={connectionTooltip} placement="above">
 					<Icon
@@ -1342,55 +1318,6 @@ export function TransfersPage() {
 		</LayoutFooter>
 	);
 
-	if (qbSettingsQuery.isLoading) {
-		return (
-			<Layout
-				content={
-					<LayoutContent padding={0}>
-						<TransfersTableSkeleton />
-					</LayoutContent>
-				}
-				footer={pageFooter}
-				header={pageHeader}
-				height="fill"
-			/>
-		);
-	}
-
-	if (!isConfigured) {
-		return (
-			<Layout
-				content={
-					<LayoutContent>
-						<Section padding={4} paddingBlock={0} variant="transparent">
-							<Banner
-								container="section"
-								description={t("notConfiguredDescription")}
-								endContent={
-									<Button
-										label={tCommon("openSettings")}
-										onClick={() =>
-											navigate({
-												to: "/settings",
-												search: { section: "qbittorrent" },
-											})
-										}
-										variant="secondary"
-									/>
-								}
-								status="warning"
-								title={t("notConfiguredTitle")}
-							/>
-						</Section>
-					</LayoutContent>
-				}
-				footer={pageFooter}
-				header={pageHeader}
-				height="fill"
-			/>
-		);
-	}
-
 	const isFiltered = search.trim().length > 0 || bucketFilter !== "all";
 
 	return (
@@ -1398,6 +1325,8 @@ export function TransfersPage() {
 			<Layout
 				content={
 					<LayoutContent padding={0}>
+						<EngineBanner />
+
 						{isLoading ? <TransfersTableSkeleton /> : null}
 
 						{error ? (

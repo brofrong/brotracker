@@ -1,5 +1,5 @@
 import type { TitleKind } from "../title.types";
-import { extractTopicId, topicTag } from "../topic-tag";
+import { extractTopicId } from "../topic-tag";
 import type { TitleWatchEventKind } from "./title-watch-event";
 import {
 	fingerprintsEqual,
@@ -77,10 +77,9 @@ export type CheckTopicNowDeps = {
 	saveWatch: (record: TitleWatchRecord) => Promise<void>;
 	fetchTorrentBytes: (torrentFileUrl: string) => Promise<Uint8Array>;
 	fetchTopicMeta: (topicUrl: string) => Promise<TopicMeta>;
-	replaceInQb: (input: {
+	replaceTorrent: (input: {
 		topicId: string;
 		torrentBytes: Uint8Array;
-		tags: string[];
 	}) => Promise<void>;
 	now: () => string;
 	/** Optional so callers (and older tests) that don't care about the feed keep working. */
@@ -162,10 +161,9 @@ export async function checkTopicNow(
 			return { status: "unchanged", checkedAt };
 		}
 
-		await deps.replaceInQb({
+		await deps.replaceTorrent({
 			topicId,
 			torrentBytes: bytes,
-			tags: [topicTag(topicId)],
 		});
 
 		const previousSize = existing.size ?? 0;

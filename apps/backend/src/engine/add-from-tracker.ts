@@ -1,7 +1,10 @@
+import type { TitleKind } from "../title/title.types";
 import {
 	isAllowedTrackerTorrentUrl,
 	TorrentFilePreconditionError,
 } from "../torrent/torrent-file";
+import type { Engine } from "./engine.types";
+import { EngineRequestError, EngineUnavailableError } from "./engine.types";
 
 export {
 	isAllowedRutrackerTorrentUrl,
@@ -23,43 +26,19 @@ export class AddFromTrackerGatewayError extends Error {
 }
 
 export type AddFromTrackerDeps = {
-	loadConfig: () => Promise<{
-		filmsPath: string;
-		seriesPath: string;
-	} | null>;
 	fetchTorrentFile: (torrentFileUrl: string) => Promise<Uint8Array>;
-	addTorrent: (
-		bytes: Uint8Array,
-		options: { pathToSave: string; tags?: string[] },
-	) => Promise<void>;
+	addTorrent: Engine["addTorrent"];
 };
 
 export function createAddFromTracker(deps: AddFromTrackerDeps) {
 	return async function addFromTracker(
 		torrentFileUrl: string,
-		mediaType: "films" | "tv",
-		tags: string[] = [],
+		kind: TitleKind,
+		topicId: string | null,
 	): Promise<void> {
 		if (!isAllowedTrackerTorrentUrl(torrentFileUrl)) {
 			throw new AddFromTrackerPreconditionError(
 				"Некорректный URL торрент-файла",
-			);
-		}
-
-		const config = await deps.loadConfig();
-		if (!config) {
-			throw new AddFromTrackerPreconditionError(
-				"qBittorrent is not configured. Set URL and API key in Settings.",
-			);
-		}
-
-		const pathToSave =
-			mediaType === "films" ? config.filmsPath : config.seriesPath;
-		if (!pathToSave) {
-			throw new AddFromTrackerPreconditionError(
-				mediaType === "films"
-					? "Путь для фильмов не задан в настройках"
-					: "Путь для сериалов не задан в настройках",
 			);
 		}
 
@@ -82,11 +61,20 @@ export function createAddFromTracker(deps: AddFromTrackerDeps) {
 		}
 
 		try {
-			await deps.addTorrent(bytes, {
-				pathToSave,
-				tags: tags.length > 0 ? tags : undefined,
+			await deps.addTorrent({
+				source: { kind: "bytes", bytes },
+				target: { presetKind: kind },
+				topicId,
 			});
 		} catch (error) {
+			// Engine-down/engine-request failures carry their own semantics (mapped to
+			// PRECONDITION_FAILED / BAD_GATEWAY at the router); only wrap truly unknown errors.
+			if (
+				error instanceof EngineUnavailableError ||
+				error instanceof EngineRequestError
+			) {
+				throw error;
+			}
 			throw new AddFromTrackerGatewayError(
 				error instanceof Error ? error.message : String(error),
 			);

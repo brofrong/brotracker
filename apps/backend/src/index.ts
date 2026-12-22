@@ -11,6 +11,7 @@ import { appRouter } from "./appRouter";
 import { auth, countUsers, getAuthMode, initAuth } from "./auth/auth";
 import { buildAuthModeResponse } from "./auth/auth-mode";
 import { runMigrations } from "./db/migrate";
+import { startEngine, stopEngine } from "./engine";
 import { startTransferSnapshotScheduler } from "./home/transfer-history";
 import { tryServeMedia } from "./http/media-proxy";
 import { tryServeStatic } from "./http/static";
@@ -23,6 +24,8 @@ import { logger } from "./utils/logger";
 import { startWorkers } from "./workers";
 
 await runMigrations();
+
+startEngine();
 
 startTransferSnapshotScheduler();
 startWorkers();
@@ -130,3 +133,12 @@ applyWSSHandler({
 server.listen(env.PORT);
 
 logger.info({ port: env.PORT, staticEnabled }, "Server is running");
+
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+	logger.info({ signal }, "Shutting down");
+	await stopEngine();
+	process.exit(0);
+}
+
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));

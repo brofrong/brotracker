@@ -6,6 +6,9 @@ services:
     restart: unless-stopped
     # ports:
     #   - "${APP_PORT:-8080}:8080"
+    ports:
+      - "${RQBIT_LISTEN_PORT:-6881}:${RQBIT_LISTEN_PORT:-6881}/tcp"
+      - "${RQBIT_LISTEN_PORT:-6881}:${RQBIT_LISTEN_PORT:-6881}/udp"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-brotracker}:${POSTGRES_PASSWORD:-brotracker}@postgres:5432/${POSTGRES_DB:-brotracker}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
@@ -15,6 +18,11 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       OIDC_DISCOVERY_URL: ${OIDC_DISCOVERY_URL:-}
+      DOWNLOADS_DIR: /downloads
+      RQBIT_LISTEN_PORT: ${RQBIT_LISTEN_PORT:-6881}
+    volumes:
+      - ${DOWNLOADS_HOST_DIR:-./downloads}:/downloads
+      - rqbit-state:/data/rqbit
     networks:
       - brotracker
     depends_on:
@@ -67,6 +75,7 @@ services:
 volumes:
   postgres_data:
   minio_data:
+  rqbit-state:
 
 networks:
   brotracker:

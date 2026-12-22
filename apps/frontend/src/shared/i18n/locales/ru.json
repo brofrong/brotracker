@@ -24,7 +24,7 @@
 		"emDash": "—",
 		"loadFailed": "Не удалось загрузить",
 		"nothingFound": "Ничего не найдено",
-		"torrentAdded": "Торрент добавлен в qBittorrent",
+		"torrentAdded": "Торрент добавлен в торрент-движок",
 		"torrentAddFailed": "Не удалось добавить торрент",
 		"showPassword": "Показать пароль",
 		"hidePassword": "Скрыть пароль",
@@ -34,6 +34,10 @@
 		"proxyPlaceholder": "socks5://user:pass@host:1080",
 		"proxyDescription": "http://, https:// или socks5://, с optional user:pass@",
 		"apiKey": "API key",
+		"engine": {
+			"unavailableTitle": "Торрент-движок недоступен",
+			"unavailableDescription": "Пробуем перезапустить…"
+		},
 		"trackerSource": {
 			"rutracker": "RuTracker",
 			"kinozal": "Kinozal",
@@ -180,20 +184,25 @@
 			"enabledDescription": "Учитывать RuTor в поиске и списках торрентов",
 			"loadFailed": "Не удалось загрузить настройки RuTor"
 		},
-		"qbittorrent": {
-			"title": "qBittorrent",
-			"description": "WebUI, API key и пути сохранения для фильмов и сериалов",
-			"url": "URL",
-			"urlPlaceholder": "https://torrent.example.com",
-			"urlDescription": "Базовый URL WebUI без /api/v2",
-			"filmsPath": "Путь для фильмов",
-			"filmsPathPlaceholder": "/data/media/movies",
-			"filmsPathDescription": "Куда qBittorrent будет сохранять фильмы",
-			"seriesPath": "Путь для сериалов",
-			"seriesPathPlaceholder": "/data/media/tv",
-			"seriesPathDescription": "Куда qBittorrent будет сохранять сериалы",
-			"loadFailed": "Не удалось загрузить настройки qBittorrent",
-			"testSuccess": "Подключение успешно (qBittorrent {{version}}, торрентов: {{torrentCount}})"
+		"downloads": {
+			"title": "Загрузки",
+			"description": "Папка загрузок, пресеты сохранения и ограничения скорости встроенного движка",
+			"root": "Корневая папка",
+			"port": "BitTorrent-порт",
+			"loadFailed": "Не удалось загрузить настройки загрузок",
+			"presetsTitle": "Пресеты папок",
+			"presetName": "Название",
+			"presetPath": "Путь (относительно корневой папки)",
+			"presetKind": "Тип",
+			"kindFilms": "Фильмы",
+			"kindTv": "Сериалы",
+			"kindOther": "Другое",
+			"addPreset": "Добавить пресет",
+			"removePreset": "Удалить пресет",
+			"limitDownload": "Лимит скачивания",
+			"limitUpload": "Лимит отдачи",
+			"limitUnit": "МБ/с",
+			"limitUnlimited": "Без лимита"
 		},
 		"tmdb": {
 			"title": "TMDB",
@@ -246,6 +255,58 @@
 			"camripNote": "Экранки (CAMRip, TS, TC) отсекаются всегда",
 			"hours": "{{count}} ч",
 			"loadFailed": "Не удалось загрузить настройки «Жду»"
+		},
+		"qbMigration": {
+			"title": "Перенос из qBittorrent",
+			"scanFailedTitle": "Не удалось получить данные qBittorrent",
+			"foundCount_one": "Найден {{count}} торрент в qBittorrent",
+			"foundCount_few": "Найдено {{count}} торрента в qBittorrent",
+			"foundCount_many": "Найдено {{count}} торрентов в qBittorrent",
+			"foundCount_other": "Найдено {{count}} торрента в qBittorrent",
+			"mappingsTitle": "Путь в qBittorrent → Папка в brotracker",
+			"mappingFrom": "Путь в qBittorrent",
+			"mappingTo": "Папка в brotracker",
+			"addMapping": "＋ Добавить сопоставление",
+			"removeMapping": "Удалить сопоставление",
+			"columns": {
+				"name": "Название",
+				"path": "Путь",
+				"status": "Статус",
+				"actions": "Действия"
+			},
+			"itemStatus": {
+				"ready": "Готов к переносу",
+				"no_mapping": "нет сопоставления пути",
+				"already_in_engine": "уже перенесён"
+			},
+			"migrateButton": "Перенести ({{count}})",
+			"migrateFailed": "Не удалось начать перенос",
+			"progressTitle": "Перенос торрентов",
+			"progressStatus": {
+				"checking": "Проверка данных…",
+				"done": "Готово",
+				"partial": "Найдено {{percent}} %",
+				"missing": "Данные не найдены",
+				"failed": "Ошибка: {{error}}",
+				"skipped": "Пропущено"
+			},
+			"resume": "Запустить",
+			"resumeFailed": "Не удалось запустить",
+			"remove": "Убрать",
+			"removeFailed": "Не удалось убрать",
+			"removeFromQb": "Удалить из qBittorrent (файлы останутся)",
+			"removeFromQbFailed": "Не удалось удалить из qBittorrent",
+			"removeFromQbDialog": {
+				"title": "Удалить из qBittorrent?",
+				"description_one": "{{count}} торрент будет удалён из qBittorrent. Файлы на диске останутся.",
+				"description_few": "{{count}} торрента будут удалены из qBittorrent. Файлы на диске останутся.",
+				"description_many": "{{count}} торрентов будут удалены из qBittorrent. Файлы на диске останутся.",
+				"description_other": "{{count}} торрента будут удалены из qBittorrent. Файлы на диске останутся.",
+				"action": "Удалить",
+				"cancel": "Отмена"
+			},
+			"finish": "Завершить перенос",
+			"finishFailed": "Не удалось завершить перенос"
 		}
 	},
 	"home": {
@@ -253,8 +314,6 @@
 		"transferStats": {
 			"loading": "Загрузка статистики",
 			"loadFailed": "Не удалось загрузить статистику",
-			"qbUnavailableTitle": "qBittorrent недоступен",
-			"qbUnavailableDescription": "Укажите URL и API key qBittorrent в настройках, чтобы видеть статистику.",
 			"emptyTitle": "Нет данных о передаче",
 			"emptyDescription": "Статистика появится после первой передачи данных.",
 			"heading": "Статистика передачи",
@@ -291,7 +350,7 @@
 				"checkFailed": "Ошибка проверки",
 				"downloadStarted": "Начал качаться",
 				"downloaded": "Скачан",
-				"addFailed": "Не удалось добавить в qBittorrent"
+				"addFailed": "Не удалось добавить в торрент-движок"
 			}
 		}
 	},
@@ -324,14 +383,14 @@
 		"onTracker": "На трекере",
 		"onForum": "На форум",
 		"dialog": {
-			"title": "Скачать в qBittorrent",
+			"title": "Скачать торрент",
 			"meta": "{{size}} · Сиды: {{seeds}} · Личи: {{leeches}}",
 			"typeLabel": "Тип",
 			"film": "Фильм",
 			"series": "Сериал",
 			"cancel": "Отмена",
 			"download": "Скачать",
-			"added": "Торрент добавлен в qBittorrent",
+			"added": "Торрент добавлен",
 			"addFailed": "Не удалось добавить торрент"
 		},
 		"trackerFailed": "{{tracker}} не ответил",
@@ -419,7 +478,7 @@
 			"activeStatus": "{{stateLabel}} · {{speed}} · ETA {{eta}}",
 			"download": "Скачать",
 			"onTracker": "На трекере",
-			"added": "Торрент добавлен в qBittorrent",
+			"added": "Торрент добавлен в торрент-движок",
 			"addFailed": "Не удалось добавить торрент",
 			"kindDetectFailed": "Не удалось определить тип (фильм/сериал)",
 			"seasonQuery": "{{name}} сезон {{season}}"
@@ -435,7 +494,7 @@
 			"lastChecked": "Проверено: {{datetime}}",
 			"setFailed": "Не удалось изменить follow",
 			"unchanged": "Раздача не изменилась",
-			"updatedApplied": "Раздача обновлена и подменена в qBittorrent",
+			"updatedApplied": "Раздача обновлена и подменена в торрент-движке",
 			"updated": "Раздача обновилась",
 			"checkFailed": "Не удалось проверить обновление"
 		},
@@ -476,7 +535,7 @@
 		}
 	},
 	"transfers": {
-		"title": "Торренты в qBittorrent",
+		"title": "Торренты",
 		"searchLabel": "Поиск",
 		"searchPlaceholder": "Поиск по названию, пути или статусу...",
 		"columns": {
@@ -505,12 +564,10 @@
 		"deleteFailed": "Не удалось удалить торрент",
 		"deleteDialog": {
 			"title": "Удалить торрент?",
-			"description": "«{{name}}» будет удалён из qBittorrent вместе со скачанными файлами. Это действие нельзя отменить.",
+			"description": "«{{name}}» будет удалён вместе со скачанными файлами. Это действие нельзя отменить.",
 			"action": "Удалить",
 			"cancel": "Отмена"
 		},
-		"notConfiguredTitle": "qBittorrent не настроен",
-		"notConfiguredDescription": "Укажите URL и API key, чтобы видеть список торрентов.",
 		"loadFailed": "Не удалось загрузить торренты",
 		"emptyTitle": "Нет активных торрентов",
 		"emptyFilteredTitle": "Ничего не найдено",
@@ -519,39 +576,36 @@
 			"none": "Нет подключения",
 			"live": "Live (WebSocket)",
 			"error": "Ошибка подключения",
-			"notConfiguredTooltip": "qBittorrent не настроен — live-обновления недоступны.",
 			"liveTooltip": "Активное WebSocket-подключение: список торрентов обновляется в реальном времени.",
-			"errorTooltip": "WebSocket оборвался. Статусы не обновляются — проверьте бэкенд и qBittorrent.",
+			"errorTooltip": "WebSocket оборвался. Статусы не обновляются — проверьте бэкенд и торрент-движок.",
 			"waitingTooltip": "Ожидание WebSocket-подключения для live-обновлений."
 		},
 		"disk": {
 			"critical": "Мало места на диске: свободно {{amount}} (меньше 200 ГБ)",
 			"warning": "Свободное место заканчивается: {{amount}} (меньше 500 ГБ)",
-			"ok": "Свободное место на диске qBittorrent: {{amount}}",
+			"ok": "Свободное место на диске: {{amount}}",
 			"unknown": "Свободное место на диске неизвестно"
 		},
 		"states": {
+			"checking": "Проверка",
+			"downloading": "Загрузка",
+			"stalled": "Простой",
+			"seeding": "Раздаётся",
+			"paused": "На паузе",
+			"completed": "Готово",
 			"error": "Ошибка",
-			"missingFiles": "Нет файлов",
-			"uploading": "Раздаётся",
-			"pausedUP": "Пауза",
-			"stoppedUP": "Пауза",
-			"queuedUP": "В очереди",
-			"stalledUP": "Раздаётся",
-			"checkingUP": "Проверка",
-			"forcedUP": "Раздаётся (принуд.)",
-			"allocating": "Выделение места",
-			"downloading": "Качается",
-			"metaDL": "Метаданные",
-			"pausedDL": "Пауза",
-			"stoppedDL": "Пауза",
-			"queuedDL": "В очереди",
-			"stalledDL": "Нет пиров",
-			"checkingDL": "Проверка",
-			"forcedDL": "Качается (принуд.)",
-			"checkingResumeData": "Проверка данных",
-			"moving": "Перемещение",
+			"metadata": "Метаданные",
 			"unknown": "Неизвестно"
+		},
+		"limits": {
+			"title": "Ограничение скорости",
+			"download": "Скачивание",
+			"upload": "Отдача",
+			"unit": "МБ/с",
+			"unlimited": "Без лимита",
+			"save": "Сохранить",
+			"saved": "Лимиты сохранены",
+			"saveFailed": "Не удалось сохранить лимиты"
 		},
 		"filters": {
 			"label": "Фильтр по статусу",
@@ -583,10 +637,10 @@
 			"deleted_other": "Удалено {{count}} торрента",
 			"deleteFailed": "Не удалось удалить выбранные торренты",
 			"deleteDialogTitle": "Удалить выбранные торренты?",
-			"deleteDialogDescription_one": "{{count}} торрент будет удалён из qBittorrent вместе со скачанными файлами. Это действие нельзя отменить.",
-			"deleteDialogDescription_few": "{{count}} торрента будут удалены из qBittorrent вместе со скачанными файлами. Это действие нельзя отменить.",
-			"deleteDialogDescription_many": "{{count}} торрентов будут удалены из qBittorrent вместе со скачанными файлами. Это действие нельзя отменить.",
-			"deleteDialogDescription_other": "{{count}} торрента будут удалены из qBittorrent вместе со скачанными файлами. Это действие нельзя отменить."
+			"deleteDialogDescription_one": "{{count}} торрент будет удалён вместе со скачанными файлами. Это действие нельзя отменить.",
+			"deleteDialogDescription_few": "{{count}} торрента будут удалены вместе со скачанными файлами. Это действие нельзя отменить.",
+			"deleteDialogDescription_many": "{{count}} торрентов будут удалены вместе со скачанными файлами. Это действие нельзя отменить.",
+			"deleteDialogDescription_other": "{{count}} торрента будут удалены вместе со скачанными файлами. Это действие нельзя отменить."
 		},
 		"menu": {
 			"pauseSelected": "Пауза для выбранных ({{count}})",

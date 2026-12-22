@@ -46,7 +46,7 @@ type CheckAdapters = {
 		registeredAt: string | null;
 		torrentFileUrl: string;
 	}>;
-	replaceInQb: () => Promise<void>;
+	replaceTorrent: () => Promise<void>;
 };
 
 function createWatchDeps(overrides: Partial<TitleDeps> = {}) {
@@ -61,7 +61,7 @@ function createWatchDeps(overrides: Partial<TitleDeps> = {}) {
 			registeredAt: "2024-01-01T00:00:00.000Z",
 			torrentFileUrl: "https://rutracker.org/forum/dl.php?t=55",
 		}),
-		replaceInQb: async () => {},
+		replaceTorrent: async () => {},
 	};
 
 	const deps: TitleDeps = {
@@ -72,7 +72,7 @@ function createWatchDeps(overrides: Partial<TitleDeps> = {}) {
 			local: [],
 			trackerError: "unavailable",
 		}),
-		listTaggedTorrents: async () => [],
+		listTopicTorrents: async () => [],
 		addFromTracker: async () => {},
 		loadWatchByTopicUrl: async (topicUrl) => store.get(topicUrl) ?? null,
 		loadWatchByTitleId: async (titleId) => {
@@ -111,7 +111,7 @@ function createWatchDeps(overrides: Partial<TitleDeps> = {}) {
 		recordEvent: async (event) => {
 			events.push(event);
 		},
-		listQbTorrents: async () => [],
+		listEngineTorrents: async () => [],
 		now: () => "2026-08-02T14:00:00.000Z",
 		// Mirrors the real bootstrap: checkNow enqueues a WatchTask and drains
 		// it through processWatchTask (same path as the nightly worker).
@@ -145,7 +145,7 @@ function createWatchDeps(overrides: Partial<TitleDeps> = {}) {
 							saveWatch: deps.saveWatch,
 							fetchTorrentBytes: checkAdapters.fetchTorrentBytes,
 							fetchTopicMeta: checkAdapters.fetchTopicMeta,
-							replaceInQb: checkAdapters.replaceInQb,
+							replaceTorrent: checkAdapters.replaceTorrent,
 							now: deps.now,
 						}),
 					now: deps.now,
@@ -169,7 +169,7 @@ function createWatchDeps(overrides: Partial<TitleDeps> = {}) {
 describe("title.setWatch", () => {
 	test("creates manual tracking watch for topic already in qB", async () => {
 		const { module, store } = createWatchDeps({
-			listTaggedTorrents: async () => [
+			listTopicTorrents: async () => [
 				{
 					hash: "h1",
 					progress: 0.5,
@@ -177,7 +177,7 @@ describe("title.setWatch", () => {
 					stateLabel: "Загрузка",
 					downloadSpeed: 1,
 					etaSeconds: 10,
-					tags: "brotracker:topic:55",
+					topicId: "rutracker:55",
 				},
 			],
 			searchTorrents: async () => ({
@@ -492,7 +492,7 @@ describe("title.get watch", () => {
 		// Nightly / explicit syncFromQb already created the auto-qb watch;
 		// get() only reads + links — it must not sync from qb.
 		const { module, store } = createWatchDeps({
-			listTaggedTorrents: async () => [
+			listTopicTorrents: async () => [
 				{
 					hash: "h1",
 					progress: 0.5,
@@ -500,7 +500,7 @@ describe("title.get watch", () => {
 					stateLabel: "Загрузка",
 					downloadSpeed: 1,
 					etaSeconds: 10,
-					tags: "brotracker:topic:55",
+					topicId: "rutracker:55",
 				},
 			],
 			searchTorrents: async () => ({
@@ -598,12 +598,12 @@ describe("title.get watch", () => {
 				}
 				store.set(record.topicUrl ?? record.id, record);
 			},
-			listQbTorrents: async () => [
+			listEngineTorrents: async () => [
 				{
 					hash: "h1",
 					name: "Show. 1-8 из 10. WEB-DL 1080p",
 					savePath: "/data/tv",
-					tags: "brotracker:topic:55",
+					topicId: "rutracker:55",
 					size: 1,
 				},
 			],
@@ -658,12 +658,12 @@ describe("title.get watch", () => {
 				}
 				store.set(record.topicUrl ?? record.id, record);
 			},
-			listQbTorrents: async () => [
+			listEngineTorrents: async () => [
 				{
 					hash: "h1",
 					name: "Show S01 WEB-DL 1080p",
 					savePath: "/data/tv",
-					tags: "brotracker:topic:55",
+					topicId: "rutracker:55",
 					size: 1,
 				},
 			],
@@ -764,7 +764,7 @@ describe("title.get watch: qB calls and backfill language", () => {
 		let qbCalls = 0;
 		const { module } = createWatchDeps({
 			fetchTmdbMeta: async () => ({ status: "ok", meta: filmMeta() }),
-			listQbTorrents: async () => {
+			listEngineTorrents: async () => {
 				qbCalls += 1;
 				return [];
 			},
@@ -779,7 +779,7 @@ describe("title.get watch: qB calls and backfill language", () => {
 		let qbCalls = 0;
 		const { module, store } = createWatchDeps({
 			fetchTmdbMeta: async () => ({ status: "ok", meta: filmMeta() }),
-			listQbTorrents: async () => {
+			listEngineTorrents: async () => {
 				qbCalls += 1;
 				return [];
 			},

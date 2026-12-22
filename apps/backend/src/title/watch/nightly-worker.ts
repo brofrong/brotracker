@@ -1,13 +1,12 @@
 /**
- * Nightly worker: once per night, sync watches from qB, enqueue pending
- * WatchTasks for every tracked title, then drain the pending queue through
- * the same processWatchTask path that manual checkNow uses.
+ * Nightly worker: once per night, sync watches from the engine, enqueue
+ * pending WatchTasks for every tracked title, then drain the pending queue
+ * through the same processWatchTask path that manual checkNow uses.
  *
  * The tick is a plain async function of an injected clock so tests can
  * drive it without waiting for a real night to happen; start() wraps it in
- * a simple hourly setInterval (see qbittorent.poller.ts for the same
- * pattern). runNow() runs the same pipeline without night-window / date-key
- * gates (manual admin trigger).
+ * a simple hourly setInterval. runNow() runs the same pipeline without
+ * night-window / date-key gates (manual admin trigger).
  */
 
 const NIGHT_WINDOW_START_HOUR = 3;

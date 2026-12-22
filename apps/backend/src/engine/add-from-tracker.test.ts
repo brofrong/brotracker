@@ -7,6 +7,7 @@ import {
 	isAllowedRutrackerTorrentUrl,
 	isAllowedTrackerTorrentUrl,
 } from "./add-from-tracker";
+import { EngineRequestError, EngineUnavailableError } from "./engine.types";
 
 describe("isAllowedRutrackerTorrentUrl", () => {
 	test("accepts https RuTracker dl.php with numeric topic id", () => {
@@ -57,95 +58,6 @@ describe("isAllowedTrackerTorrentUrl", () => {
 	});
 });
 
-describe("addFromTracker", () => {
-	test("rejects disallowed torrent URLs before calling adapters", async () => {
-		const addFromTracker = createAddFromTracker({
-			loadConfig: async () => {
-				throw new Error("should not load config");
-			},
-			fetchTorrentFile: async () => {
-				throw new Error("should not fetch");
-			},
-			addTorrent: async () => {
-				throw new Error("should not add");
-			},
-		});
-
-		await expect(
-			addFromTracker("https://evil.example/x", "films"),
-		).rejects.toBeInstanceOf(AddFromTrackerPreconditionError);
-	});
-
-	test("downloads from tracker and adds to qBittorrent with films path", async () => {
-		const calls: string[] = [];
-		const bytes = new Uint8Array([1, 2, 3]);
-		const addFromTracker = createAddFromTracker({
-			loadConfig: async () => ({
-				filmsPath: "/data/films",
-				seriesPath: "/data/tv",
-			}),
-			fetchTorrentFile: async (url) => {
-				calls.push(`fetch:${url}`);
-				return bytes;
-			},
-			addTorrent: async (file, options) => {
-				calls.push(`add:${options.pathToSave}:${file.length}`);
-			},
-		});
-
-		await addFromTracker("https://rutracker.org/forum/dl.php?t=99", "films");
-
-		expect(calls).toEqual([
-			"fetch:https://rutracker.org/forum/dl.php?t=99",
-			"add:/data/films:3",
-		]);
-	});
-
-	test("downloads kinozal torrent and adds to qBittorrent with series path", async () => {
-		const calls: string[] = [];
-		const bytes = new Uint8Array([4, 5, 6]);
-		const addFromTracker = createAddFromTracker({
-			loadConfig: async () => ({
-				filmsPath: "/data/films",
-				seriesPath: "/data/tv",
-			}),
-			fetchTorrentFile: async (url) => {
-				calls.push(`fetch:${url}`);
-				return bytes;
-			},
-			addTorrent: async (file, options) => {
-				calls.push(`add:${options.pathToSave}:${file.length}`);
-			},
-		});
-
-		await addFromTracker("https://dl.kinozal.me/download.php?id=77", "tv");
-
-		expect(calls).toEqual([
-			"fetch:https://dl.kinozal.me/download.php?id=77",
-			"add:/data/tv:3",
-		]);
-	});
-
-	test("maps tracker fetch failures to gateway errors", async () => {
-		const addFromTracker = createAddFromTracker({
-			loadConfig: async () => ({
-				filmsPath: "/data/films",
-				seriesPath: "/data/tv",
-			}),
-			fetchTorrentFile: async () => {
-				throw new AddFromTrackerGatewayError("tracker down");
-			},
-			addTorrent: async () => {
-				throw new Error("should not add");
-			},
-		});
-
-		await expect(
-			addFromTracker("https://rutracker.org/forum/dl.php?t=1", "tv"),
-		).rejects.toBeInstanceOf(AddFromTrackerGatewayError);
-	});
-});
-
 describe("isAllowedTrackerTorrentUrl rutor", () => {
 	test("allows RuTor downloads only from its download host", () => {
 		expect(isAllowedTrackerTorrentUrl("https://d.rutor.info/download/1")).toBe(
@@ -157,5 +69,134 @@ describe("isAllowedTrackerTorrentUrl rutor", () => {
 		expect(isAllowedTrackerTorrentUrl("https://evil.test/download/1")).toBe(
 			false,
 		);
+	});
+});
+
+describe("addFromTracker", () => {
+	test("rejects disallowed torrent URLs before calling adapters", async () => {
+		const addFromTracker = createAddFromTracker({
+			fetchTorrentFile: async () => {
+				throw new Error("should not fetch");
+			},
+			addTorrent: async () => {
+				throw new Error("should not add");
+			},
+		});
+
+		await expect(
+			addFromTracker("https://evil.example/x", "films", null),
+		).rejects.toBeInstanceOf(AddFromTrackerPreconditionError);
+	});
+
+	test("downloads from tracker and adds via engine with films preset and topicId", async () => {
+		const calls: string[] = [];
+		const bytes = new Uint8Array([1, 2, 3]);
+		const addFromTracker = createAddFromTracker({
+			fetchTorrentFile: async (url) => {
+				calls.push(`fetch:${url}`);
+				return bytes;
+			},
+			addTorrent: async (input) => {
+				const presetKind =
+					"presetKind" in input.target ? input.target.presetKind : "?";
+				const length =
+					input.source.kind === "bytes" ? input.source.bytes.length : 0;
+				calls.push(`add:${presetKind}:${input.topicId}:${length}`);
+				return { infoHash: "abc" };
+			},
+		});
+
+		await addFromTracker(
+			"https://rutracker.org/forum/dl.php?t=99",
+			"films",
+			"topic-1",
+		);
+
+		expect(calls).toEqual([
+			"fetch:https://rutracker.org/forum/dl.php?t=99",
+			"add:films:topic-1:3",
+		]);
+	});
+
+	test("downloads kinozal torrent and adds with tv preset and null topicId", async () => {
+		const calls: string[] = [];
+		const bytes = new Uint8Array([4, 5, 6]);
+		const addFromTracker = createAddFromTracker({
+			fetchTorrentFile: async (url) => {
+				calls.push(`fetch:${url}`);
+				return bytes;
+			},
+			addTorrent: async (input) => {
+				const presetKind =
+					"presetKind" in input.target ? input.target.presetKind : "?";
+				calls.push(`add:${presetKind}:${input.topicId}`);
+				return { infoHash: "def" };
+			},
+		});
+
+		await addFromTracker(
+			"https://dl.kinozal.me/download.php?id=77",
+			"tv",
+			null,
+		);
+
+		expect(calls).toEqual([
+			"fetch:https://dl.kinozal.me/download.php?id=77",
+			"add:tv:null",
+		]);
+	});
+
+	test("maps tracker fetch failures to gateway errors", async () => {
+		const addFromTracker = createAddFromTracker({
+			fetchTorrentFile: async () => {
+				throw new Error("tracker down");
+			},
+			addTorrent: async () => {
+				throw new Error("should not add");
+			},
+		});
+
+		await expect(
+			addFromTracker("https://rutracker.org/forum/dl.php?t=1", "tv", null),
+		).rejects.toBeInstanceOf(AddFromTrackerGatewayError);
+	});
+
+	test("lets EngineUnavailableError from addTorrent pass through unwrapped", async () => {
+		const addFromTracker = createAddFromTracker({
+			fetchTorrentFile: async () => new Uint8Array([1]),
+			addTorrent: async () => {
+				throw new EngineUnavailableError();
+			},
+		});
+
+		await expect(
+			addFromTracker("https://rutracker.org/forum/dl.php?t=1", "tv", null),
+		).rejects.toBeInstanceOf(EngineUnavailableError);
+	});
+
+	test("lets EngineRequestError from addTorrent pass through unwrapped", async () => {
+		const addFromTracker = createAddFromTracker({
+			fetchTorrentFile: async () => new Uint8Array([1]),
+			addTorrent: async () => {
+				throw new EngineRequestError(502, "bad gateway");
+			},
+		});
+
+		await expect(
+			addFromTracker("https://rutracker.org/forum/dl.php?t=1", "tv", null),
+		).rejects.toBeInstanceOf(EngineRequestError);
+	});
+
+	test("wraps unknown addTorrent failures as gateway errors", async () => {
+		const addFromTracker = createAddFromTracker({
+			fetchTorrentFile: async () => new Uint8Array([1]),
+			addTorrent: async () => {
+				throw new Error("disk full");
+			},
+		});
+
+		await expect(
+			addFromTracker("https://rutracker.org/forum/dl.php?t=1", "tv", null),
+		).rejects.toBeInstanceOf(AddFromTrackerGatewayError);
 	});
 });

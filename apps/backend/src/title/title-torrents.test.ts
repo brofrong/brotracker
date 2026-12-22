@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 
 import { createTitleModule, type TitleDeps } from "./title";
 import type { TitleRating, TitleTorrentCandidate } from "./title.types";
-import { topicTag } from "./topic-tag";
 
 const stubRatings = (): TitleRating[] => [
 	{ source: "tmdb", status: "unavailable" },
@@ -58,14 +57,14 @@ function deps(overrides: Partial<TitleDeps> = {}): TitleDeps {
 			local: [],
 			trackerError: "unavailable",
 		}),
-		listTaggedTorrents: async () => [],
+		listTopicTorrents: async () => [],
 		addFromTracker: async () => {},
 		loadWatchByTopicUrl: async () => null,
 		loadWatchByTitleId: async () => null,
 		saveWatch: async () => {},
 		deleteWatch: async () => {},
 		recordEvent: async () => {},
-		listQbTorrents: async () => [],
+		listEngineTorrents: async () => [],
 		now: () => "2026-08-02T00:00:00.000Z",
 		enqueueWatchTask: async (input) => ({
 			id: "task-1",
@@ -139,7 +138,7 @@ describe("title.torrents", () => {
 					local: [],
 					tracker: [candidate()],
 				}),
-				listTaggedTorrents: async () => [
+				listTopicTorrents: async () => [
 					{
 						hash: "deadbeef",
 						progress: 0.65,
@@ -147,7 +146,7 @@ describe("title.torrents", () => {
 						stateLabel: "Загрузка",
 						downloadSpeed: 2_000_000,
 						etaSeconds: 600,
-						tags: topicTag("100"),
+						topicId: "rutracker:100",
 					},
 				],
 			}),
@@ -378,17 +377,17 @@ describe("title.torrents", () => {
 });
 
 describe("title.add", () => {
-	test("adds via injected addFromTracker with topic tag and kind", async () => {
+	test("adds via injected addFromTracker with topic id and kind", async () => {
 		const calls: Array<{
 			torrentFileUrl: string;
 			kind: "films" | "tv";
-			tags: string[];
+			topicId: string | null;
 		}> = [];
 
 		const title = createTitleModule(
 			deps({
-				addFromTracker: async (torrentFileUrl, kind, tags) => {
-					calls.push({ torrentFileUrl, kind, tags });
+				addFromTracker: async (torrentFileUrl, kind, topicId) => {
+					calls.push({ torrentFileUrl, kind, topicId });
 				},
 			}),
 		);
@@ -405,7 +404,7 @@ describe("title.add", () => {
 			{
 				torrentFileUrl: "https://rutracker.org/forum/dl.php?t=100",
 				kind: "films",
-				tags: [topicTag("rutracker:100")],
+				topicId: "rutracker:100",
 			},
 		]);
 	});

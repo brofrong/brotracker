@@ -1,6 +1,7 @@
+import { engineRouter } from "./engine/engine.router";
 import { homeRouter } from "./home/home.router";
 import { personRouter } from "./person/person.router";
-import { qbittorentRouter } from "./qbittorent/qbittorent.router";
+import { qbMigrationRouter } from "./qb-migration/qb-migration.router";
 import { settingsRouter } from "./settings/settings.router";
 import { titleRouter } from "./title/title.router";
 import { torrentRouter } from "./torrent/torrent.router";
@@ -11,11 +12,12 @@ export const appRouter = router({
 	hello: protectedProcedure.query(() => "Hello, World!"),
 	home: homeRouter,
 	torrent: torrentRouter,
-	qbittorent: qbittorentRouter,
+	engine: engineRouter,
 	settings: settingsRouter,
 	title: titleRouter,
 	person: personRouter,
 	workers: workersRouter,
+	qbMigration: qbMigrationRouter,
 });
 
 export type AppRouter = typeof appRouter;

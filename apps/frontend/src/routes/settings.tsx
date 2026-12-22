@@ -7,15 +7,7 @@ import { SettingsLayout } from "#/features/settings/settings-layout";
 
 const settingsSearchSchema = z.object({
 	section: z
-		.enum([
-			"account",
-			"appearance",
-			"rutracker",
-			"kinozal",
-			"rutor",
-			"qbittorrent",
-			"tmdb",
-		])
+		.enum(["account", "appearance", "rutracker", "kinozal", "rutor", "tmdb"])
 		.optional(),
 });
 
@@ -28,9 +20,6 @@ export const Route = createFileRoute("/settings")({
 		}
 		if (section === "account" || section === "appearance") {
 			throw redirect({ to: "/settings/profile" });
-		}
-		if (section === "qbittorrent") {
-			throw redirect({ to: "/settings/downloads" });
 		}
 		if (section === "tmdb") {
 			throw redirect({ to: "/settings/metadata" });

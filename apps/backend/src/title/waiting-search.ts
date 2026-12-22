@@ -2,11 +2,11 @@ import type { WatchlistSettings } from "../settings/watchlist-settings";
 import { logger } from "../utils/logger";
 import { pickRelease, type PickTarget } from "./release-pick";
 import type {
-	TaggedQbTorrent,
 	TitleKind,
 	TitleTorrentCandidate,
+	TopicLiveTorrent,
 } from "./title.types";
-import { extractTopicId, findTransferForTopic, topicTag } from "./topic-tag";
+import { extractTopicId, findTransferForTopic } from "./topic-tag";
 import type {
 	RecordWatchEventInput,
 	TitleWatchRecord,
@@ -26,12 +26,12 @@ export type WaitingSearchDeps = {
 	/** Throws when trackers are unavailable. */
 	searchTracker: (query: string) => Promise<TitleTorrentCandidate[]>;
 	loadRules: () => Promise<WatchlistSettings>;
-	addToQb: (
+	addToEngine: (
 		torrentFileUrl: string,
 		kind: TitleKind,
-		tags: string[],
+		topicId: string | null,
 	) => Promise<void>;
-	listTaggedTorrents: () => Promise<TaggedQbTorrent[]>;
+	listTopicTorrents: () => Promise<TopicLiveTorrent[]>;
 	recordEvent: (e: RecordWatchEventInput) => Promise<void>;
 	now: () => string;
 };
@@ -204,10 +204,10 @@ export function createWaitingSearch(deps: WaitingSearchDeps) {
 			// A previous run may have added it and then failed to save the row.
 			const existing = findTransferForTopic(
 				topicId,
-				await deps.listTaggedTorrents(),
+				await deps.listTopicTorrents(),
 			);
 			if (!existing) {
-				await deps.addToQb(release.torrentFileUrl, kind, [topicTag(topicId)]);
+				await deps.addToEngine(release.torrentFileUrl, kind, topicId);
 			}
 		} catch (error) {
 			const message = errorMessage(error);
@@ -219,7 +219,7 @@ export function createWaitingSearch(deps: WaitingSearchDeps) {
 				lastError: message,
 			};
 			await deps.saveWatch(record);
-			// One event per distinct error, not one per interval while qB is down.
+			// One event per distinct error, not one per interval while the engine is down.
 			if (message !== watch.lastError) {
 				await tryRecordEvent({
 					titleId: watch.titleId,
@@ -360,7 +360,7 @@ export function createWaitingSearch(deps: WaitingSearchDeps) {
 			);
 			if (films.length === 0) return { completed: 0 };
 
-			const torrents = await deps.listTaggedTorrents();
+			const torrents = await deps.listTopicTorrents();
 			let completed = 0;
 			for (const watch of films) {
 				const topicUrl = watch.topicUrl;

@@ -101,23 +101,30 @@ Compose uses demo credentials (`brotracker` / `minioadmin`). Change them before 
 
 ### Backend (`apps/backend`)
 
-| Variable             | Default                                                        | Description                                                         |
-| -------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `DATABASE_URL`       | `postgresql://brotracker:brotracker@localhost:5432/brotracker` | Postgres connection                                                 |
-| `PORT`               | `3101`                                                         | HTTP / WS port                                                      |
-| `CORS_ORIGIN`        | `http://localhost:3100`                                        | Allowed browser origin                                              |
-| `S3_ENDPOINT`        | `http://localhost:9000`                                        | MinIO / S3 endpoint                                                 |
-| `S3_ACCESS_KEY`      | `minioadmin`                                                   | S3 access key                                                       |
-| `S3_SECRET_KEY`      | `minioadmin`                                                   | S3 secret key                                                       |
-| `S3_BUCKET`          | `brotracker`                                                   | Cover bucket                                                        |
-| `BYPARR_URL`         | `http://localhost:8191/v1`                                     | Cloudflare solver API                                               |
-| `STATIC_DIR`         | _(unset)_                                                      | SPA assets dir (set in Docker)                                      |
-| `BETTER_AUTH_URL`    | `http://localhost:3101`                                        | Public backend URL for auth callbacks                               |
-| `OIDC_CLIENT_ID`     | _(optional)_                                                   | When set, enables generic OIDC; when unset, local email/password    |
-| `OIDC_CLIENT_SECRET` | _(optional)_                                                   | Required together with `OIDC_CLIENT_ID`                             |
-| `OIDC_DISCOVERY_URL` | _(required with OIDC)_                                         | OpenID Connect discovery URL (`…/.well-known/openid-configuration`) |
+| Variable             | Default                                                        | Description                                                           |
+| -------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `DATABASE_URL`       | `postgresql://brotracker:brotracker@localhost:5432/brotracker` | Postgres connection                                                   |
+| `PORT`               | `3101`                                                         | HTTP / WS port                                                        |
+| `CORS_ORIGIN`        | `http://localhost:3100`                                        | Allowed browser origin                                                |
+| `S3_ENDPOINT`        | `http://localhost:9000`                                        | MinIO / S3 endpoint                                                   |
+| `S3_ACCESS_KEY`      | `minioadmin`                                                   | S3 access key                                                         |
+| `S3_SECRET_KEY`      | `minioadmin`                                                   | S3 secret key                                                         |
+| `S3_BUCKET`          | `brotracker`                                                   | Cover bucket                                                          |
+| `BYPARR_URL`         | `http://localhost:8191/v1`                                     | Cloudflare solver API                                                 |
+| `STATIC_DIR`         | _(unset)_                                                      | SPA assets dir (set in Docker)                                        |
+| `BETTER_AUTH_URL`    | `http://localhost:3101`                                        | Public backend URL for auth callbacks                                 |
+| `OIDC_CLIENT_ID`     | _(optional)_                                                   | When set, enables generic OIDC; when unset, local email/password      |
+| `OIDC_CLIENT_SECRET` | _(optional)_                                                   | Required together with `OIDC_CLIENT_ID`                               |
+| `OIDC_DISCOVERY_URL` | _(required with OIDC)_                                         | OpenID Connect discovery URL (`…/.well-known/openid-configuration`)   |
+| `DOWNLOADS_DIR`      | `/downloads`                                                   | Root for downloaded media; download folder presets are relative to it |
+| `RQBIT_BIN`          | `/usr/local/bin/rqbit`                                         | Path to the bundled rqbit binary                                      |
+| `RQBIT_API_PORT`     | `3030`                                                         | rqbit HTTP API port, bound to `127.0.0.1` only (never published)      |
+| `RQBIT_LISTEN_PORT`  | `6881`                                                         | BitTorrent TCP+UDP port rqbit listens on; published in compose        |
+| `RQBIT_STATE_DIR`    | `/data/rqbit`                                                  | Where rqbit stores its session/resume state                           |
 
 RuTracker and qBittorrent credentials are stored in the database via the Settings UI, not via env. The Better Auth signing secret is auto-generated into `app_settings` on first boot. Example IdP setup (Authentik): [docker/AUTHENTIK.md](docker/AUTHENTIK.md).
+
+The bundled compose file (`docker/docker-compose.yml`) publishes `RQBIT_LISTEN_PORT` (default `6881`) on the host for both TCP and UDP, and mounts `${DOWNLOADS_HOST_DIR:-./downloads}` at `/downloads` plus a `rqbit-state` volume for the engine's resume state. If another torrent client (e.g. qBittorrent) is still using port 6881 on the same host during a migration, set `RQBIT_LISTEN_PORT` to a free port (for example `6882`) and forward that port on your router instead.
 
 ### Frontend (`apps/frontend`)
 

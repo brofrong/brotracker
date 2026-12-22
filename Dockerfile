@@ -1,5 +1,14 @@
 # syntax=docker/dockerfile:1
 
+# --- rqbit torrent engine binary ---
+FROM alpine:3 AS rqbit
+# renovate: datasource=github-releases depName=ikatson/rqbit
+ARG RQBIT_VERSION=9.1.0
+ARG RQBIT_SHA256=921061a82ee6a6b26754c6367886b5b6b4ce5916d3edd5db79c6cd5f2c23499f
+RUN wget -O /rqbit "https://github.com/ikatson/rqbit/releases/download/v${RQBIT_VERSION}/rqbit-linux-amd64" \
+	&& echo "${RQBIT_SHA256}  /rqbit" | sha256sum -c - \
+	&& chmod +x /rqbit
+
 # --- full monorepo install (frontend build needs Vite / React / etc.) ---
 FROM oven/bun:1.5-alpine AS deps
 WORKDIR /app
@@ -66,8 +75,10 @@ COPY apps/backend/src apps/backend/src
 COPY apps/backend/drizzle apps/backend/drizzle
 COPY packages/rutracker-ts/src packages/rutracker-ts/src
 COPY --from=frontend-build /app/apps/frontend/dist/client ./apps/backend/public
+COPY --from=rqbit /rqbit /usr/local/bin/rqbit
 
 WORKDIR /app/apps/backend
 EXPOSE 8080
+EXPOSE 6881/tcp 6881/udp
 
 CMD ["bun", "run", "src/index.ts"]
