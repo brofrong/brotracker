@@ -18,7 +18,10 @@ export type AddSource =
 export type AddItem = {
 	key: string;
 	source: AddSource;
-	title?: TitleCardData;
+	/** Unset follows the TMDB guess; null means the user chose no title. */
+	title?: TitleCardData | null;
+	/** Kind of the cleared title, so clearing does not move the preset default. */
+	clearedKind?: TitleCardData["kind"];
 	presetId?: string;
 	/** Set once the user edits it; otherwise rendered from the preset template. */
 	subfolder?: string;
@@ -89,10 +92,12 @@ export function useAddItems(items: readonly AddItem[]) {
 		const guess = guessResult?.data?.items.find((found) =>
 			found.titleId.startsWith("tmdb:"),
 		);
-		const title: TitleCardData | null = item.title ?? guess ?? null;
+		const title: TitleCardData | null =
+			item.title === undefined ? (guess ?? null) : item.title;
+		const presetKind = item.title === null ? item.clearedKind : title?.kind;
 		const preset =
 			presets.find((p) => p.id === item.presetId) ??
-			presets.find((p) => p.kind === title?.kind) ??
+			presets.find((p) => p.kind === presetKind) ??
 			presets.find((p) => p.kind === "other") ??
 			presets[0];
 		const name =
@@ -105,7 +110,8 @@ export function useAddItems(items: readonly AddItem[]) {
 			preview,
 			error: previews[i]?.error ?? null,
 			isPreviewLoading: previews[i]?.isLoading ?? true,
-			isTitleLoading: item.title ? false : (guessResult?.isLoading ?? false),
+			isTitleLoading:
+				item.title === undefined ? (guessResult?.isLoading ?? false) : false,
 			title,
 			preset,
 			subfolder:

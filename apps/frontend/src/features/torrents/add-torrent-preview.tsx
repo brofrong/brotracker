@@ -83,7 +83,11 @@ export function AddTorrentPreview({
 					</>
 				) : (
 					<Text color="secondary">
-						{entry.isTitleLoading ? t("link.loading") : t("addDialog.noTitle")}
+						{item.title === null
+							? t("addDialog.withoutTitle")
+							: entry.isTitleLoading
+								? t("link.loading")
+								: t("addDialog.noTitle")}
 					</Text>
 				)}
 				<Button
@@ -92,6 +96,21 @@ export function AddTorrentPreview({
 					size="sm"
 					variant="ghost"
 				/>
+				{title || entry.isTitleLoading ? (
+					<Button
+						label={t("addDialog.withoutTitle")}
+						onClick={() => {
+							onChange({
+								title: null,
+								clearedKind: title?.kind,
+								watch: false,
+							});
+							setIsSearching(false);
+						}}
+						size="sm"
+						variant="ghost"
+					/>
+				) : null}
 				<ToggleButton
 					isDisabled={!title}
 					isPressed={item.watch}

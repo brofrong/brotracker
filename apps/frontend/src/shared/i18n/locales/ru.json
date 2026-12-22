@@ -687,6 +687,7 @@
 			"fileTooLarge": "Файл больше 10 МБ",
 			"summary": "{{size}} · файлов: {{count}}",
 			"otherTitle": "Другой тайтл",
+			"withoutTitle": "Без тайтла",
 			"noTitle": "Тайтл не найден",
 			"watch": "＋ в watchlist",
 			"preset": "Папка",

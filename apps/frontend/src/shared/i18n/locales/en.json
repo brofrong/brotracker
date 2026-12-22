@@ -677,6 +677,7 @@
 			"fileTooLarge": "The file is larger than 10 MB",
 			"summary": "{{size}} · files: {{count}}",
 			"otherTitle": "Another title",
+			"withoutTitle": "No title",
 			"noTitle": "No title found",
 			"watch": "＋ to watchlist",
 			"preset": "Folder",
