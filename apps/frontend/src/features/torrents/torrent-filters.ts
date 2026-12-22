@@ -132,6 +132,11 @@ export const OPTIONAL_COLUMN_IDS: readonly OptionalColumnId[] =
 
 const COLUMNS_STORAGE_KEY = "brotracker.torrents.columns";
 
+/** Known ids in table order, with name and progress always among them. */
+export function normalizeColumns(ids: readonly unknown[]): ColumnId[] {
+	return COLUMN_IDS.filter((id) => !isOptionalColumn(id) || ids.includes(id));
+}
+
 /**
  * The visible columns, in table order. Name and progress are always there;
  * everything is shown when nothing is stored or the value is unreadable.
@@ -144,9 +149,7 @@ export function loadColumns(
 			storage?.getItem(COLUMNS_STORAGE_KEY) ?? "null",
 		);
 		if (Array.isArray(stored)) {
-			return COLUMN_IDS.filter(
-				(id) => !isOptionalColumn(id) || stored.includes(id),
-			);
+			return normalizeColumns(stored);
 		}
 	} catch {
 		// Unreadable storage or a broken value: show everything.
@@ -166,4 +169,14 @@ export function saveColumns(
 	} catch {
 		// Private mode or a full quota: the choice just isn't remembered.
 	}
+}
+
+/** The columns to show after a change; remembering them is best effort. */
+export function applyColumns(
+	storage: Pick<Storage, "setItem"> | null,
+	ids: readonly ColumnId[],
+): ColumnId[] {
+	const columns = normalizeColumns(ids);
+	saveColumns(storage, columns);
+	return columns;
 }

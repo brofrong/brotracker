@@ -41,11 +41,11 @@ import { PageHeader } from "./page-header";
 import { PlayerDialog, type PlayerTarget } from "./player-dialog";
 import { SimpleView, SimpleViewSkeleton } from "./simple-view";
 import {
+	applyColumns,
 	applyFilters,
 	type ColumnId,
 	countBuckets,
 	loadColumns,
-	saveColumns,
 	type StatusBucket,
 	sumSpeeds,
 	type TorrentFilters,
@@ -393,9 +393,7 @@ export function TransfersPage() {
 	const requestDelete = (ids: string[], name: string | null) =>
 		setPendingDelete({ ids, name });
 	const handleColumnsChange = (next: ColumnId[]) => {
-		saveColumns(browserStorage(), next);
-		// Read back so the columns stay in table order.
-		setColumns(loadColumns(browserStorage()));
+		setColumns(applyColumns(browserStorage(), next));
 	};
 	const isFiltered =
 		search.trim().length > 0 ||

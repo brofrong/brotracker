@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+	applyColumns,
 	applyFilters,
 	bucketOf,
 	countBuckets,
@@ -9,6 +10,7 @@ import {
 	loadColumns,
 	matchesSearch,
 	maxEta,
+	normalizeColumns,
 	saveColumns,
 	type TorrentFilters,
 } from "./torrent-filters";
@@ -231,5 +233,34 @@ describe("saveColumns", () => {
 	test("swallows storage errors and a missing storage", () => {
 		expect(() => saveColumns(throwingStorage, ["eta"])).not.toThrow();
 		expect(() => saveColumns(null, ["eta"])).not.toThrow();
+	});
+});
+
+describe("normalizeColumns", () => {
+	test("puts ids in table order, drops unknown ones, keeps name and progress", () => {
+		expect(normalizeColumns(["eta", "bogus", "size"])).toEqual([
+			"name",
+			"progress",
+			"size",
+			"eta",
+		]);
+	});
+});
+
+describe("applyColumns", () => {
+	test("returns the new choice even when storage is missing or throws", () => {
+		for (const storage of [null, throwingStorage]) {
+			expect(applyColumns(storage, ["eta", "name", "progress"])).toEqual([
+				"name",
+				"progress",
+				"eta",
+			]);
+		}
+	});
+
+	test("remembers the choice when storage works", () => {
+		const storage = memoryStorage();
+		applyColumns(storage, ["eta"]);
+		expect(loadColumns(storage)).toEqual(["name", "progress", "eta"]);
 	});
 });
