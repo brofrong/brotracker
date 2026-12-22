@@ -9,6 +9,7 @@
 	"scripts": {
 		"dev": "bun --watch run src/index.ts",
 		"start": "bun run src/index.ts",
+		"build:bin": "bun compile --no-script ./src/index.ts --trim --production --keep-names --disallow-code-generation-from-strings --asset drizzle --asset public --outfile dist/brotracker",
 		"test": "bun test src",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "bun run src/db/migrate.ts",

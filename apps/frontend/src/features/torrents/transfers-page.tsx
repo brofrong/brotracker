@@ -887,7 +887,7 @@ export function TransfersPage() {
 	}, [tableElement]);
 
 	// A column can't be resized narrower than its header button.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: header text changes with the locale (t)
+	// Header text changes with the locale (t)
 	useLayoutEffect(() => {
 		if (!tableElement) {
 			return;

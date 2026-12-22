@@ -24,7 +24,7 @@ function extractCategoryValues(html: string, optgroupLabel: string): string[] {
 	const optionRegex = /<option[^>]*value="(\d+)"[^>]*>/g;
 	let optionMatch: RegExpExecArray | null;
 
-	// biome-ignore lint/suspicious/noAssignInExpressions: needed for regex exec loop
+	// Needed for regex exec loop
 	while ((optionMatch = optionRegex.exec(optgroupContent)) !== null) {
 		const value = optionMatch[1];
 		if (value) {

@@ -1,9 +1,3 @@
-[install]
-# Keep a flat node_modules. The production Docker image copies only the
-# repo-root node_modules; Bun 1.4 otherwise defaults workspaces to isolated
-# installs.
-linker = "hoisted"
-
 [fmt]
 useTabs = true
 sortImports = true
@@ -66,9 +60,3 @@ correctness = "error"
 
 # role="progressbar" is used intentionally with ARIA attributes.
 "jsx-a11y/prefer-tag-over-role" = "off"
-
-# bun-types declares expect().rejects/.resolves matchers as returning void, but at runtime they
-# return a Promise that must be awaited (bun:test docs). await-thenable flags every such await.
-[[lint.overrides]]
-files = ["**/*.test.ts"]
-rules = { "@typescript-eslint/await-thenable" = "off" }
