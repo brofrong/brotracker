@@ -1,8 +1,13 @@
 /** How often we poll rqbit's HTTP API while waiting for it to come up. */
 const READY_POLL_MS = 250;
 
-/** How long we wait for rqbit to answer a ping before giving up on this spawn attempt. */
-const READY_TIMEOUT_MS = 15_000;
+/**
+ * How long we wait for rqbit to answer a ping before giving up on this spawn attempt. rqbit opens
+ * its API only after it has restored every torrent, which takes minutes for a large library on a
+ * slow disk, and killing it halfway only starts that over. A crash is noticed right away through
+ * `exited`, so this only bounds a process that is alive but stuck.
+ */
+const READY_TIMEOUT_MS = 30 * 60_000;
 
 export type EngineStatus = {
 	state: "starting" | "ready" | "unavailable";
@@ -236,10 +241,13 @@ export function createSupervisor(deps: SupervisorDeps): {
 
 			if (outcome.kind === "timeout") {
 				handle.kill();
-				child = null;
 				const message = `rqbit did not become ready within ${READY_TIMEOUT_MS}ms`;
 				deps.log.warn({ engine: "rqbit" }, message);
 				setStatus({ state: "unavailable", error: message });
+				// rqbit takes seconds to shut down. A second one started meanwhile would write to
+				// the same session directory and could lose torrents from it.
+				await handle.exited;
+				child = null;
 				await backoffAndWait();
 				continue;
 			}

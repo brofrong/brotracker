@@ -270,13 +270,37 @@ describe("createSupervisor", () => {
 		expect(errors.length).toBe(1);
 	});
 
-	test("ping never answers within 15s: kills the child, goes unavailable, backs off", async () => {
+	test("a slow start is not killed: rqbit answers only after it has restored every torrent", async () => {
 		const sleep = fakeSleep();
 		const child = fakeChild();
-		const deps: SupervisorDeps = {
+		let pings = 0;
+		const supervisor = createSupervisor({
 			binPath: "/usr/local/bin/rqbit",
 			args: [],
 			spawn: () => child.handle,
+			binExists: async () => true,
+			// 5 minutes of polling every 250ms.
+			ping: async () => ++pings > 1200,
+			onReady: async () => {},
+			sleep: sleep.sleep,
+			log: fakeLog(),
+		});
+
+		supervisor.start();
+		await flushUntil(() => supervisor.status().state !== "starting");
+
+		expect(supervisor.status()).toEqual({ state: "ready", error: null });
+		expect(child.state.killed).toBe(false);
+	});
+
+	test("ping never answers: kills the child and respawns only once it has exited", async () => {
+		const sleep = fakeSleep();
+		const children = [fakeChild(), fakeChild()];
+		let spawns = 0;
+		const deps: SupervisorDeps = {
+			binPath: "/usr/local/bin/rqbit",
+			args: [],
+			spawn: () => (children[spawns++] as (typeof children)[number]).handle,
 			binExists: async () => true,
 			ping: async () => false,
 			onReady: async () => {},
@@ -286,11 +310,25 @@ describe("createSupervisor", () => {
 		const supervisor = createSupervisor(deps);
 
 		supervisor.start();
-		await flushUntil(() => supervisor.status().state === "unavailable");
+		await flushUntil(
+			() => supervisor.status().state === "unavailable",
+			200_000,
+		);
 
-		expect(child.state.killed).toBe(true);
+		expect(children[0]?.state.killed).toBe(true);
 		expect(supervisor.status().state).toBe("unavailable");
+
+		// Still shutting down: two rqbits on one session directory corrupt it.
+		await flush();
+		expect(sleep.backoffCalls()).toEqual([]);
+		expect(spawns).toBe(1);
+
+		children[0]?.exit(0);
+		await flushUntil(() => sleep.backoffCalls().length > 0);
 		expect(sleep.backoffCalls()).toEqual([1000]);
+		sleep.resolveNextBackoff();
+		await flushUntil(() => spawns === 2);
+		expect(spawns).toBe(2);
 	});
 
 	test("stop() kills a running child and no further spawn happens", async () => {
