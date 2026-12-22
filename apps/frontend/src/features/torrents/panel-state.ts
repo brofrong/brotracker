@@ -39,3 +39,8 @@ export function canApplySelection({
 export function formatRatio(uploaded: number, total: number): string {
 	return total > 0 ? (uploaded / total).toFixed(2) : "—";
 }
+
+/** A tracker's announce URL without its query, which can carry a personal passkey. */
+export function maskTrackerUrl(url: string): string {
+	return url.replace(/\?.*$/s, "?…");
+}

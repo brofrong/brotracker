@@ -4,6 +4,7 @@ import {
 	canApplySelection,
 	formatRatio,
 	initialSelection,
+	maskTrackerUrl,
 	reconcileSelection,
 } from "./panel-state";
 
@@ -46,6 +47,22 @@ describe("canApplySelection", () => {
 		expect(canApplySelection({ ...state, selected: new Set([0, 1]) })).toBe(
 			true,
 		);
+	});
+});
+
+describe("maskTrackerUrl", () => {
+	test.each([
+		[
+			"https://bt.t-ru.org/ann?pk=0123456789abcdef",
+			"https://bt.t-ru.org/ann?…",
+		],
+		["http://bt.t-ru.org/ann?magnet", "http://bt.t-ru.org/ann?…"],
+		[
+			"udp://tracker.example:1337/announce",
+			"udp://tracker.example:1337/announce",
+		],
+	])("hides the query of %s", (url, expected) => {
+		expect(maskTrackerUrl(url)).toBe(expected);
 	});
 });
 

@@ -40,6 +40,7 @@ import {
 	canApplySelection,
 	formatRatio,
 	initialSelection,
+	maskTrackerUrl,
 	reconcileSelection,
 } from "./panel-state";
 
@@ -367,7 +368,7 @@ function TrackersTab({ hash }: { hash: string }) {
 					key={url}
 					label={
 						<Text type="body" wordBreak="break-all">
-							{url}
+							{maskTrackerUrl(url)}
 						</Text>
 					}
 				/>
