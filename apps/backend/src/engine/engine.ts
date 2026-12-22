@@ -3,6 +3,7 @@ import {
 	presetForKind,
 	resolveOutputFolder,
 } from "../settings/downloads-config";
+import { trackersFromTorrent } from "./bencode";
 import { mibpsToBytes } from "./engine-state";
 import type { EngineTorrentRepository } from "./engine-torrent.repository";
 import type {
@@ -15,6 +16,7 @@ import type {
 	TransferStats,
 } from "./engine.types";
 import { EngineRequestError, EngineUnavailableError } from "./engine.types";
+import { isPadFile, isPlayable, isSample } from "./file-kinds";
 import { toLiveTorrent } from "./live-torrent";
 import { createOrphanSweeper } from "./orphan-sweeper";
 import type { RqbitClient } from "./rqbit.client";
@@ -406,6 +408,94 @@ export function createEngine(deps: EngineDeps): Engine {
 				download_bps: config.limits.downloadBps,
 				upload_bps: config.limits.uploadBps,
 			});
+		},
+
+		async torrentDetail(hash) {
+			ensureReady();
+			let fetched;
+			try {
+				fetched = await Promise.all([
+					deps.client.details(hash),
+					deps.client.statsV1(hash),
+					deps.repo.getMeta(hash),
+				]);
+			} catch (error) {
+				if (error instanceof EngineRequestError && error.status === 404) {
+					return null;
+				}
+				throw error;
+			}
+			const [details, stats, meta] = fetched;
+
+			const files = (details.files ?? []).flatMap((file, index) =>
+				isPadFile(file)
+					? []
+					: [
+							{
+								index,
+								path: file.components,
+								length: file.length,
+								included: file.included,
+								progressBytes: stats.file_progress[index] ?? 0,
+								playable: isPlayable(file.components),
+								isSample: isSample(file.components, file.length),
+							},
+						],
+			);
+
+			return {
+				id: details.info_hash.toLowerCase(),
+				name: details.name ?? details.info_hash,
+				savePath: details.output_folder,
+				folderPresetId: meta?.folderPresetId ?? null,
+				totalBytes: stats.total_bytes,
+				progressBytes: stats.progress_bytes,
+				uploadedBytes: stats.uploaded_bytes,
+				addedAt: meta?.addedAt ?? null,
+				completedAt: meta?.completedAt ?? null,
+				topicId: meta?.topicId ?? null,
+				files,
+			};
+		},
+
+		async setFiles(hash, onlyFiles) {
+			ensureReady();
+			if (onlyFiles.length === 0) {
+				throw new RangeError("onlyFiles must not be empty");
+			}
+			const files = (await deps.client.details(hash)).files ?? [];
+			for (const index of onlyFiles) {
+				const file = files[index];
+				if (!file || isPadFile(file)) {
+					throw new RangeError(`invalid file index: ${index}`);
+				}
+			}
+			await deps.client.updateOnlyFiles(hash, onlyFiles);
+		},
+
+		async peers(hash) {
+			ensureReady();
+			try {
+				const { peers } = await deps.client.peerStats(hash);
+				return Object.entries(peers).map(([address, peer]) => ({
+					address,
+					client: peer.client_name ?? null,
+					connKind: peer.conn_kind ?? null,
+					downloadedBytes: peer.counters.fetched_bytes,
+					uploadedBytes: peer.counters.uploaded_bytes,
+				}));
+			} catch (error) {
+				// rqbit answers 412 "torrent is not live": a paused torrent simply has no peers.
+				if (error instanceof EngineRequestError && error.status === 412) {
+					return [];
+				}
+				throw error;
+			}
+		},
+
+		async trackers(hash) {
+			ensureReady();
+			return trackersFromTorrent(await deps.client.metadata(hash));
 		},
 	};
 }

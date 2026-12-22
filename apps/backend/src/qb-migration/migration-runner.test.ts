@@ -83,6 +83,18 @@ function createFakeEngine(opts: FakeEngineOpts = {}, calls: string[] = []) {
 		getLimits: async () => ({ downloadBps: null, uploadBps: null }),
 		setLimits: async () => {},
 		applySavedLimits: async () => {},
+		torrentDetail: async () => {
+			throw new Error("not used");
+		},
+		setFiles: async () => {
+			throw new Error("not used");
+		},
+		peers: async () => {
+			throw new Error("not used");
+		},
+		trackers: async () => {
+			throw new Error("not used");
+		},
 	};
 
 	return { engine, calls };

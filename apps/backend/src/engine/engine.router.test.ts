@@ -24,6 +24,10 @@ function fakeEngine(overrides: Partial<Engine> = {}): Engine {
 		getLimits: () => notImplemented("getLimits"),
 		setLimits: () => notImplemented("setLimits"),
 		applySavedLimits: () => notImplemented("applySavedLimits"),
+		torrentDetail: () => notImplemented("torrentDetail"),
+		setFiles: () => notImplemented("setFiles"),
+		peers: () => notImplemented("peers"),
+		trackers: () => notImplemented("trackers"),
 		...overrides,
 	};
 }
@@ -172,5 +176,39 @@ describe("engineRouter", () => {
 			code: "PRECONDITION_FAILED",
 			message: "engine_unavailable",
 		});
+	});
+
+	test("setFiles rejects an empty selection as BAD_REQUEST", async () => {
+		await expect(
+			callerFor(fakeEngine()).setFiles({ id: "abc", onlyFiles: [] }),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	});
+
+	test("setFiles maps the engine's RangeError to BAD_REQUEST", async () => {
+		const engine = fakeEngine({
+			setFiles: async () => {
+				throw new RangeError("invalid file index: 9");
+			},
+		});
+
+		await expect(
+			callerFor(engine).setFiles({ id: "abc", onlyFiles: [9] }),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			message: "invalid file index: 9",
+		});
+	});
+
+	test("detail, peers and trackers query the engine by id", async () => {
+		const engine = fakeEngine({
+			torrentDetail: async () => null,
+			peers: async () => [],
+			trackers: async (id) => [id],
+		});
+		const caller = callerFor(engine);
+
+		expect(await caller.detail({ id: "abc" })).toBeNull();
+		expect(await caller.peers({ id: "abc" })).toEqual([]);
+		expect(await caller.trackers({ id: "abc" })).toEqual(["abc"]);
 	});
 });

@@ -6,9 +6,14 @@ import {
 	type RqbitLimits,
 	rqbitLimitsSchema,
 	rqbitListTorrentsResponseSchema,
+	type RqbitPeerStats,
+	rqbitPeerStatsSchema,
 	type RqbitSessionStats,
 	rqbitSessionStatsSchema,
+	type RqbitStats,
+	rqbitStatsSchema,
 	type RqbitTorrentDetails,
+	rqbitTorrentDetailsSchema,
 } from "./rqbit.types";
 
 export type AddTorrentOptions = {
@@ -28,6 +33,20 @@ export type RqbitClient = {
 	forget(hash: string): Promise<void>;
 	deleteWithFiles(hash: string): Promise<void>;
 	updateOnlyFiles(hash: string, files: number[]): Promise<void>;
+	details(hash: string): Promise<RqbitTorrentDetails>;
+	statsV1(hash: string): Promise<RqbitStats>;
+	peerStats(hash: string): Promise<RqbitPeerStats>;
+	/** The raw `.torrent` bytes. */
+	metadata(hash: string): Promise<Uint8Array>;
+	/**
+	 * rqbit's response for one file, untouched (no status mapping). Only the wait for headers
+	 * has a deadline; the body lasts as long as the player keeps reading or `signal` allows.
+	 */
+	stream(
+		hash: string,
+		fileIdx: number,
+		init: { range?: string; method: "GET" | "HEAD"; signal?: AbortSignal },
+	): Promise<Response>;
 	sessionStats(): Promise<RqbitSessionStats>;
 	getLimits(): Promise<RqbitLimits>;
 	setLimits(limits: RqbitLimits): Promise<void>;
@@ -79,14 +98,14 @@ export function createRqbitClient(options: {
 		}
 	}
 
-	async function rawRequest(
+	/** Fetches up to the response headers; any status counts as an answer. */
+	async function connect(
 		path: string,
 		init: RequestInit | undefined,
 		signal: AbortSignal,
 	): Promise<Response> {
-		let response: Response;
 		try {
-			response = await fetchImpl(`${baseUrl}${path}`, { ...init, signal });
+			return await fetchImpl(`${baseUrl}${path}`, { ...init, signal });
 		} catch (error) {
 			if (signal.aborted && signal.reason instanceof EngineUnavailableError) {
 				throw signal.reason;
@@ -95,7 +114,14 @@ export function createRqbitClient(options: {
 				error instanceof Error ? error.message : String(error),
 			);
 		}
+	}
 
+	async function rawRequest(
+		path: string,
+		init: RequestInit | undefined,
+		signal: AbortSignal,
+	): Promise<Response> {
+		const response = await connect(path, init, signal);
 		if (!response.ok) {
 			const text = await response.text();
 			throw new EngineRequestError(
@@ -126,6 +152,10 @@ export function createRqbitClient(options: {
 		await timed(path, requestTimeoutMs, async (signal) => {
 			await rawRequest(path, init, signal);
 		});
+	}
+
+	function torrentPath(hash: string): string {
+		return `/torrents/${hash.toLowerCase()}`;
 	}
 
 	return {
@@ -184,6 +214,55 @@ export function createRqbitClient(options: {
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ only_files: files }),
 			});
+		},
+
+		async details(hash) {
+			return requestJson(
+				torrentPath(hash),
+				undefined,
+				rqbitTorrentDetailsSchema,
+			);
+		},
+
+		async statsV1(hash) {
+			return requestJson(
+				`${torrentPath(hash)}/stats/v1`,
+				undefined,
+				rqbitStatsSchema,
+			);
+		},
+
+		async peerStats(hash) {
+			return requestJson(
+				`${torrentPath(hash)}/peer_stats?state=live`,
+				undefined,
+				rqbitPeerStatsSchema,
+			);
+		},
+
+		async metadata(hash) {
+			const path = `${torrentPath(hash)}/metadata`;
+			return timed(path, requestTimeoutMs, async (signal) => {
+				const response = await rawRequest(path, undefined, signal);
+				return new Uint8Array(await response.arrayBuffer());
+			});
+		},
+
+		async stream(hash, fileIdx, init) {
+			const path = `${torrentPath(hash)}/stream/${fileIdx}`;
+			// `timed` stops its clock once `connect` resolves, so the body is never cut off.
+			return timed(path, requestTimeoutMs, (deadline) =>
+				connect(
+					path,
+					{
+						method: init.method,
+						headers: init.range ? { Range: init.range } : undefined,
+						// Bun otherwise drops a paused player after 5 idle minutes.
+						timeout: false,
+					} as RequestInit,
+					init.signal ? AbortSignal.any([deadline, init.signal]) : deadline,
+				),
+			);
 		},
 
 		async sessionStats() {

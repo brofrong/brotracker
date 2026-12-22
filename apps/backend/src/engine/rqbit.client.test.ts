@@ -370,3 +370,131 @@ describe("timeouts", () => {
 		).rejects.toBeInstanceOf(EngineUnavailableError);
 	});
 });
+
+describe("torrent reads", () => {
+	test("details GETs the lowercased hash and keeps file attributes", async () => {
+		const { client, calls } = clientWith(
+			rqbitDetailsFixture({
+				files: [
+					{
+						name: "1024",
+						components: [".pad", "1024"],
+						length: 1024,
+						included: true,
+						attributes: { padding: true },
+					},
+				],
+			}),
+		);
+
+		const details = await client.details("ABC");
+
+		expect(new URL(calls[0]?.url ?? "").pathname).toBe("/torrents/abc");
+		expect(details.files?.[0]?.attributes).toEqual({ padding: true });
+	});
+
+	test("statsV1 GETs /torrents/{hash}/stats/v1", async () => {
+		const { client, calls } = clientWith(rqbitDetailsFixture().stats);
+
+		const stats = await client.statsV1("ABC");
+
+		expect(new URL(calls[0]?.url ?? "").pathname).toBe(
+			"/torrents/abc/stats/v1",
+		);
+		expect(stats.file_progress).toEqual([500]);
+	});
+
+	test("peerStats asks for live peers only", async () => {
+		const { client, calls } = clientWith({ peers: {} });
+
+		await client.peerStats("ABC");
+
+		const url = new URL(calls[0]?.url ?? "");
+		expect(url.pathname + url.search).toBe(
+			"/torrents/abc/peer_stats?state=live",
+		);
+	});
+
+	test("metadata returns the raw bytes", async () => {
+		const { client, calls } = clientWith("x");
+
+		const bytes = await client.metadata("ABC");
+
+		expect(new URL(calls[0]?.url ?? "").pathname).toBe(
+			"/torrents/abc/metadata",
+		);
+		expect(new TextDecoder().decode(bytes)).toBe('"x"');
+	});
+});
+
+describe("stream", () => {
+	/** A fetch that records the init it was given and answers with `response`. */
+	function streamClient(response: Response, requestTimeoutMs?: number) {
+		const calls: Array<{ url: string; init: RequestInit }> = [];
+		const client = createRqbitClient({
+			baseUrl: BASE,
+			requestTimeoutMs,
+			fetch: (async (url: string, init: RequestInit) => {
+				calls.push({ url, init });
+				return response;
+			}) as unknown as typeof fetch,
+		});
+		return { client, calls };
+	}
+
+	test("forwards Range and returns the response untouched", async () => {
+		const upstream = new Response("partial", { status: 206 });
+		const { client, calls } = streamClient(upstream);
+
+		const response = await client.stream("ABC", 2, {
+			range: "bytes=0-",
+			method: "GET",
+		});
+
+		expect(response).toBe(upstream);
+		expect(calls[0]?.url).toBe(`${BASE}/torrents/abc/stream/2`);
+		expect(new Headers(calls[0]?.init.headers).get("Range")).toBe("bytes=0-");
+		expect(calls[0]?.init.method).toBe("GET");
+	});
+
+	test("passes error statuses through without mapping", async () => {
+		const { client } = streamClient(new Response("nope", { status: 416 }));
+
+		const response = await client.stream("abc", 0, { method: "HEAD" });
+
+		expect(response.status).toBe(416);
+	});
+
+	test("times out only while waiting for headers", async () => {
+		const { client, calls } = streamClient(new Response("body"), 20);
+
+		await client.stream("abc", 0, { method: "GET" });
+		await new Promise((resolve) => setTimeout(resolve, 40));
+
+		expect(calls[0]?.init.signal?.aborted).toBe(false);
+		// Bun would otherwise drop a paused player's connection after 5 idle minutes.
+		expect((calls[0]?.init as { timeout?: boolean }).timeout).toBe(false);
+	});
+
+	test("rejects with EngineUnavailableError when headers never arrive", async () => {
+		const client = createRqbitClient({
+			baseUrl: BASE,
+			requestTimeoutMs: 20,
+			fetch: (() => new Promise<Response>(() => {})) as unknown as typeof fetch,
+		});
+
+		await expect(
+			client.stream("abc", 0, { method: "GET" }),
+		).rejects.toBeInstanceOf(EngineUnavailableError);
+	});
+
+	test("the caller's signal still aborts the fetch after headers", async () => {
+		const { client, calls } = streamClient(new Response("body"));
+		const caller = new AbortController();
+
+		await client.stream("abc", 0, { method: "GET", signal: caller.signal });
+		caller.abort();
+
+		expect(calls[0]?.init.signal?.aborted).toBe(true);
+	});
+});

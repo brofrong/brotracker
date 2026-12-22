@@ -40,6 +40,10 @@ const limitsSetInput = z.object({
 	uploadBps: speedLimitValueSchema,
 });
 
+const setFilesInput = torrentIdInput.extend({
+	onlyFiles: z.array(z.number().int().nonnegative()).min(1),
+});
+
 const addInput = z.object({
 	torrentFileUrl: z.string().url(),
 	mediaType: z.enum(["films", "tv"]),
@@ -214,6 +218,53 @@ export function createEngineRouter(deps: EngineRouterDeps) {
 						deleteFiles: input.deleteFiles,
 					});
 				} catch (error) {
+					mapEngineError(error);
+				}
+				await refreshTorrentUpdates();
+				return { ok: true as const };
+			}),
+
+		detail: protectedProcedure
+			.input(torrentIdInput)
+			.query(async ({ input }) => {
+				try {
+					return await deps.engine.torrentDetail(input.id);
+				} catch (error) {
+					mapEngineError(error);
+				}
+			}),
+
+		peers: protectedProcedure.input(torrentIdInput).query(async ({ input }) => {
+			try {
+				return await deps.engine.peers(input.id);
+			} catch (error) {
+				mapEngineError(error);
+			}
+		}),
+
+		trackers: protectedProcedure
+			.input(torrentIdInput)
+			.query(async ({ input }) => {
+				try {
+					return await deps.engine.trackers(input.id);
+				} catch (error) {
+					mapEngineError(error);
+				}
+			}),
+
+		setFiles: protectedProcedure
+			.input(setFilesInput)
+			.mutation(async ({ input }) => {
+				try {
+					await deps.engine.setFiles(input.id, input.onlyFiles);
+				} catch (error) {
+					// A pad file or an index past the end: the caller's mistake.
+					if (error instanceof RangeError) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message: error.message,
+						});
+					}
 					mapEngineError(error);
 				}
 				await refreshTorrentUpdates();

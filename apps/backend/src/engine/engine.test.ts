@@ -85,6 +85,7 @@ type FakeClient = RqbitClient & {
 	forgetCalls: string[];
 	deleteCalls: string[];
 	setLimitsCalls: RqbitLimits[];
+	updateOnlyFilesCalls: number[][];
 };
 
 function createFakeClient(
@@ -107,6 +108,7 @@ function createFakeClient(
 	const forgetCalls: string[] = [];
 	const deleteCalls: string[] = [];
 	const setLimitsCalls: RqbitLimits[] = [];
+	const updateOnlyFilesCalls: number[][] = [];
 	let limits: RqbitLimits = opts.limits ?? {
 		download_bps: null,
 		upload_bps: null,
@@ -120,6 +122,7 @@ function createFakeClient(
 		forgetCalls,
 		deleteCalls,
 		setLimitsCalls,
+		updateOnlyFilesCalls,
 		async listTorrents() {
 			return torrents;
 		},
@@ -145,7 +148,24 @@ function createFakeClient(
 		async deleteWithFiles(hash) {
 			deleteCalls.push(hash);
 		},
-		async updateOnlyFiles() {},
+		async updateOnlyFiles(_hash, files) {
+			updateOnlyFilesCalls.push(files);
+		},
+		async details() {
+			return detailsFixture();
+		},
+		async statsV1() {
+			return detailsFixture().stats!;
+		},
+		async peerStats() {
+			return { peers: {} };
+		},
+		async metadata() {
+			return new Uint8Array();
+		},
+		async stream() {
+			return new Response();
+		},
 		async sessionStats() {
 			return (
 				opts.sessionStats ?? {
@@ -728,5 +748,177 @@ describe("createEngine", () => {
 			state: "unavailable",
 			error: "rqbit is down",
 		});
+	});
+});
+
+const paddedFiles = [
+	{ name: "a.mkv", components: ["a.mkv"], length: 1000, included: true },
+	{ name: "1", components: [".pad", "1"], length: 1, included: true },
+	{ name: "b.mkv", components: ["b.mkv"], length: 1000, included: false },
+];
+
+function clientWithPaddedFiles(): FakeClient {
+	const client = createFakeClient();
+	client.details = async () => detailsFixture({ files: paddedFiles });
+	client.statsV1 = async () => ({
+		...detailsFixture().stats!,
+		file_progress: [700, 1, 30],
+	});
+	return client;
+}
+
+describe("torrentDetail", () => {
+	test("drops pad files, keeps rqbit's indices and merges progress and meta", async () => {
+		const { engine, repo } = createTestEngine({
+			client: clientWithPaddedFiles(),
+		});
+		await repo.upsertMeta(HASH, {
+			topicId: "topic-1",
+			folderPresetId: "preset-1",
+			addedAt: new Date(1000),
+		});
+
+		const detail = await engine.torrentDetail(HASH);
+
+		expect(detail).toEqual({
+			id: HASH,
+			name: "Show S01",
+			savePath: "/downloads/series/Show S01",
+			folderPresetId: "preset-1",
+			totalBytes: 2000,
+			progressBytes: 500,
+			uploadedBytes: 0,
+			addedAt: new Date(1000),
+			completedAt: null,
+			topicId: "topic-1",
+			files: [
+				{
+					index: 0,
+					path: ["a.mkv"],
+					length: 1000,
+					included: true,
+					progressBytes: 700,
+					playable: true,
+					isSample: false,
+				},
+				{
+					index: 2,
+					path: ["b.mkv"],
+					length: 1000,
+					included: false,
+					progressBytes: 30,
+					playable: true,
+					isSample: false,
+				},
+			],
+		});
+	});
+
+	test("returns null when rqbit does not know the torrent", async () => {
+		const client = createFakeClient();
+		client.details = async () => {
+			throw new EngineRequestError(404, "torrent not found");
+		};
+		const { engine } = createTestEngine({ client });
+
+		expect(await engine.torrentDetail(HASH)).toBeNull();
+	});
+});
+
+describe("setFiles", () => {
+	test("passes rqbit's indices on", async () => {
+		const { engine, client } = createTestEngine({
+			client: clientWithPaddedFiles(),
+		});
+
+		await engine.setFiles(HASH, [0, 2]);
+
+		expect(client.updateOnlyFilesCalls).toEqual([[0, 2]]);
+	});
+
+	test("rejects an empty selection without calling the client", async () => {
+		const client = clientWithPaddedFiles();
+		client.details = async () => {
+			throw new Error("details must not be called");
+		};
+		const { engine } = createTestEngine({ client });
+
+		await expect(engine.setFiles(HASH, [])).rejects.toThrow(
+			new RangeError("onlyFiles must not be empty"),
+		);
+		expect(client.updateOnlyFilesCalls).toEqual([]);
+	});
+
+	test("rejects a pad file index and an index past the end", async () => {
+		const { engine, client } = createTestEngine({
+			client: clientWithPaddedFiles(),
+		});
+
+		await expect(engine.setFiles(HASH, [0, 1])).rejects.toBeInstanceOf(
+			RangeError,
+		);
+		await expect(engine.setFiles(HASH, [3])).rejects.toBeInstanceOf(RangeError);
+		expect(client.updateOnlyFilesCalls).toEqual([]);
+	});
+});
+
+describe("peers", () => {
+	test("maps rqbit peer stats", async () => {
+		const client = createFakeClient();
+		client.peerStats = async () => ({
+			peers: {
+				"1.2.3.4:6881": {
+					counters: { fetched_bytes: 10, uploaded_bytes: 5 },
+					state: "live",
+					conn_kind: "tcp",
+					client_name: "qBittorrent",
+				},
+				"5.6.7.8:1": {
+					counters: { fetched_bytes: 0, uploaded_bytes: 0 },
+					state: "live",
+					conn_kind: null,
+					client_name: null,
+				},
+			},
+		});
+		const { engine } = createTestEngine({ client });
+
+		expect(await engine.peers(HASH)).toEqual([
+			{
+				address: "1.2.3.4:6881",
+				client: "qBittorrent",
+				connKind: "tcp",
+				downloadedBytes: 10,
+				uploadedBytes: 5,
+			},
+			{
+				address: "5.6.7.8:1",
+				client: null,
+				connKind: null,
+				downloadedBytes: 0,
+				uploadedBytes: 0,
+			},
+		]);
+	});
+
+	test("returns [] for a torrent that is not live (412)", async () => {
+		const client = createFakeClient();
+		client.peerStats = async () => {
+			throw new EngineRequestError(412, "torrent is not live");
+		};
+		const { engine } = createTestEngine({ client });
+
+		expect(await engine.peers(HASH)).toEqual([]);
+	});
+});
+
+describe("trackers", () => {
+	test("reads them from the torrent metadata", async () => {
+		const client = createFakeClient();
+		client.metadata = async () =>
+			new TextEncoder().encode("d8:announce12:http://a/anne");
+		const { engine } = createTestEngine({ client });
+
+		expect(await engine.trackers(HASH)).toEqual(["http://a/ann"]);
 	});
 });

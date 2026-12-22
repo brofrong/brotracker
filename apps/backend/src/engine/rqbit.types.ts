@@ -7,6 +7,10 @@ export const rqbitFileSchema = z
 		components: z.array(z.string()),
 		length: z.number(),
 		included: z.boolean(),
+		attributes: z
+			.object({ padding: z.boolean().optional() })
+			.passthrough()
+			.optional(),
 	})
 	.passthrough();
 
@@ -88,3 +92,27 @@ export const rqbitLimitsSchema = z
 	.passthrough();
 
 export type RqbitLimits = z.infer<typeof rqbitLimitsSchema>;
+
+/** Live peers from `GET /torrents/{id}/peer_stats`, keyed by address. */
+export const rqbitPeerStatsSchema = z
+	.object({
+		peers: z.record(
+			z.string(),
+			z
+				.object({
+					counters: z
+						.object({
+							fetched_bytes: z.number(),
+							uploaded_bytes: z.number(),
+						})
+						.passthrough(),
+					state: z.string(),
+					conn_kind: z.string().nullish(),
+					client_name: z.string().nullish(),
+				})
+				.passthrough(),
+		),
+	})
+	.passthrough();
+
+export type RqbitPeerStats = z.infer<typeof rqbitPeerStatsSchema>;

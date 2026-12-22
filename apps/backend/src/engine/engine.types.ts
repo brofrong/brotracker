@@ -69,6 +69,39 @@ export type AddTorrentInput = {
 	addedAt?: Date;
 };
 
+export type TorrentFileDetail = {
+	/** rqbit's own file index; pad files leave gaps. */
+	index: number;
+	path: string[];
+	length: number;
+	included: boolean;
+	progressBytes: number;
+	playable: boolean;
+	isSample: boolean;
+};
+
+export type TorrentDetail = {
+	id: string;
+	name: string;
+	savePath: string;
+	folderPresetId: string | null;
+	totalBytes: number;
+	progressBytes: number;
+	uploadedBytes: number;
+	addedAt: Date | null;
+	completedAt: Date | null;
+	topicId: string | null;
+	files: TorrentFileDetail[];
+};
+
+export type PeerInfo = {
+	address: string;
+	client: string | null;
+	connKind: string | null;
+	downloadedBytes: number;
+	uploadedBytes: number;
+};
+
 export type TransferStats = {
 	downloadedBytes: number;
 	uploadedBytes: number;
@@ -101,4 +134,9 @@ export type Engine = {
 	getLimits(): Promise<SpeedLimits>;
 	setLimits(l: SpeedLimits): Promise<void>;
 	applySavedLimits(): Promise<void>;
+	/** `null` when rqbit does not know the torrent. */
+	torrentDetail(hash: string): Promise<TorrentDetail | null>;
+	setFiles(hash: string, onlyFiles: number[]): Promise<void>;
+	peers(hash: string): Promise<PeerInfo[]>;
+	trackers(hash: string): Promise<string[]>;
 };
