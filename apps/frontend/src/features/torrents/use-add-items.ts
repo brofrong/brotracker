@@ -70,8 +70,13 @@ export function useAddItems(items: readonly AddItem[]) {
 					source: await toWireSource(item.source),
 				});
 			},
+			// One attempt per item. A failed query has no data, so it counts as
+			// stale whatever `staleTime` says and would restart on tab focus.
 			staleTime: Number.POSITIVE_INFINITY,
 			gcTime: 0,
+			refetchOnWindowFocus: false,
+			refetchOnReconnect: false,
+			refetchOnMount: false,
 		})),
 	});
 
