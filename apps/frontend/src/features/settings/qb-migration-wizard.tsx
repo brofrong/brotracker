@@ -30,6 +30,8 @@ import { useTranslation } from "react-i18next";
 
 import { trpc } from "#/shared/lib/trpc";
 
+import { hasEngineActions } from "./qb-migration-items";
+
 type ScanResult = inferRouterOutputs<AppRouter>["qbMigration"]["scan"];
 type PlannedItem = ScanResult["items"][number];
 type StatusResult = inferRouterOutputs<AppRouter>["qbMigration"]["status"];
@@ -393,7 +395,7 @@ export function QbMigrationWizard() {
 				if (
 					isRunning ||
 					handledHashes.has(item.hash) ||
-					(item.status !== "partial" && item.status !== "missing")
+					!hasEngineActions(item.status)
 				) {
 					return null;
 				}
