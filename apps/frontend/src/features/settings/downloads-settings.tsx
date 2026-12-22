@@ -18,6 +18,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { bpsToMb, mbToBps } from "#/shared/lib/speed-limit";
 import { trpc } from "#/shared/lib/trpc";
 
 import { QbMigrationWizard } from "./qb-migration-wizard";
@@ -32,17 +33,6 @@ type PresetDraft = {
 	kind: PresetKind;
 	subfolderTemplate: string;
 };
-
-/** The engine's limits are bytes/s; this form edits them as MB/s (empty = unlimited). */
-const BYTES_PER_MB = 1024 * 1024;
-
-function bpsToMb(bps: number | null): number | null {
-	return bps == null ? null : bps / BYTES_PER_MB;
-}
-
-function mbToBps(mb: number | null): number | null {
-	return mb == null ? null : Math.round(mb * BYTES_PER_MB);
-}
 
 export function DownloadsSettings() {
 	const { t } = useTranslation(["settings", "common"]);

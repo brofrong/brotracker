@@ -13,18 +13,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatSpeed } from "#/shared/lib/format";
+import { bpsToMb, mbToBps } from "#/shared/lib/speed-limit";
 import { trpc } from "#/shared/lib/trpc";
-
-/** The engine's limits are bytes/s; this control edits them as MB/s (empty = unlimited). */
-const BYTES_PER_MB = 1024 * 1024;
-
-function bpsToMb(bps: number | null): number | null {
-	return bps == null ? null : bps / BYTES_PER_MB;
-}
-
-function mbToBps(mb: number | null): number | null {
-	return mb == null ? null : Math.round(mb * BYTES_PER_MB);
-}
 
 /**
  * Header control for the Torrents page: shows the live total download/upload
