@@ -612,12 +612,15 @@
 		},
 		"filters": {
 			"label": "Filter by status",
-			"all": "All",
-			"downloading": "Downloading",
-			"ready": "Ready",
-			"seeding": "Seeding",
-			"paused": "Paused",
-			"error": "Errors"
+			"presetLabel": "Filter by folder",
+			"allPresets": "All folders",
+			"trackerLabel": "Filter by tracker",
+			"trackers": {
+				"all": "All",
+				"rutracker": "RuTracker",
+				"kinozal": "Kinozal",
+				"manual": "Manual"
+			}
 		},
 		"summary": {
 			"count_one": "{{count}} torrent",
@@ -628,8 +631,8 @@
 		"selection": {
 			"selected": "{{count}} selected",
 			"pause": "Pause",
-			"resume": "Resume",
-			"delete": "Delete",
+			"resume": "Start",
+			"delete": "Delete…",
 			"clear": "Clear selection",
 			"pauseFailed": "Failed to pause selected torrents",
 			"resumeFailed": "Failed to resume selected torrents",
@@ -638,7 +641,8 @@
 			"deleteFailed": "Failed to delete selected torrents",
 			"deleteDialogTitle": "Delete selected torrents?",
 			"deleteDialogDescription_one": "{{count}} torrent will be removed along with downloaded files. This cannot be undone.",
-			"deleteDialogDescription_other": "{{count}} torrents will be removed along with downloaded files. This cannot be undone."
+			"deleteDialogDescription_other": "{{count}} torrents will be removed along with downloaded files. This cannot be undone.",
+			"openTitle": "Go to title"
 		},
 		"menu": {
 			"pauseSelected": "Pause selected ({{count}})",
@@ -741,7 +745,8 @@
 		},
 		"card": {
 			"downloaded": "{{done}} of {{total}}"
-		}
+		},
+		"columnPicker": "Columns"
 	},
 	"stats": {
 		"title": "Stats",

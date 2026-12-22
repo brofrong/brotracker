@@ -3,16 +3,15 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLocale } from "#/shared/i18n/locale-provider";
 import { formatEta } from "#/shared/lib/format";
-import { TRANSFER_BUCKETS } from "#/shared/lib/transfer-status";
 import type { LiveTransfer } from "#/shared/lib/trpc-subscription";
 
 import type { PauseAction } from "./detailed-view";
+import { StatusChips } from "./filter-chips";
 import { TorrentCard, type TorrentTitle } from "./torrent-card";
 import {
 	bucketOf,
@@ -25,7 +24,6 @@ import {
 /** One column on a phone, two where both fit. */
 const COLUMNS = { minWidth: 340, max: 2 };
 const SKELETON_CARD_COUNT = 6;
-const STATUS_CHIPS: readonly StatusBucket[] = ["all", ...TRANSFER_BUCKETS];
 
 export function SimpleViewSkeleton() {
 	return (
@@ -93,20 +91,11 @@ export function SimpleView({
 
 	return (
 		<VStack gap={4} padding={3} width="100%">
-			<HStack gap={2} wrap="wrap">
-				{STATUS_CHIPS.map((item) => (
-					<ToggleButton
-						isPressed={bucket === item}
-						key={item}
-						label={`${t(`chips.${item}`)} ${counts[item]}`}
-						// Pressing the active chip again goes back to everything.
-						onPressedChange={(isPressed) =>
-							onBucketChange(isPressed ? item : "all")
-						}
-						size="sm"
-					/>
-				))}
-			</HStack>
+			<StatusChips
+				bucket={bucket}
+				counts={counts}
+				onBucketChange={onBucketChange}
+			/>
 
 			{bucket === "all" ? (
 				<>

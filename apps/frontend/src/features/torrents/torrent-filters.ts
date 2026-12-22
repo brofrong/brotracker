@@ -106,3 +106,64 @@ export function groupForSimpleView<
 		paused: inBuckets("paused"),
 	};
 }
+
+/** Detailed table columns, in table order. */
+const COLUMN_IDS = [
+	"name",
+	"state",
+	"progress",
+	"size",
+	"downloadSpeed",
+	"uploadSpeed",
+	"eta",
+	"addedOn",
+	"savePath",
+	"actions",
+] as const;
+
+export type ColumnId = (typeof COLUMN_IDS)[number];
+export type OptionalColumnId = Exclude<ColumnId, "name" | "progress">;
+
+const isOptionalColumn = (id: ColumnId): id is OptionalColumnId =>
+	id !== "name" && id !== "progress";
+
+export const OPTIONAL_COLUMN_IDS: readonly OptionalColumnId[] =
+	COLUMN_IDS.filter(isOptionalColumn);
+
+const COLUMNS_STORAGE_KEY = "brotracker.torrents.columns";
+
+/**
+ * The visible columns, in table order. Name and progress are always there;
+ * everything is shown when nothing is stored or the value is unreadable.
+ */
+export function loadColumns(
+	storage: Pick<Storage, "getItem"> | null,
+): ColumnId[] {
+	try {
+		const stored: unknown = JSON.parse(
+			storage?.getItem(COLUMNS_STORAGE_KEY) ?? "null",
+		);
+		if (Array.isArray(stored)) {
+			return COLUMN_IDS.filter(
+				(id) => !isOptionalColumn(id) || stored.includes(id),
+			);
+		}
+	} catch {
+		// Unreadable storage or a broken value: show everything.
+	}
+	return [...COLUMN_IDS];
+}
+
+export function saveColumns(
+	storage: Pick<Storage, "setItem"> | null,
+	columns: readonly ColumnId[],
+): void {
+	try {
+		storage?.setItem(
+			COLUMNS_STORAGE_KEY,
+			JSON.stringify(columns.filter(isOptionalColumn)),
+		);
+	} catch {
+		// Private mode or a full quota: the choice just isn't remembered.
+	}
+}

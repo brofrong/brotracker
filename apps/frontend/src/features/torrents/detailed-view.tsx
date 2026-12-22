@@ -53,6 +53,7 @@ import type { LiveTransfer } from "#/shared/lib/trpc-subscription";
 import { TransferProgressBar } from "#/shared/ui/transfer-progress-bar";
 
 import type { LinkTitleTarget } from "./link-title-dialog";
+import type { ColumnId } from "./torrent-filters";
 
 export type PauseAction = "pause" | "resume";
 
@@ -128,14 +129,13 @@ const COLUMN_WIDTHS = {
 	actions: pixel(80),
 } as const;
 
-/** Starting width of the fixed (non-name) columns plus the 36px selection column. */
-const FIXED_COLUMNS_WIDTH =
-	36 +
-	Object.entries(COLUMN_WIDTHS).reduce(
-		(sum, [key, width]) =>
-			key !== "name" && width.type === "pixel" ? sum + width.value : sum,
-		0,
-	);
+/** Starting width of the visible non-name columns plus the 36px selection column. */
+function fixedColumnsWidth(visibleColumns: readonly ColumnId[]): number {
+	return visibleColumns.reduce((sum, id) => {
+		const width = COLUMN_WIDTHS[id];
+		return width.type === "pixel" ? sum + width.value : sum;
+	}, 36);
+}
 const NAME_MIN_WIDTH = 240;
 /** Room for 1px grid dividers so the default layout never scrolls sideways. */
 const CELL_BORDERS_SLACK = 16;
@@ -230,7 +230,11 @@ function TransferStatusCell({
 	);
 }
 
-export function TransfersTableSkeleton() {
+export function TransfersTableSkeleton({
+	visibleColumns,
+}: {
+	visibleColumns: readonly ColumnId[];
+}) {
 	const { t } = useTranslation("transfers");
 
 	const data = useMemo(
@@ -270,7 +274,7 @@ export function TransfersTableSkeleton() {
 			);
 		};
 
-		return [
+		const all: TableColumn<SkeletonRow>[] = [
 			{
 				key: "name",
 				header: t("columns.name"),
@@ -339,7 +343,10 @@ export function TransfersTableSkeleton() {
 					cell(index, 9, 56, { center: true, radius: "rounded" }),
 			},
 		];
-	}, [t]);
+		return all.filter((column) =>
+			visibleColumns.includes(column.key as ColumnId),
+		);
+	}, [t, visibleColumns]);
 
 	return (
 		<Table
@@ -354,10 +361,13 @@ export function TransfersTableSkeleton() {
 }
 
 interface DetailedViewProps {
-	/** Already narrowed by the page's search and status filter. */
+	/** Already narrowed by the page's search and filters. */
 	torrents: LiveTransfer[];
 	/** Linked title id by torrent hash. */
 	titleLinks: Record<string, string> | undefined;
+	/** In table order; name and progress are always among them. */
+	visibleColumns: readonly ColumnId[];
+	onOpen: (hash: string) => void;
 	/** While loading or failed: nothing is drawn, sort and widths are kept. */
 	isHidden: boolean;
 	selectedKeys: Set<string>;
@@ -370,6 +380,8 @@ interface DetailedViewProps {
 export function DetailedView({
 	torrents,
 	titleLinks,
+	visibleColumns,
+	onOpen,
 	isHidden,
 	selectedKeys,
 	setSelectedKeys,
@@ -579,6 +591,39 @@ export function DetailedView({
 					},
 	};
 
+	// A click on the row opens its details; the checkbox and buttons don't.
+	const rowClick: TablePlugin<TransferRow> = {
+		transformBodyRow: (props, item) => ({
+			...props,
+			htmlProps: {
+				...props.htmlProps,
+				onClick: (event) => {
+					const target = event.target as Element;
+					if (
+						// Menus and tooltips are portals: their clicks bubble here too.
+						!event.currentTarget.contains(target) ||
+						target.closest("a, button, input, label") ||
+						window.getSelection()?.toString()
+					) {
+						return;
+					}
+					onOpen(item.id);
+				},
+			},
+		}),
+		// The padding around the checkbox and the row buttons isn't the row.
+		transformBodyCell: (props, column) =>
+			column.key === SELECTION_COLUMN_KEY || column.key === "actions"
+				? {
+						...props,
+						htmlProps: {
+							...props.htmlProps,
+							onClick: (event) => event.stopPropagation(),
+						},
+					}
+				: props,
+	};
+
 	const [tableElement, setTableElement] = useState<HTMLTableElement | null>(
 		null,
 	);
@@ -605,7 +650,7 @@ export function DetailedView({
 	}, [tableElement]);
 
 	// A column can't be resized narrower than its header button.
-	// Header text changes with the locale (t)
+	// Header text changes with the locale (t), the set of headers with the picker.
 	useLayoutEffect(() => {
 		if (!tableElement) {
 			return;
@@ -620,15 +665,18 @@ export function DetailedView({
 			}
 		}
 		setHeaderMinWidths(mins);
-	}, [tableElement, t]);
+	}, [tableElement, t, visibleColumns]);
 
 	const nameWidth = Math.max(
 		NAME_MIN_WIDTH,
 		headerMinWidths.name ?? 0,
-		Math.floor(viewportWidth - FIXED_COLUMNS_WIDTH - CELL_BORDERS_SLACK),
+		Math.floor(
+			viewportWidth - fixedColumnsWidth(visibleColumns) - CELL_BORDERS_SLACK,
+		),
 	);
 
-	const columns = useMemo((): TableColumn<TransferRow>[] => {
+	// Not memoised: the cells call handlers the page recreates on every render.
+	const buildColumns = (): TableColumn<TransferRow>[] => {
 		const sortableHeader = (key: SortKey) => (
 			<Button
 				endContent={renderSortIcon(key)}
@@ -639,7 +687,7 @@ export function DetailedView({
 			/>
 		);
 
-		return [
+		const all: TableColumn<TransferRow>[] = [
 			{
 				key: "name",
 				header: sortableHeader("name"),
@@ -805,23 +853,23 @@ export function DetailedView({
 				renderCell: () => null,
 			},
 		];
-	}, [sortKey, sortDirection, sortLabels, t, bcp47, nameWidth]);
+		return all.filter(
+			(column) =>
+				column.key === SPACER_COLUMN_KEY ||
+				visibleColumns.includes(column.key as ColumnId),
+		);
+	};
+	const columns = buildColumns();
 
 	// The resize plugin reads per-column minimums from the declared pixel
 	// widths of the columns it is given, so hand it the measured header widths.
-	const resizeColumns = useMemo(
-		() =>
-			columns.map((column) =>
-				column.key === SPACER_COLUMN_KEY
-					? column
-					: {
-							...column,
-							width: pixel(
-								headerMinWidths[column.key] ?? DEFAULT_HEADER_MIN_WIDTH,
-							),
-						},
-			),
-		[columns, headerMinWidths],
+	const resizeColumns = columns.map((column) =>
+		column.key === SPACER_COLUMN_KEY
+			? column
+			: {
+					...column,
+					width: pixel(headerMinWidths[column.key] ?? DEFAULT_HEADER_MIN_WIDTH),
+				},
 	);
 
 	const columnResize = useTableColumnResize<TransferRow>({
@@ -845,7 +893,7 @@ export function DetailedView({
 			dividers="grid"
 			hasHover
 			idKey="id"
-			plugins={{ selection, columnResize, rowContextMenu }}
+			plugins={{ selection, columnResize, rowContextMenu, rowClick }}
 			ref={setTableElement}
 			textOverflow="truncate"
 		/>

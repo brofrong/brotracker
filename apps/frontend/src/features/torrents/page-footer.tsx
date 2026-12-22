@@ -10,6 +10,7 @@ import type { TFunction } from "i18next";
 import {
 	ArrowDown,
 	ArrowUp,
+	Clapperboard,
 	HardDrive,
 	Pause,
 	Play,
@@ -53,6 +54,7 @@ export function PageFooter({
 	onClearSelection,
 	onPauseAction,
 	onRequestDelete,
+	onOpenTitle,
 	isConnected,
 	error,
 }: {
@@ -60,11 +62,13 @@ export function PageFooter({
 	count: number;
 	downloadSpeed: number;
 	uploadSpeed: number;
-	/** Selected table rows; the summary shows while there are none. */
+	/** Selected table rows; the bulk bar replaces the summary while there are any. */
 	selectedIds: string[];
 	onClearSelection: () => void;
 	onPauseAction: (action: PauseAction, ids: string[] | "all") => Promise<void>;
 	onRequestDelete: (ids: string[], name: string | null) => void;
+	/** Set when exactly one selected torrent has a title. */
+	onOpenTitle: (() => void) | undefined;
 	isConnected: boolean;
 	error: string | null;
 }) {
@@ -106,10 +110,17 @@ export function PageFooter({
 		freeSpaceOnDisk != null ? diskFreeTooltip(freeSpaceOnDisk, t) : diskUnknown;
 
 	const selectionBar = (
-		<HStack gap={2} vAlign="center">
+		<HStack gap={2} vAlign="center" wrap="wrap">
 			<Text hasTabularNumbers type="supporting">
 				{t("selection.selected", { count: selectedIds.length })}
 			</Text>
+			<Button
+				label={t("selection.resume")}
+				onClick={() => void onPauseAction("resume", selectedIds)}
+				size="sm"
+				icon={<Icon color="success" icon={Play} size="sm" />}
+				variant="ghost"
+			/>
 			<Button
 				label={t("selection.pause")}
 				onClick={() => void onPauseAction("pause", selectedIds)}
@@ -118,10 +129,11 @@ export function PageFooter({
 				variant="ghost"
 			/>
 			<Button
-				label={t("selection.resume")}
-				onClick={() => void onPauseAction("resume", selectedIds)}
+				isDisabled={!onOpenTitle}
+				label={t("selection.openTitle")}
+				onClick={onOpenTitle}
 				size="sm"
-				icon={<Icon color="success" icon={Play} size="sm" />}
+				icon={<Icon icon={Clapperboard} size="sm" />}
 				variant="ghost"
 			/>
 			<Button
@@ -177,7 +189,7 @@ export function PageFooter({
 	return (
 		<LayoutFooter className="bg-body" hasDivider padding={3}>
 			<HStack gap={4} hAlign="between" vAlign="center" wrap="wrap">
-				<HStack gap={3} vAlign="center">
+				<HStack gap={3} vAlign="center" wrap="wrap">
 					{freeSpaceOnDisk != null ? (
 						<Tooltip content={freeSpaceTooltip} placement="above">
 							<HStack gap={1.5} vAlign="center">

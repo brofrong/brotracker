@@ -616,12 +616,15 @@
 		},
 		"filters": {
 			"label": "Фильтр по статусу",
-			"all": "Все",
-			"downloading": "Качаются",
-			"ready": "Готово",
-			"seeding": "Раздаются",
-			"paused": "Пауза",
-			"error": "Ошибки"
+			"presetLabel": "Фильтр по папке",
+			"allPresets": "Все папки",
+			"trackerLabel": "Фильтр по трекеру",
+			"trackers": {
+				"all": "Все",
+				"rutracker": "RuTracker",
+				"kinozal": "Kinozal",
+				"manual": "Вручную"
+			}
 		},
 		"summary": {
 			"count_one": "{{count}} торрент",
@@ -634,8 +637,8 @@
 		"selection": {
 			"selected": "Выбрано: {{count}}",
 			"pause": "Пауза",
-			"resume": "Продолжить",
-			"delete": "Удалить",
+			"resume": "Старт",
+			"delete": "Удалить…",
 			"clear": "Снять выбор",
 			"pauseFailed": "Не удалось поставить выбранные торренты на паузу",
 			"resumeFailed": "Не удалось продолжить выбранные торренты",
@@ -648,7 +651,8 @@
 			"deleteDialogDescription_one": "{{count}} торрент будет удалён вместе со скачанными файлами. Это действие нельзя отменить.",
 			"deleteDialogDescription_few": "{{count}} торрента будут удалены вместе со скачанными файлами. Это действие нельзя отменить.",
 			"deleteDialogDescription_many": "{{count}} торрентов будут удалены вместе со скачанными файлами. Это действие нельзя отменить.",
-			"deleteDialogDescription_other": "{{count}} торрента будут удалены вместе со скачанными файлами. Это действие нельзя отменить."
+			"deleteDialogDescription_other": "{{count}} торрента будут удалены вместе со скачанными файлами. Это действие нельзя отменить.",
+			"openTitle": "К тайтлу"
 		},
 		"menu": {
 			"pauseSelected": "Пауза для выбранных ({{count}})",
@@ -751,7 +755,8 @@
 		},
 		"card": {
 			"downloaded": "{{done}} из {{total}}"
-		}
+		},
+		"columnPicker": "Колонки"
 	},
 	"stats": {
 		"title": "Статистика",

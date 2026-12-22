@@ -6,8 +6,10 @@ import {
 	countBuckets,
 	type FilterableTorrent,
 	groupForSimpleView,
+	loadColumns,
 	matchesSearch,
 	maxEta,
+	saveColumns,
 	type TorrentFilters,
 } from "./torrent-filters";
 
@@ -165,5 +167,69 @@ describe("groupForSimpleView", () => {
 			ready: [],
 			paused: torrents,
 		});
+	});
+});
+
+const ALL_COLUMNS = [
+	"name",
+	"state",
+	"progress",
+	"size",
+	"downloadSpeed",
+	"uploadSpeed",
+	"eta",
+	"addedOn",
+	"savePath",
+	"actions",
+];
+const COLUMNS_KEY = "brotracker.torrents.columns";
+
+function memoryStorage(stored?: string) {
+	const data = new Map<string, string>(
+		stored === undefined ? [] : [[COLUMNS_KEY, stored]],
+	);
+	return {
+		data,
+		getItem: (key: string) => data.get(key) ?? null,
+		setItem: (key: string, value: string) => void data.set(key, value),
+	};
+}
+
+const throwingStorage = {
+	getItem: (): string | null => {
+		throw new Error("denied");
+	},
+	setItem: () => {
+		throw new Error("quota");
+	},
+};
+
+describe("loadColumns", () => {
+	test("shows every column when nothing usable is stored", () => {
+		expect(loadColumns(null)).toEqual(ALL_COLUMNS);
+		expect(loadColumns(memoryStorage())).toEqual(ALL_COLUMNS);
+		expect(loadColumns(memoryStorage("{broken"))).toEqual(ALL_COLUMNS);
+		expect(loadColumns(memoryStorage('"size"'))).toEqual(ALL_COLUMNS);
+		expect(loadColumns(throwingStorage)).toEqual(ALL_COLUMNS);
+	});
+
+	test("drops unknown ids and always includes name and progress", () => {
+		const storage = memoryStorage(JSON.stringify(["eta", "bogus", 7, "size"]));
+		expect(loadColumns(storage)).toEqual(["name", "progress", "size", "eta"]);
+		expect(loadColumns(memoryStorage("[]"))).toEqual(["name", "progress"]);
+	});
+});
+
+describe("saveColumns", () => {
+	test("stores only the optional ids and round-trips", () => {
+		const storage = memoryStorage();
+		saveColumns(storage, ["name", "progress", "eta"]);
+		expect(storage.data.get(COLUMNS_KEY)).toBe('["eta"]');
+		expect(loadColumns(storage)).toEqual(["name", "progress", "eta"]);
+	});
+
+	test("swallows storage errors and a missing storage", () => {
+		expect(() => saveColumns(throwingStorage, ["eta"])).not.toThrow();
+		expect(() => saveColumns(null, ["eta"])).not.toThrow();
 	});
 });

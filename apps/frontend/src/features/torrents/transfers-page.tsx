@@ -7,21 +7,17 @@ import { Center } from "@astryxdesign/core/Center";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
 import { Section } from "@astryxdesign/core/Section";
-import {
-	SegmentedControl,
-	SegmentedControlItem,
-} from "@astryxdesign/core/SegmentedControl";
-import { VStack } from "@astryxdesign/core/Stack";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
 	getOptimisticStartedState,
 	getOptimisticStoppedState,
-	TRANSFER_BUCKETS,
 } from "#/shared/lib/transfer-status";
 import { handleTrpcUnauthorized, trpc } from "#/shared/lib/trpc";
 import {
@@ -32,11 +28,13 @@ import { EngineBanner } from "#/shared/ui/engine-banner";
 
 import { magnetFromPaste, torrentFilesFromDataTransfer } from "./add-entry";
 import { AddTorrentDialog, type AddTorrentInitial } from "./add-torrent-dialog";
+import { ColumnPicker } from "./column-picker";
 import {
 	DetailedView,
 	type PauseAction,
 	TransfersTableSkeleton,
 } from "./detailed-view";
+import { FilterChips, StatusChips } from "./filter-chips";
 import { LinkTitleDialog, type LinkTitleTarget } from "./link-title-dialog";
 import { PageFooter } from "./page-footer";
 import { PageHeader } from "./page-header";
@@ -44,10 +42,13 @@ import { PlayerDialog, type PlayerTarget } from "./player-dialog";
 import { SimpleView, SimpleViewSkeleton } from "./simple-view";
 import {
 	applyFilters,
-	bucketOf,
+	type ColumnId,
 	countBuckets,
+	loadColumns,
+	saveColumns,
 	type StatusBucket,
 	sumSpeeds,
+	type TorrentFilters,
 } from "./torrent-filters";
 import { loadView, saveView, type TorrentsView } from "./view-preference";
 
@@ -60,6 +61,9 @@ interface PendingDelete {
 /** `dragover` repeats while a drag is over the page; this long without one ends it. */
 const DRAG_IDLE_MS = 600;
 
+const TRACKER_CHIPS = ["all", "rutracker", "kinozal", "manual"] as const;
+type TrackerChip = (typeof TRACKER_CHIPS)[number];
+
 /** `window.localStorage`, or null where even reading the property is forbidden. */
 function browserStorage(): Storage | null {
 	try {
@@ -71,6 +75,7 @@ function browserStorage(): Storage | null {
 
 export function TransfersPage() {
 	const toast = useToast();
+	const navigate = useNavigate();
 	const { t } = useTranslation("transfers");
 
 	const transferLinksQuery = useQuery({
@@ -92,6 +97,16 @@ export function TransfersPage() {
 	});
 	const [search, setSearch] = useState("");
 	const [bucketFilter, setBucketFilter] = useState<StatusBucket>("all");
+	// Kept across view switches, applied only in the detailed view.
+	const [presetFilter, setPresetFilter] = useState("");
+	const [trackerFilter, setTrackerFilter] = useState<TrackerChip>("all");
+	const [columns, setColumns] = useState<ColumnId[]>(() =>
+		loadColumns(browserStorage()),
+	);
+	const downloadsQuery = useQuery({
+		...trpc.settings.downloads.get.queryOptions(),
+		enabled: view === "detailed",
+	});
 	const [isLoading, setIsLoading] = useState(true);
 	const [isConnected, setIsConnected] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -239,25 +254,41 @@ export function TransfersPage() {
 		});
 	}, [transfers]);
 
-	const searched = useMemo(
-		() =>
-			applyFilters(transfers, {
-				bucket: "all",
-				search,
-				presetId: null,
-				tracker: null,
-			}),
-		[transfers, search],
+	const isDetailed = view === "detailed";
+	const presetId = isDetailed && presetFilter ? presetFilter : null;
+	const tracker = isDetailed && trackerFilter !== "all" ? trackerFilter : null;
+	const filters = useMemo(
+		(): TorrentFilters => ({
+			bucket: bucketFilter,
+			search,
+			presetId,
+			tracker,
+		}),
+		[bucketFilter, search, presetId, tracker],
 	);
-	const bucketCounts = useMemo(() => countBuckets(searched), [searched]);
+	/** Everything but the status filter: what the status chips count. */
+	const scoped = useMemo(
+		() => applyFilters(transfers, { ...filters, bucket: "all" }),
+		[transfers, filters],
+	);
+	const bucketCounts = useMemo(() => countBuckets(scoped), [scoped]);
 	const visible = useMemo(
-		() =>
-			searched.filter(
-				(torrent) =>
-					bucketFilter === "all" || bucketOf(torrent) === bucketFilter,
-			),
-		[searched, bucketFilter],
+		() => applyFilters(transfers, filters),
+		[transfers, filters],
 	);
+
+	const titledIds = [...selectedKeys].flatMap(
+		(hash) => titleLinks?.[hash] ?? [],
+	);
+	const [selectedTitleId] = titledIds;
+	const openSelectedTitle =
+		titledIds.length === 1 && selectedTitleId
+			? () =>
+					void navigate({
+						to: "/title/$id",
+						params: { id: selectedTitleId },
+					})
+			: undefined;
 
 	/**
 	 * Optimistically pause/resume `ids` (or every torrent), then call the engine;
@@ -361,7 +392,16 @@ export function TransfersPage() {
 
 	const requestDelete = (ids: string[], name: string | null) =>
 		setPendingDelete({ ids, name });
-	const isFiltered = search.trim().length > 0 || bucketFilter !== "all";
+	const handleColumnsChange = (next: ColumnId[]) => {
+		saveColumns(browserStorage(), next);
+		// Read back so the columns stay in table order.
+		setColumns(loadColumns(browserStorage()));
+	};
+	const isFiltered =
+		search.trim().length > 0 ||
+		bucketFilter !== "all" ||
+		presetId !== null ||
+		tracker !== null;
 	const isHidden = isLoading || error !== null;
 
 	const toolbar = (
@@ -376,25 +416,38 @@ export function TransfersPage() {
 					uploadSpeed={totals.uploadSpeed}
 					view={view}
 				/>
-				{view === "detailed" ? (
-					<SegmentedControl
-						label={t("filters.label")}
-						onChange={(value) => setBucketFilter(value as StatusBucket)}
-						size="sm"
-						value={bucketFilter}
-					>
-						<SegmentedControlItem
-							label={`${t("filters.all")} ${bucketCounts.all}`}
-							value="all"
+				{isDetailed ? (
+					<HStack gap={4} vAlign="center" wrap="wrap">
+						<StatusChips
+							bucket={bucketFilter}
+							counts={bucketCounts}
+							onBucketChange={setBucketFilter}
 						/>
-						{TRANSFER_BUCKETS.map((item) => (
-							<SegmentedControlItem
-								key={item}
-								label={`${t(`filters.${item}`)} ${bucketCounts[item]}`}
-								value={item}
-							/>
-						))}
-					</SegmentedControl>
+						<FilterChips
+							label={t("filters.presetLabel")}
+							onChange={setPresetFilter}
+							options={[
+								{ value: "", label: t("filters.allPresets") },
+								...(downloadsQuery.data?.presets ?? []).map((preset) => ({
+									value: preset.id,
+									label: preset.name,
+								})),
+							]}
+							resetValue=""
+							value={presetFilter}
+						/>
+						<FilterChips
+							label={t("filters.trackerLabel")}
+							onChange={setTrackerFilter}
+							options={TRACKER_CHIPS.map((item) => ({
+								value: item,
+								label: t(`filters.trackers.${item}`),
+							}))}
+							resetValue="all"
+							value={trackerFilter}
+						/>
+						<ColumnPicker columns={columns} onChange={handleColumnsChange} />
+					</HStack>
 				) : null}
 			</VStack>
 		</LayoutHeader>
@@ -411,7 +464,7 @@ export function TransfersPage() {
 							view === "simple" ? (
 								<SimpleViewSkeleton />
 							) : (
-								<TransfersTableSkeleton />
+								<TransfersTableSkeleton visibleColumns={columns} />
 							)
 						) : null}
 
@@ -430,12 +483,14 @@ export function TransfersPage() {
 							<DetailedView
 								isHidden={isHidden}
 								onLinkTitle={setLinkTarget}
+								onOpen={setSelectedHash}
 								onPauseAction={runPauseAction}
 								onRequestDelete={requestDelete}
 								selectedKeys={selectedKeys}
 								setSelectedKeys={setSelectedKeys}
 								titleLinks={titleLinks}
 								torrents={visible}
+								visibleColumns={columns}
 							/>
 						) : isHidden ? null : (
 							<SimpleView
@@ -447,7 +502,7 @@ export function TransfersPage() {
 								onPlay={(hash, fileIdx, name) =>
 									setPlayTarget({ hash, fileIdx, name })
 								}
-								torrents={searched}
+								torrents={scoped}
 							/>
 						)}
 
@@ -468,6 +523,7 @@ export function TransfersPage() {
 						error={error}
 						isConnected={isConnected}
 						onClearSelection={() => setSelectedKeys(new Set())}
+						onOpenTitle={openSelectedTitle}
 						onPauseAction={runPauseAction}
 						onRequestDelete={requestDelete}
 						selectedIds={view === "detailed" ? [...selectedKeys] : []}
