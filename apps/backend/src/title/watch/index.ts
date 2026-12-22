@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../db/db";
 import { torrents } from "../../db/torrent/torrent.schema";
 import { engine } from "../../engine/index";
-import { presetForKind, presetPath } from "../../settings/downloads-config";
+import { seriesPathFor } from "../../settings/downloads-config";
 import { loadDownloadsConfig } from "../../settings/provider-config.live";
 import { getTrackerForTorrentId } from "../../torrent/torrent.tracker";
 import { env } from "../../utils/env";
@@ -37,10 +37,9 @@ import {
 
 export const listEngineTorrents = createListEngineTorrents(engine);
 
+/** `null` when no preset has kind `tv`: sync then upserts nothing and replace-torrent refuses. */
 async function getSeriesPath(): Promise<string | null> {
-	const config = await loadDownloadsConfig();
-	const preset = presetForKind(config, "tv");
-	return presetPath(env.DOWNLOADS_DIR, preset);
+	return seriesPathFor(env.DOWNLOADS_DIR, await loadDownloadsConfig());
 }
 
 async function fetchTorrentBytes(torrentFileUrl: string): Promise<Uint8Array> {

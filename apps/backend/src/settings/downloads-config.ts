@@ -27,6 +27,16 @@ export const DEFAULT_DOWNLOADS_CONFIG: DownloadsConfig = {
 	limits: { downloadBps: null, uploadBps: null },
 };
 
+/**
+ * True when `value` (relative to the downloads root) points at the root itself, e.g. ".", "./" or
+ * "a/..". A preset there would make e.g. the series folder the whole downloads folder, so nightly
+ * sync and replace-torrent would treat every torrent (films included) as a series.
+ */
+function resolvesToRoot(value: string): boolean {
+	const normalized = path.posix.normalize(value.replace(/\\/g, "/"));
+	return normalized === "." || normalized === "./";
+}
+
 const relativePathSchema = z
 	.string()
 	.trim()
@@ -36,6 +46,10 @@ const relativePathSchema = z
 	})
 	.refine((value) => !value.split(/[/\\]+/).includes(".."), {
 		message: "Must not contain a '..' segment",
+	})
+	.refine((value) => !resolvesToRoot(value), {
+		message:
+			"Must name a subfolder of the downloads folder, not the downloads folder itself",
 	});
 
 const folderPresetSchema = z.object({
@@ -57,7 +71,32 @@ export const downloadsConfigSchema = z.object({
 	limits: limitsSchema,
 });
 
-/** First preset matching `kind`, else the first preset overall. */
+/** First preset of exactly `kind`, or `null` when none exists. Never falls back to another kind. */
+export function findPresetForKind(
+	config: DownloadsConfig,
+	kind: PresetKind,
+): FolderPreset | null {
+	return config.presets.find((preset) => preset.kind === kind) ?? null;
+}
+
+/**
+ * Where the series preset lives under `root`, or `null` when no preset has kind `tv`.
+ * Strict on purpose: nightly sync and replace-torrent key off this path, and falling back to
+ * another preset (e.g. the films folder) would make them treat films as series.
+ */
+export function seriesPathFor(
+	root: string,
+	config: DownloadsConfig,
+): string | null {
+	const preset = findPresetForKind(config, "tv");
+	return preset ? presetPath(root, preset) : null;
+}
+
+/**
+ * Placement for a user-initiated add: the first preset matching `kind`, else the first preset
+ * overall. Only for choosing where a new torrent lands; anything that decides what a folder
+ * *means* (series detection, migration defaults) must use `findPresetForKind` instead.
+ */
 export function presetForKind(
 	config: DownloadsConfig,
 	kind: PresetKind,

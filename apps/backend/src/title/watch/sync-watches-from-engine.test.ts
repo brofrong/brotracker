@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
+import {
+	DEFAULT_DOWNLOADS_CONFIG,
+	type DownloadsConfig,
+	seriesPathFor,
+} from "../../settings/downloads-config";
 import type { TitleWatchRecord } from "./check-topic-now";
 import { syncWatchesFromEngine } from "./sync-watches-from-engine";
 
@@ -55,6 +60,43 @@ describe("syncWatchesFromEngine", () => {
 		expect(store.has("https://rutracker.org/forum/viewtopic.php?t=200")).toBe(
 			false,
 		);
+	});
+
+	test("no tv preset: the series path is null, nothing is upserted and the films folder is not treated as series", async () => {
+		const noTvPreset: DownloadsConfig = {
+			...DEFAULT_DOWNLOADS_CONFIG,
+			presets: [
+				{ id: "films", name: "Фильмы", relativePath: "films", kind: "films" },
+			],
+		};
+		const saved: TitleWatchRecord[] = [];
+		let listed = false;
+
+		const result = await syncWatchesFromEngine({
+			listTorrents: async () => {
+				listed = true;
+				return [
+					{
+						hash: "h1",
+						name: "Movie",
+						savePath: "/data/films",
+						topicId: "rutracker:300",
+						size: 1000,
+					},
+				];
+			},
+			getSeriesPath: async () => seriesPathFor("/data", noTvPreset),
+			loadWatch: async () => null,
+			saveWatch: async (record) => {
+				saved.push(record);
+			},
+			isCompletePack: () => false,
+			now: () => "2026-08-02T13:00:00.000Z",
+		});
+
+		expect(result).toEqual({ upserted: 0 });
+		expect(saved).toEqual([]);
+		expect(listed).toBe(false);
 	});
 
 	test("ignores torrents outside the series folder even with a topic id", async () => {

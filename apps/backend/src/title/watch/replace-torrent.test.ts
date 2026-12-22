@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
+import {
+	DEFAULT_DOWNLOADS_CONFIG,
+	seriesPathFor,
+} from "../../settings/downloads-config";
 import { createReplaceTorrent, ReplaceTorrentError } from "./replace-torrent";
 
 describe("replaceTorrent", () => {
@@ -61,5 +65,37 @@ describe("replaceTorrent", () => {
 		await expect(
 			replace({ topicId: "rutracker:1", torrentBytes: new Uint8Array([1]) }),
 		).rejects.toBeInstanceOf(ReplaceTorrentError);
+	});
+
+	test("no tv preset in the downloads config: refuses instead of re-adding into another preset's folder", async () => {
+		const calls: string[] = [];
+		const replace = createReplaceTorrent({
+			listTorrents: async () => [
+				{ hash: "film", savePath: "/data/films", topicId: "rutracker:1" },
+			],
+			removeKeepFiles: async (hash) => {
+				calls.push(`remove:${hash}`);
+			},
+			addTorrent: async () => {
+				calls.push("add");
+			},
+			seriesFolder: async () =>
+				seriesPathFor("/data", {
+					...DEFAULT_DOWNLOADS_CONFIG,
+					presets: [
+						{
+							id: "films",
+							name: "Фильмы",
+							relativePath: "films",
+							kind: "films",
+						},
+					],
+				}),
+		});
+
+		await expect(
+			replace({ topicId: "rutracker:1", torrentBytes: new Uint8Array([1]) }),
+		).rejects.toBeInstanceOf(ReplaceTorrentError);
+		expect(calls).toEqual([]);
 	});
 });
