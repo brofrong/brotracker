@@ -735,8 +735,9 @@
 		"groups": {
 			"downloading": "Downloading",
 			"ready": "Ready to watch",
-			"seeding": "Seeding",
-			"eta": "{{eta}} left"
+			"eta": "{{eta}} left",
+			"error": "Error",
+			"paused": "Paused"
 		},
 		"card": {
 			"downloaded": "{{done}} of {{total}}"

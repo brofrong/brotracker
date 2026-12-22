@@ -85,3 +85,24 @@ export function maxEta(
 	const known = torrents.flatMap((torrent) => torrent.etaSeconds ?? []);
 	return known.length > 0 ? Math.max(...known) : null;
 }
+
+/**
+ * The simple view's groups under «All»; every torrent lands in exactly one.
+ * The engine seeds whatever it finishes, so "ready" means finished either way.
+ */
+export function groupForSimpleView<
+	T extends Pick<FilterableTorrent, "stateKind"> & { addedOn: number },
+>(
+	torrents: readonly T[],
+): Record<"downloading" | "error" | "ready" | "paused", T[]> {
+	const inBuckets = (...buckets: TransferBucket[]) =>
+		torrents.filter((torrent) => buckets.includes(bucketOf(torrent)));
+	return {
+		downloading: inBuckets("downloading"),
+		error: inBuckets("error"),
+		ready: inBuckets("ready", "seeding").sort(
+			(left, right) => right.addedOn - left.addedOn,
+		),
+		paused: inBuckets("paused"),
+	};
+}

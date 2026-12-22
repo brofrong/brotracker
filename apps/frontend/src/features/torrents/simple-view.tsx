@@ -1,11 +1,10 @@
-import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLocale } from "#/shared/i18n/locale-provider";
@@ -18,6 +17,7 @@ import { TorrentCard, type TorrentTitle } from "./torrent-card";
 import {
 	bucketOf,
 	countBuckets,
+	groupForSimpleView,
 	maxEta,
 	type StatusBucket,
 } from "./torrent-filters";
@@ -60,16 +60,10 @@ export function SimpleView({
 }) {
 	const { t } = useTranslation("transfers");
 	const { bcp47 } = useLocale();
-	const [isSeedingOpen, setIsSeedingOpen] = useState(false);
 
 	const counts = countBuckets(torrents);
-	const inBucket = (item: StatusBucket) =>
-		torrents.filter((torrent) => bucketOf(torrent) === item);
-	const downloading = inBucket("downloading");
-	const ready = inBucket("ready");
-	const seeding = inBucket("seeding");
-	const downloadingEta = maxEta(downloading);
-	const shows = (item: StatusBucket) => bucket === "all" || bucket === item;
+	const groups = groupForSimpleView(torrents);
+	const downloadingEta = maxEta(groups.downloading);
 
 	const grid = (items: LiveTransfer[]) => (
 		<Grid columns={COLUMNS} gap={3}>
@@ -86,12 +80,16 @@ export function SimpleView({
 		</Grid>
 	);
 
-	const heading = (label: string, aside?: ReactNode) => (
-		<HStack gap={2} vAlign="center" wrap="wrap">
-			<Heading level={2}>{label}</Heading>
-			{aside}
-		</HStack>
-	);
+	const group = (label: string, items: LiveTransfer[], aside?: ReactNode) =>
+		items.length > 0 ? (
+			<VStack gap={3} width="100%">
+				<HStack gap={2} vAlign="center" wrap="wrap">
+					<Heading level={2}>{label}</Heading>
+					{aside}
+				</HStack>
+				{grid(items)}
+			</VStack>
+		) : null;
 
 	return (
 		<VStack gap={4} padding={3} width="100%">
@@ -110,49 +108,24 @@ export function SimpleView({
 				))}
 			</HStack>
 
-			{shows("downloading") && downloading.length > 0 ? (
-				<VStack gap={3} width="100%">
-					{heading(
+			{bucket === "all" ? (
+				<>
+					{group(
 						t("groups.downloading"),
+						groups.downloading,
 						downloadingEta ? (
 							<Text hasTabularNumbers type="supporting">
 								{t("groups.eta", { eta: formatEta(downloadingEta, bcp47) })}
 							</Text>
 						) : null,
 					)}
-					{grid(downloading)}
-				</VStack>
-			) : null}
-
-			{shows("ready") && ready.length > 0 ? (
-				<VStack gap={3} width="100%">
-					{heading(t("groups.ready"))}
-					{grid(ready)}
-				</VStack>
-			) : null}
-
-			{bucket === "all" && seeding.length > 0 ? (
-				<Collapsible
-					isOpen={isSeedingOpen}
-					onOpenChange={setIsSeedingOpen}
-					trigger={heading(t("groups.seeding"))}
-				>
-					{/* Closed, the cards are not mounted at all. */}
-					{isSeedingOpen ? grid(seeding) : null}
-				</Collapsible>
-			) : null}
-
-			{/* Picking the chip is asking to see them, so no collapsing here. */}
-			{bucket === "seeding" && seeding.length > 0 ? (
-				<VStack gap={3} width="100%">
-					{heading(t("groups.seeding"))}
-					{grid(seeding)}
-				</VStack>
-			) : null}
-
-			{bucket === "paused" || bucket === "error"
-				? grid(inBucket(bucket))
-				: null}
+					{group(t("groups.error"), groups.error)}
+					{group(t("groups.ready"), groups.ready)}
+					{group(t("groups.paused"), groups.paused)}
+				</>
+			) : (
+				grid(torrents.filter((torrent) => bucketOf(torrent) === bucket))
+			)}
 		</VStack>
 	);
 }

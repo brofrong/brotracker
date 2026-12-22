@@ -5,6 +5,7 @@ import {
 	bucketOf,
 	countBuckets,
 	type FilterableTorrent,
+	groupForSimpleView,
 	matchesSearch,
 	maxEta,
 	type TorrentFilters,
@@ -127,5 +128,42 @@ describe("maxEta", () => {
 	test("is null when nothing has an ETA", () => {
 		expect(maxEta([])).toBeNull();
 		expect(maxEta([{ etaSeconds: null }])).toBeNull();
+	});
+});
+
+describe("groupForSimpleView", () => {
+	const item = (stateKind: FilterableTorrent["stateKind"], addedOn = 0) => ({
+		stateKind,
+		addedOn,
+	});
+
+	test("puts completed and seeding together, newest first", () => {
+		const older = item("completed", 1);
+		const newer = item("seeding", 2);
+		expect(groupForSimpleView([older, newer]).ready).toEqual([newer, older]);
+	});
+
+	test("keeps every torrent in exactly one group", () => {
+		const torrents = [
+			item("downloading"),
+			item("stalled"),
+			item("error"),
+			item("seeding"),
+			item("completed"),
+			item("paused"),
+		];
+		const groups = Object.values(groupForSimpleView(torrents)).flat();
+		expect(groups).toHaveLength(torrents.length);
+		expect(new Set(groups)).toEqual(new Set(torrents));
+	});
+
+	test("shows everything paused", () => {
+		const torrents = [item("paused"), item("paused")];
+		expect(groupForSimpleView(torrents)).toEqual({
+			downloading: [],
+			error: [],
+			ready: [],
+			paused: torrents,
+		});
 	});
 });
