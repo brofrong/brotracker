@@ -57,21 +57,28 @@ export type RqbitClient = {
 	ping(): Promise<boolean>;
 };
 
-/** Default per-request timeout: everything except adding a torrent answers from rqbit's memory. */
+/** Default per-request timeout: everything except adding and removing a torrent answers from rqbit's memory. */
 export const RQBIT_REQUEST_TIMEOUT_MS = 10_000;
 /** `POST /torrents` resolves a magnet's metadata from peers inside the call, which can take a while. */
 export const RQBIT_ADD_TIMEOUT_MS = 60_000;
+/**
+ * Removing waits for the disk. rqbit drops the torrent before it deletes the files and stops
+ * halfway if the caller hangs up, so giving up early leaves the files behind with no torrent.
+ */
+export const RQBIT_REMOVE_TIMEOUT_MS = 5 * 60_000;
 
 export function createRqbitClient(options: {
 	baseUrl: string;
 	fetch?: typeof fetch;
 	requestTimeoutMs?: number;
 	addTimeoutMs?: number;
+	removeTimeoutMs?: number;
 }): RqbitClient {
 	const baseUrl = options.baseUrl.replace(/\/$/, "");
 	const fetchImpl = options.fetch ?? fetch;
 	const requestTimeoutMs = options.requestTimeoutMs ?? RQBIT_REQUEST_TIMEOUT_MS;
 	const addTimeoutMs = options.addTimeoutMs ?? RQBIT_ADD_TIMEOUT_MS;
+	const removeTimeoutMs = options.removeTimeoutMs ?? RQBIT_REMOVE_TIMEOUT_MS;
 
 	/**
 	 * Runs one request (fetch plus reading its body) under a deadline. A hung-but-alive rqbit
@@ -154,8 +161,12 @@ export function createRqbitClient(options: {
 		});
 	}
 
-	async function requestVoid(path: string, init?: RequestInit): Promise<void> {
-		await timed(path, requestTimeoutMs, async (signal) => {
+	async function requestVoid(
+		path: string,
+		init?: RequestInit,
+		timeoutMs = requestTimeoutMs,
+	): Promise<void> {
+		await timed(path, timeoutMs, async (signal) => {
 			await rawRequest(path, init, signal);
 		});
 	}
@@ -207,11 +218,19 @@ export function createRqbitClient(options: {
 		},
 
 		async forget(hash) {
-			await requestVoid(`/torrents/${hash}/forget`, { method: "POST" });
+			await requestVoid(
+				`/torrents/${hash}/forget`,
+				{ method: "POST" },
+				removeTimeoutMs,
+			);
 		},
 
 		async deleteWithFiles(hash) {
-			await requestVoid(`/torrents/${hash}/delete`, { method: "POST" });
+			await requestVoid(
+				`/torrents/${hash}/delete`,
+				{ method: "POST" },
+				removeTimeoutMs,
+			);
 		},
 
 		async updateOnlyFiles(hash, files) {

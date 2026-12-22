@@ -391,6 +391,56 @@ describe("timeouts", () => {
 	});
 });
 
+describe("removing a torrent", () => {
+	const removals = [
+		["deleteWithFiles", "delete"],
+		["forget", "forget"],
+	] as const;
+
+	// rqbit drops the torrent first and the files after it, and gives up on the files when the
+	// caller hangs up. On a busy disk that takes longer than an ordinary request.
+	for (const [method, path] of removals) {
+		test(`${method} outlives the default timeout`, async () => {
+			let answer!: (response: Response) => void;
+			let signal: AbortSignal | null | undefined;
+			let url = "";
+			const client = createRqbitClient({
+				baseUrl: BASE,
+				fetch: ((input: string, init?: RequestInit) => {
+					url = input;
+					signal = init?.signal;
+					return new Promise<Response>((resolve) => {
+						answer = resolve;
+					});
+				}) as unknown as typeof fetch,
+				requestTimeoutMs: 10,
+				removeTimeoutMs: 1000,
+			});
+
+			const removal = client[method](HASH);
+			await new Promise((resolve) => setTimeout(resolve, 40));
+			expect(signal?.aborted).toBe(false);
+			answer(new Response("{}"));
+
+			await removal;
+			expect(url).toBe(`${BASE}/torrents/${HASH}/${path}`);
+		});
+
+		test(`${method} still times out once the remove timeout passes`, async () => {
+			const client = createRqbitClient({
+				baseUrl: BASE,
+				fetch: (() => new Promise(() => {})) as unknown as typeof fetch,
+				requestTimeoutMs: 10_000,
+				removeTimeoutMs: 20,
+			});
+
+			await expect(client[method](HASH)).rejects.toBeInstanceOf(
+				EngineTimeoutError,
+			);
+		});
+	}
+});
+
 describe("torrent reads", () => {
 	test("details GETs the lowercased hash and keeps file attributes", async () => {
 		const { client, calls } = clientWith(
