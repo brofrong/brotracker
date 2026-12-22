@@ -11,8 +11,7 @@ import { renderSubfolder } from "./subfolder-template";
 /** The backend refuses bigger `.torrent` files. */
 export const MAX_TORRENT_FILE_BYTES = 10 * 1024 * 1024;
 
-export type AddSource =
-	{ kind: "file"; file: File } | { kind: "magnet"; uri: string };
+type AddSource = { kind: "file"; file: File } | { kind: "magnet"; uri: string };
 
 /** One torrent being configured. Unset fields follow the defaults. */
 export type AddItem = {

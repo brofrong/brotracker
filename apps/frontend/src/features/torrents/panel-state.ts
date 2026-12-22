@@ -1,5 +1,5 @@
 /** The file selection being edited in the side panel. */
-export type StagedSelection = {
+type StagedSelection = {
 	/** What the engine reported as included when last seen. */
 	base: ReadonlySet<number>;
 	selected: ReadonlySet<number>;
