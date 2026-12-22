@@ -60,7 +60,7 @@ type Props = {
 	title: { id: string; name: string | undefined } | undefined;
 	onClose: () => void;
 	onPauseAction: (action: PauseAction, ids: string[]) => Promise<void>;
-	onRequestDelete: (ids: string[], name: string | null) => void;
+	onRequestDelete: (ids: string[]) => void;
 	onPlay: (hash: string, fileIdx: number, name: string) => void;
 };
 
@@ -174,7 +174,6 @@ function PanelBody({
 								{tab === "general" ? (
 									<GeneralTab
 										detail={data}
-										name={name}
 										onPauseAction={onPauseAction}
 										onRequestDelete={onRequestDelete}
 										transfer={transfer}
@@ -379,13 +378,11 @@ function TrackersTab({ hash }: { hash: string }) {
 
 function GeneralTab({
 	detail,
-	name,
 	transfer,
 	onPauseAction,
 	onRequestDelete,
 }: {
 	detail: Detail;
-	name: string;
 	transfer: LiveTransfer | undefined;
 	onPauseAction: Props["onPauseAction"];
 	onRequestDelete: Props["onRequestDelete"];
@@ -474,7 +471,7 @@ function GeneralTab({
 				<Button clickAction={downloadPlaylist} label={t("panel.playlist")} />
 				<Button
 					label={t("panel.delete")}
-					onClick={() => onRequestDelete([detail.id], name)}
+					onClick={() => onRequestDelete([detail.id])}
 					variant="destructive"
 				/>
 			</HStack>

@@ -556,7 +556,7 @@
 		"resume": "Resume download",
 		"pause": "Pause",
 		"delete": "Delete",
-		"deleteTooltip": "Delete torrent and files",
+		"deleteTooltip": "Delete torrent…",
 		"pauseAll": "Pause all torrents",
 		"resumeAll": "Resume all torrents",
 		"resumeFailed": "Failed to resume torrent",
@@ -564,10 +564,16 @@
 		"pauseAllFailed": "Failed to pause all torrents",
 		"resumeAllFailed": "Failed to resume all torrents",
 		"deleted": "Torrent and files deleted",
+		"deletedKeepFiles": "Torrent deleted, files kept",
 		"deleteFailed": "Failed to delete torrent",
 		"deleteDialog": {
 			"title": "Delete torrent?",
-			"description": "“{{name}}” will be removed along with downloaded files. This cannot be undone.",
+			"titleMany_one": "Delete {{count}} torrent?",
+			"titleMany_other": "Delete {{count}} torrents?",
+			"modeLabel": "What to delete",
+			"keepFiles": "Torrent only (files stay)",
+			"withFiles": "With files · frees {{size}}",
+			"linkedNote": "Deleting doesn't change the watchlist: the linked title keeps its status. A tracked series is added again when its release is updated.",
 			"action": "Delete",
 			"cancel": "Cancel"
 		},
@@ -639,9 +645,6 @@
 			"deleted_one": "Deleted {{count}} torrent",
 			"deleted_other": "Deleted {{count}} torrents",
 			"deleteFailed": "Failed to delete selected torrents",
-			"deleteDialogTitle": "Delete selected torrents?",
-			"deleteDialogDescription_one": "{{count}} torrent will be removed along with downloaded files. This cannot be undone.",
-			"deleteDialogDescription_other": "{{count}} torrents will be removed along with downloaded files. This cannot be undone.",
 			"openTitle": "Go to title"
 		},
 		"menu": {

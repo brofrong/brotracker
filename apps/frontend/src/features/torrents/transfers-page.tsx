@@ -1,6 +1,5 @@
 "use client";
 
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
 import { Center } from "@astryxdesign/core/Center";
@@ -29,6 +28,7 @@ import { EngineBanner } from "#/shared/ui/engine-banner";
 import { magnetFromPaste, torrentFilesFromDataTransfer } from "./add-entry";
 import { AddTorrentDialog, type AddTorrentInitial } from "./add-torrent-dialog";
 import { ColumnPicker } from "./column-picker";
+import { DeleteDialog } from "./delete-dialog";
 import {
 	DetailedView,
 	type PauseAction,
@@ -52,12 +52,6 @@ import {
 	type TorrentFilters,
 } from "./torrent-filters";
 import { loadView, saveView, type TorrentsView } from "./view-preference";
-
-interface PendingDelete {
-	ids: string[];
-	/** Set for a single torrent; bulk deletes show a count instead. */
-	name: string | null;
-}
 
 /** `dragover` repeats while a drag is over the page; this long without one ends it. */
 const DRAG_IDLE_MS = 600;
@@ -113,9 +107,8 @@ export function TransfersPage() {
 	const [isLoading, setIsLoading] = useState(true);
 	const [isConnected, setIsConnected] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
-		null,
-	);
+	/** Torrents the delete dialog is asking about; empty while it is closed. */
+	const [deleteTargets, setDeleteTargets] = useState<LiveTransfer[]>([]);
 	const [linkTarget, setLinkTarget] = useState<LinkTitleTarget | null>(null);
 	const [playTarget, setPlayTarget] = useState<PlayerTarget | null>(null);
 	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
@@ -129,7 +122,7 @@ export function TransfersPage() {
 	const isDialogOpen =
 		isAddOpen ||
 		linkTarget !== null ||
-		pendingDelete !== null ||
+		deleteTargets.length > 0 ||
 		playTarget !== null ||
 		selectedHash !== null;
 
@@ -353,28 +346,24 @@ export function TransfersPage() {
 		}
 	};
 
-	const handleConfirmDelete = async () => {
-		if (!pendingDelete) {
-			return;
-		}
-
-		const { ids } = pendingDelete;
+	const handleConfirmDelete = async (deleteFiles: boolean) => {
+		const ids = deleteTargets.map((target) => target.id);
 		const snapshot = transfers;
 		const deleting = new Set(ids);
 		setTransfers((current) =>
 			current.filter((transfer) => !deleting.has(transfer.id)),
 		);
-		setPendingDelete(null);
+		setDeleteTargets([]);
 		if (selectedHash !== null && deleting.has(selectedHash)) {
 			setSelectedHash(null);
 		}
 
 		try {
 			if (ids.length === 1 && ids[0]) {
-				await deleteMutation.mutateAsync({ id: ids[0] });
-				toast({ body: t("deleted") });
+				await deleteMutation.mutateAsync({ id: ids[0], deleteFiles });
+				toast({ body: t(deleteFiles ? "deleted" : "deletedKeepFiles") });
 			} else {
-				await deleteManyMutation.mutateAsync({ ids });
+				await deleteManyMutation.mutateAsync({ ids, deleteFiles });
 				toast({ body: t("selection.deleted", { count: ids.length }) });
 			}
 		} catch (err) {
@@ -396,8 +385,10 @@ export function TransfersPage() {
 		saveView(browserStorage(), next);
 	};
 
-	const requestDelete = (ids: string[], name: string | null) =>
-		setPendingDelete({ ids, name });
+	const requestDelete = (ids: string[]) => {
+		const wanted = new Set(ids);
+		setDeleteTargets(transfers.filter((torrent) => wanted.has(torrent.id)));
+	};
 	const handleColumnsChange = (next: ColumnId[]) => {
 		setColumns(applyColumns(browserStorage(), next));
 	};
@@ -553,33 +544,15 @@ export function TransfersPage() {
 				}
 				transfer={transfers.find((item) => item.id === selectedHash)}
 			/>
-			<AlertDialog
-				actionLabel={t("deleteDialog.action")}
-				cancelLabel={t("deleteDialog.cancel")}
-				description={
-					pendingDelete
-						? pendingDelete.name !== null
-							? t("deleteDialog.description", { name: pendingDelete.name })
-							: t("selection.deleteDialogDescription", {
-									count: pendingDelete.ids.length,
-								})
-						: ""
-				}
-				isActionLoading={
-					deleteMutation.isPending || deleteManyMutation.isPending
-				}
-				isOpen={pendingDelete !== null}
-				onAction={handleConfirmDelete}
+			<DeleteDialog
+				onConfirm={(deleteFiles) => void handleConfirmDelete(deleteFiles)}
 				onOpenChange={(open) => {
 					if (!open) {
-						setPendingDelete(null);
+						setDeleteTargets([]);
 					}
 				}}
-				title={
-					pendingDelete && pendingDelete.name === null
-						? t("selection.deleteDialogTitle")
-						: t("deleteDialog.title")
-				}
+				targets={deleteTargets}
+				titleLinks={titleLinks}
 			/>
 			<LinkTitleDialog
 				onOpenChange={(open) => {

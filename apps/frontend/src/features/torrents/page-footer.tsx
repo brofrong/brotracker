@@ -66,7 +66,7 @@ export function PageFooter({
 	selectedIds: string[];
 	onClearSelection: () => void;
 	onPauseAction: (action: PauseAction, ids: string[] | "all") => Promise<void>;
-	onRequestDelete: (ids: string[], name: string | null) => void;
+	onRequestDelete: (ids: string[]) => void;
 	/** Set when exactly one selected torrent has a title. */
 	onOpenTitle: (() => void) | undefined;
 	isConnected: boolean;
@@ -138,7 +138,7 @@ export function PageFooter({
 			/>
 			<Button
 				label={t("selection.delete")}
-				onClick={() => onRequestDelete(selectedIds, null)}
+				onClick={() => onRequestDelete(selectedIds)}
 				size="sm"
 				icon={<Icon color="error" icon={Trash2} size="sm" />}
 				variant="ghost"

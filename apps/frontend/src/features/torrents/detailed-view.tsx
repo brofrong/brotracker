@@ -373,7 +373,7 @@ interface DetailedViewProps {
 	selectedKeys: Set<string>;
 	setSelectedKeys: Dispatch<SetStateAction<Set<string>>>;
 	onPauseAction: (action: PauseAction, ids: string[] | "all") => Promise<void>;
-	onRequestDelete: (ids: string[], name: string | null) => void;
+	onRequestDelete: (ids: string[]) => void;
 	onLinkTitle: (target: LinkTitleTarget) => void;
 }
 
@@ -498,7 +498,7 @@ export function DetailedView({
 
 	const requestDeleteSelected = () => {
 		if (selectedIds.length > 0) {
-			onRequestDelete(selectedIds, null);
+			onRequestDelete(selectedIds);
 		}
 	};
 
@@ -570,7 +570,7 @@ export function DetailedView({
 				id: "delete",
 				label: t("delete"),
 				icon: <Icon color="error" icon={Trash2} size="sm" />,
-				onSelect: () => onRequestDelete([item.id], item.name),
+				onSelect: () => onRequestDelete([item.id]),
 				group: "danger",
 			},
 		];
@@ -837,7 +837,7 @@ export function DetailedView({
 							<IconButton
 								icon={<Icon color="error" icon={Trash2} size="sm" />}
 								label={t("delete")}
-								onClick={() => onRequestDelete([item.id], item.name)}
+								onClick={() => onRequestDelete([item.id])}
 								size="sm"
 								tooltip={t("deleteTooltip")}
 								variant="ghost"
