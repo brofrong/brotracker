@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatSpeed } from "#/shared/lib/format";
-import { bpsToMb, mbToBps } from "#/shared/lib/speed-limit";
+import { bpsToMb, mbToBpsPreserving } from "#/shared/lib/speed-limit";
 import { trpc } from "#/shared/lib/trpc";
 
 /**
@@ -66,8 +66,8 @@ export function GlobalLimitControl({
 
 	const handleSave = () => {
 		setLimitsMutation.mutate({
-			downloadBps: mbToBps(downloadMb),
-			uploadBps: mbToBps(uploadMb),
+			downloadBps: mbToBpsPreserving(downloadMb, limitsQuery.data?.downloadBps),
+			uploadBps: mbToBpsPreserving(uploadMb, limitsQuery.data?.uploadBps),
 		});
 	};
 

@@ -18,7 +18,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { bpsToMb, mbToBps } from "#/shared/lib/speed-limit";
+import { bpsToMb, mbToBpsPreserving } from "#/shared/lib/speed-limit";
 import { trpc } from "#/shared/lib/trpc";
 
 import { QbMigrationWizard } from "./qb-migration-wizard";
@@ -102,8 +102,14 @@ export function DownloadsSettings() {
 		saveMutation.mutate({
 			presets,
 			limits: {
-				downloadBps: mbToBps(downloadMb),
-				uploadBps: mbToBps(uploadMb),
+				downloadBps: mbToBpsPreserving(
+					downloadMb,
+					settingsQuery.data?.limits.downloadBps,
+				),
+				uploadBps: mbToBpsPreserving(
+					uploadMb,
+					settingsQuery.data?.limits.uploadBps,
+				),
 			},
 		});
 	};

@@ -10,3 +10,17 @@ export function bpsToMb(bps: number | null): number | null {
 export function mbToBps(mb: number | null): number | null {
 	return mb == null ? null : Math.round(mb * BYTES_PER_MB);
 }
+
+/**
+ * The value to save: the loaded bytes/s while the field still shows it, so that
+ * display rounding never rewrites a limit the user did not edit.
+ */
+export function mbToBpsPreserving(
+	displayedMb: number | null,
+	loadedBps: number | null | undefined,
+): number | null {
+	if (loadedBps !== undefined && displayedMb === bpsToMb(loadedBps)) {
+		return loadedBps;
+	}
+	return mbToBps(displayedMb);
+}
