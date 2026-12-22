@@ -7,6 +7,7 @@ import {
 	findPresetForKind,
 	presetForKind,
 	presetPath,
+	resolveManualOutputFolder,
 	resolveOutputFolder,
 	seriesPathFor,
 } from "./downloads-config";
@@ -69,7 +70,15 @@ describe("downloadsConfigSchema: presets pointing at the downloads folder itself
 		test(`rejects relativePath ${JSON.stringify(relativePath)}`, () => {
 			const result = downloadsConfigSchema.safeParse({
 				...DEFAULT_DOWNLOADS_CONFIG,
-				presets: [{ id: "series", name: "Сериалы", relativePath, kind: "tv" }],
+				presets: [
+					{
+						id: "series",
+						name: "Сериалы",
+						relativePath,
+						kind: "tv",
+						subfolderTemplate: "",
+					},
+				],
 			});
 			expect(result.success).toBe(false);
 		});
@@ -79,7 +88,13 @@ describe("downloadsConfigSchema: presets pointing at the downloads folder itself
 		const result = downloadsConfigSchema.safeParse({
 			...DEFAULT_DOWNLOADS_CONFIG,
 			presets: [
-				{ id: "series", name: "Сериалы", relativePath: ".", kind: "tv" },
+				{
+					id: "series",
+					name: "Сериалы",
+					relativePath: ".",
+					kind: "tv",
+					subfolderTemplate: "",
+				},
 			],
 		});
 		expect(result.error?.issues[0]?.message).toContain(
@@ -91,7 +106,15 @@ describe("downloadsConfigSchema: presets pointing at the downloads folder itself
 		for (const relativePath of ["media/tv", "./tv", ".hidden", "tv/"]) {
 			const result = downloadsConfigSchema.safeParse({
 				...DEFAULT_DOWNLOADS_CONFIG,
-				presets: [{ id: "series", name: "Сериалы", relativePath, kind: "tv" }],
+				presets: [
+					{
+						id: "series",
+						name: "Сериалы",
+						relativePath,
+						kind: "tv",
+						subfolderTemplate: "",
+					},
+				],
 			});
 			expect(result.success).toBe(true);
 		}
@@ -102,7 +125,13 @@ describe("findPresetForKind / seriesPathFor", () => {
 	const filmsOnly: DownloadsConfig = {
 		...DEFAULT_DOWNLOADS_CONFIG,
 		presets: [
-			{ id: "films", name: "Фильмы", relativePath: "films", kind: "films" },
+			{
+				id: "films",
+				name: "Фильмы",
+				relativePath: "films",
+				kind: "films",
+				subfolderTemplate: "",
+			},
 		],
 	};
 
@@ -181,4 +210,42 @@ describe("resolveOutputFolder", () => {
 			}),
 		).toBe("/downloads");
 	});
+});
+
+describe("subfolderTemplate", () => {
+	test("a stored config without it parses with an empty template", () => {
+		const parsed = downloadsConfigSchema.parse({
+			presets: [
+				{ id: "films", name: "Films", relativePath: "films", kind: "films" },
+			],
+			limits: { downloadBps: null, uploadBps: null },
+		});
+		expect(parsed.presets[0]?.subfolderTemplate).toBe("");
+	});
+});
+
+describe("resolveManualOutputFolder", () => {
+	const films = DEFAULT_DOWNLOADS_CONFIG.presets[0]!;
+	const multi = { name: "Dune.2021.2160p", isMultiFile: true };
+
+	test("puts the torrent into the given subfolder of the preset", () => {
+		expect(
+			resolveManualOutputFolder("/downloads", films, "Dune (2021)", multi),
+		).toBe("/downloads/films/Dune (2021)");
+	});
+
+	test("an empty subfolder keeps the default placement", () => {
+		expect(resolveManualOutputFolder("/downloads", films, "", multi)).toBe(
+			"/downloads/films/Dune.2021.2160p",
+		);
+	});
+
+	test.each(["../x", "/abs", "a/../../b", "a/.."])(
+		"rejects %s with a RangeError",
+		(subfolder) => {
+			expect(() =>
+				resolveManualOutputFolder("/downloads", films, subfolder, multi),
+			).toThrow(RangeError);
+		},
+	);
 });

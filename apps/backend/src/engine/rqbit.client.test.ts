@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { EngineRequestError, EngineUnavailableError } from "./engine.types";
+import {
+	EngineRequestError,
+	EngineTimeoutError,
+	EngineUnavailableError,
+} from "./engine.types";
 import { createRqbitClient } from "./rqbit.client";
 import type { RqbitLimits } from "./rqbit.types";
 
@@ -327,6 +331,22 @@ describe("timeouts", () => {
 		await expect(client.listTorrents()).rejects.toBeInstanceOf(
 			EngineUnavailableError,
 		);
+	});
+
+	test("both the default and the add deadline reject with EngineTimeoutError", async () => {
+		const client = createRqbitClient({
+			baseUrl: BASE,
+			fetch: hangingFetch,
+			requestTimeoutMs: 10,
+			addTimeoutMs: 10,
+		});
+
+		await expect(client.listTorrents()).rejects.toBeInstanceOf(
+			EngineTimeoutError,
+		);
+		await expect(
+			client.add("magnet:?xt=urn:btih:" + HASH, { listOnly: true }),
+		).rejects.toBeInstanceOf(EngineTimeoutError);
 	});
 
 	test("adding a torrent uses the longer add timeout", async () => {

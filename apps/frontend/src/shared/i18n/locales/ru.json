@@ -193,6 +193,7 @@
 			"presetsTitle": "Пресеты папок",
 			"presetName": "Название",
 			"presetPath": "Путь (относительно корневой папки)",
+			"subfolderTemplate": "Шаблон подпапки",
 			"presetKind": "Тип",
 			"kindFilms": "Фильмы",
 			"kindTv": "Сериалы",

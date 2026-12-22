@@ -1,6 +1,10 @@
 import type { z } from "zod";
 
-import { EngineRequestError, EngineUnavailableError } from "./engine.types";
+import {
+	EngineRequestError,
+	EngineTimeoutError,
+	EngineUnavailableError,
+} from "./engine.types";
 import {
 	rqbitAddTorrentResponseSchema,
 	type RqbitLimits,
@@ -84,11 +88,13 @@ export function createRqbitClient(options: {
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const deadline = new Promise<never>((_, reject) => {
 			timer = setTimeout(() => {
-				const error = new EngineUnavailableError(
+				const error = new EngineTimeoutError(
 					`rqbit did not answer ${path} within ${timeoutMs} ms`,
 				);
-				controller.abort(error);
+				// Reject first: aborting fails the fetch synchronously, and that failure must not
+				// win the race with a less specific error.
 				reject(error);
+				controller.abort(error);
 			}, timeoutMs);
 		});
 		try {

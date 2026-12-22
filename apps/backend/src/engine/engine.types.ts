@@ -12,13 +12,18 @@ export type EngineStateKind =
 	| "error"
 	| "metadata";
 
-export type TorrentMeta = { topicId: string | null; addedAt: Date | null };
+export type TorrentMeta = {
+	topicId: string | null;
+	addedAt: Date | null;
+	folderPresetId: string | null;
+};
 
 export type LiveTorrent = {
 	id: string;
 	name: string;
 	progress: number;
 	size: number;
+	downloadedBytes: number;
 	downloadSpeed: number;
 	uploadSpeed: number;
 	etaSeconds: number | null;
@@ -28,6 +33,8 @@ export type LiveTorrent = {
 	stateLabel: string;
 	topicId: string | null;
 	error: string | null;
+	folderPresetId: string | null;
+	tracker: "rutracker" | "kinozal" | null;
 };
 
 /** Thrown when the rqbit engine process cannot be reached at all (down, not started, connection refused). */
@@ -35,6 +42,22 @@ export class EngineUnavailableError extends Error {
 	constructor(message = "Torrent engine is unavailable") {
 		super(message);
 		this.name = "EngineUnavailableError";
+	}
+}
+
+/** Thrown when rqbit did not answer within the request's deadline. */
+export class EngineTimeoutError extends EngineUnavailableError {
+	constructor(message: string) {
+		super(message);
+		this.name = "EngineTimeoutError";
+	}
+}
+
+/** Thrown when a manual add targets a torrent the engine already has. */
+export class TorrentExistsError extends Error {
+	constructor(message = "Torrent is already added") {
+		super(message);
+		this.name = "TorrentExistsError";
 	}
 }
 
@@ -57,7 +80,25 @@ export type TorrentPreview = {
 	name: string;
 	isMultiFile: boolean;
 	totalBytes: number;
-	files: { index: number; path: string[]; length: number }[];
+	/** Pad files are left out, so indices may have gaps. */
+	files: {
+		index: number;
+		path: string[];
+		length: number;
+		playable: boolean;
+		isSample: boolean;
+	}[];
+	alreadyAdded: boolean;
+};
+
+export type ManualAddInput = {
+	source: TorrentSource;
+	presetId: string;
+	/** Relative to the preset folder; `""` keeps the default placement. */
+	subfolder: string;
+	/** rqbit file indices; `null` takes every file. */
+	onlyFiles: number[] | null;
+	paused: boolean;
 };
 
 export type AddTorrentInput = {
@@ -120,6 +161,10 @@ export type Engine = {
 	listTorrents(): Promise<LiveTorrent[]>;
 	previewTorrent(source: TorrentSource): Promise<TorrentPreview>;
 	addTorrent(input: AddTorrentInput): Promise<{ infoHash: string }>;
+	addManual(input: ManualAddInput): Promise<{ infoHash: string }>;
+	freeSpaceByPreset(): Promise<
+		{ presetId: string; freeBytes: number | null }[]
+	>;
 	pause(hashes: string[] | "all"): Promise<void>;
 	resume(hashes: string[] | "all"): Promise<void>;
 	remove(hashes: string[], opts: { deleteFiles: boolean }): Promise<void>;

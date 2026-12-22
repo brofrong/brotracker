@@ -1,6 +1,8 @@
 import {
 	type DownloadsConfig,
 	presetForKind,
+	presetPath,
+	resolveManualOutputFolder,
 	resolveOutputFolder,
 } from "../settings/downloads-config";
 import { trackersFromTorrent } from "./bencode";
@@ -10,12 +12,17 @@ import type {
 	AddTorrentInput,
 	Engine,
 	LiveTorrent,
+	ManualAddInput,
 	SpeedLimits,
 	TorrentPreview,
 	TorrentSource,
 	TransferStats,
 } from "./engine.types";
-import { EngineRequestError, EngineUnavailableError } from "./engine.types";
+import {
+	EngineRequestError,
+	EngineUnavailableError,
+	TorrentExistsError,
+} from "./engine.types";
 import { isPadFile, isPlayable, isSample } from "./file-kinds";
 import { toLiveTorrent } from "./live-torrent";
 import { createOrphanSweeper } from "./orphan-sweeper";
@@ -127,22 +134,100 @@ export function createEngine(deps: EngineDeps): Engine {
 		const details = await deps.client.add(sourceBody(source), {
 			listOnly: true,
 		});
+		const infoHash = details.info_hash.toLowerCase();
+		const present = await deps.client.listTorrents();
 		const files = details.files ?? [];
 		const isMultiFile =
 			files.length > 1 || (files[0]?.components.length ?? 0) > 1;
 		const totalBytes = files.reduce((sum, file) => sum + file.length, 0);
 
 		return {
-			infoHash: details.info_hash.toLowerCase(),
+			infoHash,
 			name: details.name ?? details.info_hash,
 			isMultiFile,
 			totalBytes,
-			files: files.map((file, index) => ({
-				index,
-				path: file.components,
-				length: file.length,
-			})),
+			files: files.flatMap((file, index) =>
+				isPadFile(file)
+					? []
+					: [
+							{
+								index,
+								path: file.components,
+								length: file.length,
+								playable: isPlayable(file.components),
+								isSample: isSample(file.components, file.length),
+							},
+						],
+			),
+			alreadyAdded: present.some(
+				(torrent) => torrent.info_hash.toLowerCase() === infoHash,
+			),
 		};
+	}
+
+	/** The shared add path: meta row first, rolled back if rqbit refuses, then an optional pause. */
+	async function addWithMeta(
+		hash: string,
+		request: {
+			source: TorrentSource;
+			outputFolder: string;
+			folderPresetId: string | null;
+			topicId: string | null;
+			onlyFiles?: number[];
+			paused?: boolean;
+			addedAt?: Date;
+		},
+	): Promise<{ infoHash: string }> {
+		inFlightAddHashes.add(hash);
+		try {
+			// Read any pre-existing row before overwriting it: a re-add (e.g. a watch re-queuing
+			// the same hash) must not wipe a real topicId/folderPresetId link just because this
+			// particular add didn't specify one.
+			const existing = await deps.repo.getMeta(hash);
+			const topicId = request.topicId ?? existing?.topicId ?? null;
+			const resolvedFolderPresetId =
+				request.folderPresetId ?? existing?.folderPresetId ?? null;
+
+			await deps.repo.upsertMeta(hash, {
+				topicId,
+				folderPresetId: resolvedFolderPresetId,
+				...(request.addedAt ? { addedAt: request.addedAt } : {}),
+			});
+
+			try {
+				await deps.client.add(sourceBody(request.source), {
+					outputFolder: request.outputFolder,
+					onlyFiles: request.onlyFiles,
+				});
+			} catch (error) {
+				// Only a failed client.add means the torrent never actually got added: restore
+				// whatever row existed before this call (or delete it if there was none), rather
+				// than unconditionally deleting, which would wipe a real pre-existing link.
+				if (existing) {
+					await deps.repo.upsertMeta(hash, {
+						topicId: existing.topicId,
+						folderPresetId: existing.folderPresetId,
+						...(existing.addedAt ? { addedAt: existing.addedAt } : {}),
+					});
+				} else {
+					await deps.repo.deleteMeta([hash]);
+				}
+				throw error;
+			}
+
+			if (request.paused) {
+				// Caveat: rqbit's initial hash check stays frozen while the torrent is paused (it
+				// sits in `initializing` until resumed), so never pause right after add and then
+				// wait for the check to finish; the qB migration adds unpaused for this reason.
+				// The torrent is now added to rqbit with a correct meta row; a pause failure here
+				// must not undo either of those, so it's outside the add's try/catch above.
+				await deps.client.pause(hash);
+			}
+
+			return { infoHash: hash };
+		} finally {
+			inFlightAddHashes.delete(hash);
+		}
 	}
 
 	return {
@@ -218,56 +303,73 @@ export function createEngine(deps: EngineDeps): Engine {
 				folderPresetId = null;
 			}
 
-			inFlightAddHashes.add(hash);
-			try {
-				// Read any pre-existing row before overwriting it: a re-add (e.g. a watch re-queuing
-				// the same hash) must not wipe a real topicId/folderPresetId link just because this
-				// particular add didn't specify one.
-				const existing = await deps.repo.getMeta(hash);
-				const topicId = input.topicId ?? existing?.topicId ?? null;
-				const resolvedFolderPresetId =
-					folderPresetId ?? existing?.folderPresetId ?? null;
+			return addWithMeta(hash, {
+				source: input.source,
+				outputFolder,
+				folderPresetId,
+				topicId: input.topicId,
+				onlyFiles: input.onlyFiles,
+				paused: input.paused,
+				addedAt: input.addedAt,
+			});
+		},
 
-				await deps.repo.upsertMeta(hash, {
-					topicId,
-					folderPresetId: resolvedFolderPresetId,
-					...(input.addedAt ? { addedAt: input.addedAt } : {}),
-				});
-
-				try {
-					await deps.client.add(sourceBody(input.source), {
-						outputFolder,
-						onlyFiles: input.onlyFiles,
-					});
-				} catch (error) {
-					// Only a failed client.add means the torrent never actually got added: restore
-					// whatever row existed before this call (or delete it if there was none), rather
-					// than unconditionally deleting, which would wipe a real pre-existing link.
-					if (existing) {
-						await deps.repo.upsertMeta(hash, {
-							topicId: existing.topicId,
-							folderPresetId: existing.folderPresetId,
-							...(existing.addedAt ? { addedAt: existing.addedAt } : {}),
-						});
-					} else {
-						await deps.repo.deleteMeta([hash]);
-					}
-					throw error;
-				}
-
-				if (input.paused) {
-					// Caveat: rqbit's initial hash check stays frozen while the torrent is paused (it
-					// sits in `initializing` until resumed), so never pause right after add and then
-					// wait for the check to finish; the qB migration adds unpaused for this reason.
-					// The torrent is now added to rqbit with a correct meta row; a pause failure here
-					// must not undo either of those, so it's outside the add's try/catch above.
-					await deps.client.pause(hash);
-				}
-
-				return { infoHash: hash };
-			} finally {
-				inFlightAddHashes.delete(hash);
+		async addManual(input: ManualAddInput) {
+			ensureReady();
+			const { onlyFiles, subfolder } = input;
+			const downloads = await deps.loadDownloads();
+			const preset = downloads.presets.find((p) => p.id === input.presetId);
+			if (!preset) {
+				throw new RangeError(`unknown preset: ${input.presetId}`);
 			}
+			if (onlyFiles?.length === 0) {
+				throw new RangeError("onlyFiles must not be empty");
+			}
+			// A bad subfolder is rejected before rqbit is asked anything; the torrent only
+			// matters for the empty subfolder, which cannot be bad.
+			resolveManualOutputFolder(deps.downloadsDir, preset, subfolder, {
+				name: "",
+				isMultiFile: false,
+			});
+
+			const preview = await doPreview(input.source);
+			const hash = preview.infoHash;
+			// `inFlightAddHashes` catches the same torrent submitted twice at once.
+			if (preview.alreadyAdded || inFlightAddHashes.has(hash)) {
+				throw new TorrentExistsError();
+			}
+			const indices = new Set(preview.files.map((file) => file.index));
+			const unknown = onlyFiles?.find((index) => !indices.has(index));
+			if (unknown !== undefined) {
+				throw new RangeError(`invalid file index: ${unknown}`);
+			}
+
+			return addWithMeta(hash, {
+				source: input.source,
+				outputFolder: resolveManualOutputFolder(
+					deps.downloadsDir,
+					preset,
+					subfolder,
+					preview,
+				),
+				folderPresetId: preset.id,
+				topicId: null,
+				onlyFiles: onlyFiles ?? undefined,
+				paused: input.paused,
+			});
+		},
+
+		async freeSpaceByPreset() {
+			ensureReady();
+			const { presets } = await deps.loadDownloads();
+			return Promise.all(
+				presets.map(async (preset) => ({
+					presetId: preset.id,
+					freeBytes: await computeFreeSpace(
+						presetPath(deps.downloadsDir, preset),
+					),
+				})),
+			);
 		},
 
 		async pause(hashes) {

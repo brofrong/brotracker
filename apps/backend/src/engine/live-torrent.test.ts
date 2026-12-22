@@ -73,6 +73,7 @@ describe("toLiveTorrent", () => {
 		const meta: TorrentMeta = {
 			topicId: "topic-1",
 			addedAt: new Date("2024-01-01T00:00:00.000Z"),
+			folderPresetId: null,
 		};
 
 		const live = toLiveTorrent(detailsFixture(), meta, {
@@ -218,5 +219,21 @@ describe("toLiveTorrent", () => {
 
 		expect(live.error).toBe("disk full");
 		expect(live.stateKind).toBe("error");
+	});
+
+	test("exposes downloaded bytes, the folder preset and the tracker", () => {
+		const ctx = { nowMs: NOW_MS, zeroSpeedSinceMs: null };
+		const linked = toLiveTorrent(
+			detailsFixture(),
+			{ topicId: "rutracker:12345", addedAt: null, folderPresetId: "films" },
+			ctx,
+		);
+		const bare = toLiveTorrent(detailsFixture(), null, ctx);
+
+		expect(linked.downloadedBytes).toBe(500);
+		expect(linked.folderPresetId).toBe("films");
+		expect(linked.tracker).toBe("rutracker");
+		expect(bare.folderPresetId).toBeNull();
+		expect(bare.tracker).toBeNull();
 	});
 });

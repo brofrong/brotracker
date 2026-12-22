@@ -30,6 +30,7 @@ type PresetDraft = {
 	name: string;
 	relativePath: string;
 	kind: PresetKind;
+	subfolderTemplate: string;
 };
 
 /** The engine's limits are bytes/s; this form edits them as MB/s (empty = unlimited). */
@@ -92,7 +93,13 @@ export function DownloadsSettings() {
 	const addPreset = () => {
 		setPresets((current) => [
 			...current,
-			{ id: crypto.randomUUID(), name: "", relativePath: "", kind: "other" },
+			{
+				id: crypto.randomUUID(),
+				name: "",
+				relativePath: "",
+				kind: "other",
+				subfolderTemplate: "",
+			},
 		]);
 	};
 
@@ -179,6 +186,15 @@ export function DownloadsSettings() {
 										updatePreset(preset.id, { relativePath: value })
 									}
 									value={preset.relativePath}
+									width="100%"
+								/>
+								<TextInput
+									label={t("downloads.subfolderTemplate")}
+									onChange={(value) =>
+										updatePreset(preset.id, { subfolderTemplate: value })
+									}
+									placeholder="{title} ({year})"
+									value={preset.subfolderTemplate}
 									width="100%"
 								/>
 								<Selector

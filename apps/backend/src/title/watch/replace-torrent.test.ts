@@ -88,6 +88,7 @@ describe("replaceTorrent", () => {
 							name: "Фильмы",
 							relativePath: "films",
 							kind: "films",
+							subfolderTemplate: "",
 						},
 					],
 				}),

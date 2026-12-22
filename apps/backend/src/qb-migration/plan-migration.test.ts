@@ -163,7 +163,13 @@ describe("defaultMappings", () => {
 			{
 				...DEFAULT_DOWNLOADS_CONFIG,
 				presets: [
-					{ id: "films", name: "Фильмы", relativePath: "films", kind: "films" },
+					{
+						id: "films",
+						name: "Фильмы",
+						relativePath: "films",
+						kind: "films",
+						subfolderTemplate: "",
+					},
 				],
 			},
 		);
@@ -177,7 +183,13 @@ describe("defaultMappings", () => {
 			{
 				...DEFAULT_DOWNLOADS_CONFIG,
 				presets: [
-					{ id: "series", name: "Сериалы", relativePath: "series", kind: "tv" },
+					{
+						id: "series",
+						name: "Сериалы",
+						relativePath: "series",
+						kind: "tv",
+						subfolderTemplate: "",
+					},
 				],
 			},
 		);

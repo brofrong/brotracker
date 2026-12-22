@@ -51,6 +51,12 @@ function createFakeEngine(opts: FakeEngineOpts = {}, calls: string[] = []) {
 			}
 			return opts.preview;
 		},
+		addManual: async () => {
+			throw new Error("not used");
+		},
+		freeSpaceByPreset: async () => {
+			throw new Error("not used");
+		},
 		addTorrent: async (input) => {
 			const outputFolder =
 				"outputFolder" in input.target ? input.target.outputFolder : "?";
@@ -352,11 +358,36 @@ describe("createMigrationRunner", () => {
 					name: "Show.S01",
 					isMultiFile: true,
 					totalBytes: 500,
+					alreadyAdded: false,
 					files: [
-						{ index: 0, path: ["e01.mkv"], length: 100 },
-						{ index: 1, path: [".pad", "0"], length: 50 },
-						{ index: 2, path: ["e02.mkv"], length: 100 },
-						{ index: 3, path: ["e03.mkv"], length: 200 },
+						{
+							index: 0,
+							path: ["e01.mkv"],
+							length: 100,
+							playable: true,
+							isSample: false,
+						},
+						{
+							index: 1,
+							path: [".pad", "0"],
+							length: 50,
+							playable: true,
+							isSample: false,
+						},
+						{
+							index: 2,
+							path: ["e02.mkv"],
+							length: 100,
+							playable: true,
+							isSample: false,
+						},
+						{
+							index: 3,
+							path: ["e03.mkv"],
+							length: 200,
+							playable: true,
+							isSample: false,
+						},
 					],
 				},
 			},
@@ -405,9 +436,22 @@ describe("createMigrationRunner", () => {
 					name: "Show.S01",
 					isMultiFile: true,
 					totalBytes: 200,
+					alreadyAdded: false,
 					files: [
-						{ index: 0, path: ["e01.mkv"], length: 100 },
-						{ index: 1, path: ["e02.mkv"], length: 100 },
+						{
+							index: 0,
+							path: ["e01.mkv"],
+							length: 100,
+							playable: true,
+							isSample: false,
+						},
+						{
+							index: 1,
+							path: ["e02.mkv"],
+							length: 100,
+							playable: true,
+							isSample: false,
+						},
 					],
 				},
 			},

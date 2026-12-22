@@ -11,8 +11,13 @@ import {
 	AddFromTrackerPreconditionError,
 } from "./add-from-tracker";
 import { iterateTorrentUpdates, refreshTorrentUpdates } from "./engine.poller";
-import type { Engine } from "./engine.types";
-import { EngineRequestError, EngineUnavailableError } from "./engine.types";
+import type { Engine, TorrentSource } from "./engine.types";
+import {
+	EngineRequestError,
+	EngineTimeoutError,
+	EngineUnavailableError,
+	TorrentExistsError,
+} from "./engine.types";
 import { addFromTracker, engine, onEngineStatus } from "./index";
 import type { EngineStatus } from "./supervisor";
 
@@ -42,6 +47,45 @@ const limitsSetInput = z.object({
 
 const setFilesInput = torrentIdInput.extend({
 	onlyFiles: z.array(z.number().int().nonnegative()).min(1),
+});
+
+/** A `.torrent` file is tiny; this only stops someone uploading a video by mistake. */
+const MAX_TORRENT_FILE_BYTES = 10 * 1024 * 1024;
+
+const torrentSourceInput = z.discriminatedUnion("kind", [
+	z.object({
+		kind: z.literal("file"),
+		base64: z
+			.string()
+			.min(1)
+			.refine(
+				(value) => Buffer.byteLength(value, "base64") <= MAX_TORRENT_FILE_BYTES,
+				{ message: "torrent_file_too_large" },
+			),
+	}),
+	z.object({
+		kind: z.literal("magnet"),
+		// rqbit would fetch any URL given to it, so only magnets get through.
+		uri: z.string().startsWith("magnet:"),
+	}),
+]);
+
+function toTorrentSource(
+	source: z.infer<typeof torrentSourceInput>,
+): TorrentSource {
+	return source.kind === "file"
+		? { kind: "bytes", bytes: Buffer.from(source.base64, "base64") }
+		: source;
+}
+
+const previewInput = z.object({ source: torrentSourceInput });
+
+const addManualInput = z.object({
+	source: torrentSourceInput,
+	presetId: z.string().min(1),
+	subfolder: z.string(),
+	onlyFiles: z.array(z.number().int().nonnegative()).min(1).nullable(),
+	paused: z.boolean(),
 });
 
 const addInput = z.object({
@@ -270,6 +314,61 @@ export function createEngineRouter(deps: EngineRouterDeps) {
 				await refreshTorrentUpdates();
 				return { ok: true as const };
 			}),
+
+		preview: protectedProcedure
+			.input(previewInput)
+			.mutation(async ({ input }) => {
+				try {
+					return await deps.engine.previewTorrent(
+						toTorrentSource(input.source),
+					);
+				} catch (error) {
+					// Usually a magnet nobody seeds: the engine itself is fine.
+					if (error instanceof EngineTimeoutError) {
+						throw new TRPCError({
+							code: "TIMEOUT",
+							message: "preview_timeout",
+						});
+					}
+					mapEngineError(error);
+				}
+			}),
+
+		addManual: protectedProcedure
+			.input(addManualInput)
+			.mutation(async ({ input }) => {
+				let added: { infoHash: string };
+				try {
+					added = await deps.engine.addManual({
+						...input,
+						source: toTorrentSource(input.source),
+					});
+				} catch (error) {
+					if (error instanceof TorrentExistsError) {
+						throw new TRPCError({
+							code: "CONFLICT",
+							message: "already_added",
+						});
+					}
+					if (error instanceof RangeError) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message: error.message,
+						});
+					}
+					mapEngineError(error);
+				}
+				await refreshTorrentUpdates();
+				return added;
+			}),
+
+		freeSpaceByPreset: protectedProcedure.query(async () => {
+			try {
+				return await deps.engine.freeSpaceByPreset();
+			} catch (error) {
+				mapEngineError(error);
+			}
+		}),
 
 		add: protectedProcedure.input(addInput).mutation(async ({ input }) => {
 			try {

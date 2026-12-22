@@ -16,6 +16,7 @@ function liveTorrent(overrides: Partial<LiveTorrent> = {}): LiveTorrent {
 		name: "Some.Torrent",
 		progress: 0.5,
 		size: 1000,
+		downloadedBytes: 500,
 		downloadSpeed: 10,
 		uploadSpeed: 0,
 		etaSeconds: 42,
@@ -25,6 +26,8 @@ function liveTorrent(overrides: Partial<LiveTorrent> = {}): LiveTorrent {
 		stateLabel: "Loading",
 		topicId: "rutracker:123",
 		error: null,
+		folderPresetId: null,
+		tracker: "rutracker",
 		...overrides,
 	};
 }

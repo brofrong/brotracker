@@ -193,6 +193,7 @@
 			"presetsTitle": "Folder presets",
 			"presetName": "Name",
 			"presetPath": "Path (relative to the root folder)",
+			"subfolderTemplate": "Subfolder template",
 			"presetKind": "Kind",
 			"kindFilms": "Movies",
 			"kindTv": "TV series",

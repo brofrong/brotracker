@@ -12,6 +12,8 @@ export type FolderPreset = {
 	name: string;
 	relativePath: string;
 	kind: PresetKind;
+	/** Subfolder suggested for a manual add, with `{title}` / `{year}`; `""` means none. */
+	subfolderTemplate: string;
 };
 
 export type DownloadsConfig = {
@@ -21,8 +23,20 @@ export type DownloadsConfig = {
 
 export const DEFAULT_DOWNLOADS_CONFIG: DownloadsConfig = {
 	presets: [
-		{ id: "films", name: "Фильмы", relativePath: "films", kind: "films" },
-		{ id: "series", name: "Сериалы", relativePath: "series", kind: "tv" },
+		{
+			id: "films",
+			name: "Фильмы",
+			relativePath: "films",
+			kind: "films",
+			subfolderTemplate: "",
+		},
+		{
+			id: "series",
+			name: "Сериалы",
+			relativePath: "series",
+			kind: "tv",
+			subfolderTemplate: "",
+		},
 	],
 	limits: { downloadBps: null, uploadBps: null },
 };
@@ -57,6 +71,7 @@ const folderPresetSchema = z.object({
 	name: z.string().trim().min(1, "Name is required"),
 	relativePath: relativePathSchema,
 	kind: z.enum(["films", "tv", "other"]),
+	subfolderTemplate: z.string().trim().default(""),
 });
 
 const limitsSchema = z.object({
@@ -146,6 +161,36 @@ export function resolveOutputFolder(
 		throw new Error(
 			`Resolved output folder escapes downloads root: ${resolved}`,
 		);
+	}
+
+	return resolved;
+}
+
+/**
+ * Placement for a manual add: `subfolder` (user-editable) under the preset folder, or the
+ * default placement when it is empty. Throws `RangeError` for a subfolder that could leave
+ * the preset folder.
+ */
+export function resolveManualOutputFolder(
+	root: string,
+	preset: FolderPreset,
+	subfolder: string,
+	torrent: { name: string; isMultiFile: boolean },
+): string {
+	if (subfolder === "") {
+		return resolveOutputFolder(root, preset, torrent);
+	}
+
+	const base = presetPath(root, preset);
+	const resolved = path.join(base, subfolder);
+	const baseAbs = path.resolve(base);
+	const resolvedAbs = path.resolve(resolved);
+	if (
+		path.isAbsolute(subfolder) ||
+		subfolder.split(/[/\\]+/).includes("..") ||
+		(resolvedAbs !== baseAbs && !resolvedAbs.startsWith(baseAbs + path.sep))
+	) {
+		throw new RangeError(`Invalid subfolder: ${subfolder}`);
 	}
 
 	return resolved;

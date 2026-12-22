@@ -7,10 +7,9 @@ export const rqbitFileSchema = z
 		components: z.array(z.string()),
 		length: z.number(),
 		included: z.boolean(),
-		attributes: z
-			.object({ padding: z.boolean().optional() })
-			.passthrough()
-			.optional(),
+		// Only `isPadFile` reads it, defensively: an unexpected shape (e.g. null) must not
+		// fail the whole torrent list.
+		attributes: z.unknown().optional(),
 	})
 	.passthrough();
 

@@ -66,7 +66,13 @@ describe("syncWatchesFromEngine", () => {
 		const noTvPreset: DownloadsConfig = {
 			...DEFAULT_DOWNLOADS_CONFIG,
 			presets: [
-				{ id: "films", name: "Фильмы", relativePath: "films", kind: "films" },
+				{
+					id: "films",
+					name: "Фильмы",
+					relativePath: "films",
+					kind: "films",
+					subfolderTemplate: "",
+				},
 			],
 		};
 		const saved: TitleWatchRecord[] = [];

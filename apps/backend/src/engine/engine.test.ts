@@ -6,7 +6,12 @@ import {
 } from "../settings/downloads-config";
 import { createEngine, type EngineDeps } from "./engine";
 import type { EngineTorrentMeta } from "./engine-torrent.repository";
-import { EngineRequestError, EngineUnavailableError } from "./engine.types";
+import {
+	EngineRequestError,
+	EngineUnavailableError,
+	type ManualAddInput,
+	TorrentExistsError,
+} from "./engine.types";
 import {
 	type AddTorrentOptions,
 	createRqbitClient,
@@ -472,6 +477,158 @@ describe("createEngine", () => {
 			await engine.listTorrents();
 			expect(repo.metaRows.has(HASH)).toBe(false);
 		});
+	});
+
+	describe("addManual", () => {
+		const input: ManualAddInput = {
+			source: { kind: "magnet", uri: `magnet:?xt=urn:btih:${HASH}` },
+			presetId: "films",
+			subfolder: "Dune (2021)",
+			onlyFiles: null,
+			paused: false,
+		};
+
+		test("adds into the preset subfolder and records the preset", async () => {
+			const { engine, client, repo } = createTestEngine({});
+
+			const result = await engine.addManual({ ...input, onlyFiles: [1] });
+
+			expect(result).toEqual({ infoHash: HASH });
+			expect(client.addCalls[1]?.opts).toEqual({
+				outputFolder: "/downloads/films/Dune (2021)",
+				onlyFiles: [1],
+			});
+			expect(client.pauseCalls).toEqual([]);
+			expect(repo.metaRows.get(HASH)).toMatchObject({
+				topicId: null,
+				folderPresetId: "films",
+			});
+		});
+
+		test("rejects a torrent that is already in the engine", async () => {
+			const client = createFakeClient({ torrents: [detailsFixture()] });
+			const { engine, repo } = createTestEngine({ client });
+
+			await expect(engine.addManual(input)).rejects.toBeInstanceOf(
+				TorrentExistsError,
+			);
+			expect(client.addCalls).toHaveLength(1);
+			expect(client.addCalls[0]?.opts.listOnly).toBe(true);
+			expect(repo.metaRows.size).toBe(0);
+		});
+
+		test.each<[string, Partial<ManualAddInput>]>([
+			["an escaping subfolder", { subfolder: "../../etc" }],
+			["an unknown preset", { presetId: "nope" }],
+			["an empty selection", { onlyFiles: [] }],
+		])("rejects %s before touching rqbit or the DB", async (_, patch) => {
+			const { engine, client, repo } = createTestEngine({});
+
+			await expect(
+				engine.addManual({ ...input, ...patch }),
+			).rejects.toBeInstanceOf(RangeError);
+			expect(client.addCalls).toHaveLength(0);
+			expect(repo.metaRows.size).toBe(0);
+		});
+
+		test("rejects a file index the torrent does not have", async () => {
+			const { engine, client, repo } = createTestEngine({});
+
+			await expect(
+				engine.addManual({ ...input, onlyFiles: [2] }),
+			).rejects.toBeInstanceOf(RangeError);
+			expect(client.addCalls).toHaveLength(1);
+			expect(repo.metaRows.size).toBe(0);
+		});
+
+		test("paused adds and then pauses", async () => {
+			const { engine, client } = createTestEngine({});
+
+			await engine.addManual({ ...input, paused: true });
+
+			expect(client.addCalls).toHaveLength(2);
+			expect(client.pauseCalls).toEqual([HASH]);
+		});
+	});
+
+	describe("previewTorrent", () => {
+		const source = { kind: "magnet", uri: "magnet:?xt=x" } as const;
+
+		test("flags a torrent that is already added", async () => {
+			const known = createTestEngine({
+				client: createFakeClient({ torrents: [detailsFixture()] }),
+			});
+			const fresh = createTestEngine({});
+
+			expect((await known.engine.previewTorrent(source)).alreadyAdded).toBe(
+				true,
+			);
+			expect((await fresh.engine.previewTorrent(source)).alreadyAdded).toBe(
+				false,
+			);
+		});
+
+		test("strips pad files, keeps indices and flags file kinds", async () => {
+			const file = (components: string[], length: number) => ({
+				name: components.at(-1)!,
+				components,
+				length,
+				included: true,
+			});
+			const { engine } = createTestEngine({
+				client: createFakeClient({
+					previewDetails: detailsFixture({
+						files: [
+							file(["a.mkv"], 1000),
+							file([".pad", "5"], 5),
+							file(["sample.mkv"], 10),
+						],
+					}),
+				}),
+			});
+
+			const preview = await engine.previewTorrent(source);
+
+			expect(preview.files).toEqual([
+				{
+					index: 0,
+					path: ["a.mkv"],
+					length: 1000,
+					playable: true,
+					isSample: false,
+				},
+				{
+					index: 2,
+					path: ["sample.mkv"],
+					length: 10,
+					playable: true,
+					isSample: true,
+				},
+			]);
+		});
+	});
+
+	test("freeSpaceByPreset reports null for a missing folder", async () => {
+		const engine = createEngine({
+			client: createFakeClient(),
+			repo: createFakeRepo(),
+			supervisorStatus: () => ({ state: "ready", error: null }),
+			loadDownloads: async () => DEFAULT_DOWNLOADS_CONFIG,
+			saveDownloads: async () => {},
+			downloadsDir: "/downloads",
+			statfs: async (dir) => {
+				if (dir === "/downloads/series") {
+					throw new Error("ENOENT");
+				}
+				return { bavail: 100, bsize: 4096 };
+			},
+			now: () => 0,
+		});
+
+		expect(await engine.freeSpaceByPreset()).toEqual([
+			{ presetId: "films", freeBytes: 409_600 },
+			{ presetId: "series", freeBytes: null },
+		]);
 	});
 
 	test("stall: zero speed at t=0 and t=31s reports stalled on the second list", async () => {

@@ -3,7 +3,12 @@ import { describe, expect, test } from "bun:test";
 import type { Context } from "../trpc/context";
 import { createEngineRouter, type EngineRouterDeps } from "./engine.router";
 import type { Engine } from "./engine.types";
-import { EngineRequestError, EngineUnavailableError } from "./engine.types";
+import {
+	EngineRequestError,
+	EngineTimeoutError,
+	EngineUnavailableError,
+	TorrentExistsError,
+} from "./engine.types";
 
 function notImplemented(name: string): never {
 	throw new Error(`${name} not implemented in test fake`);
@@ -14,6 +19,8 @@ function fakeEngine(overrides: Partial<Engine> = {}): Engine {
 		status: () => notImplemented("status"),
 		listTorrents: () => notImplemented("listTorrents"),
 		previewTorrent: () => notImplemented("previewTorrent"),
+		addManual: () => notImplemented("addManual"),
+		freeSpaceByPreset: () => notImplemented("freeSpaceByPreset"),
 		addTorrent: () => notImplemented("addTorrent"),
 		pause: () => notImplemented("pause"),
 		resume: () => notImplemented("resume"),
@@ -210,5 +217,108 @@ describe("engineRouter", () => {
 		expect(await caller.detail({ id: "abc" })).toBeNull();
 		expect(await caller.peers({ id: "abc" })).toEqual([]);
 		expect(await caller.trackers({ id: "abc" })).toEqual(["abc"]);
+	});
+
+	test("setFiles forwards the id and the selection to the engine", async () => {
+		const calls: [string, number[]][] = [];
+		const engine = fakeEngine({
+			setFiles: async (id, onlyFiles) => {
+				calls.push([id, onlyFiles]);
+			},
+		});
+
+		expect(
+			await callerFor(engine).setFiles({ id: "abc", onlyFiles: [0, 2] }),
+		).toEqual({ ok: true });
+		expect(calls).toEqual([["abc", [0, 2]]]);
+	});
+
+	const magnet = { kind: "magnet", uri: "magnet:?xt=x" } as const;
+	const manualAdd = {
+		source: magnet,
+		presetId: "films",
+		subfolder: "",
+		onlyFiles: null,
+		paused: false,
+	};
+
+	test("preview decodes a base64 torrent file into bytes", async () => {
+		const sources: unknown[] = [];
+		const engine = fakeEngine({
+			previewTorrent: async (source) => {
+				sources.push(source);
+				throw new EngineUnavailableError();
+			},
+		});
+
+		await expect(
+			callerFor(engine).preview({ source: { kind: "file", base64: "AQID" } }),
+		).rejects.toMatchObject({ message: "engine_unavailable" });
+		expect(sources).toEqual([{ kind: "bytes", bytes: Buffer.from([1, 2, 3]) }]);
+	});
+
+	test("preview maps a timeout to TIMEOUT / preview_timeout", async () => {
+		const engine = fakeEngine({
+			previewTorrent: async () => {
+				throw new EngineTimeoutError("rqbit did not answer");
+			},
+		});
+
+		await expect(
+			callerFor(engine).preview({ source: magnet }),
+		).rejects.toMatchObject({ code: "TIMEOUT", message: "preview_timeout" });
+	});
+
+	test("a timeout outside preview stays engine_unavailable", async () => {
+		const engine = fakeEngine({
+			addManual: async () => {
+				throw new EngineTimeoutError("rqbit did not answer");
+			},
+		});
+
+		await expect(callerFor(engine).addManual(manualAdd)).rejects.toMatchObject({
+			code: "PRECONDITION_FAILED",
+			message: "engine_unavailable",
+		});
+	});
+
+	test("preview rejects more than 10 MiB and non-magnet links", async () => {
+		const caller = callerFor(fakeEngine());
+		const base64 = Buffer.alloc(11 * 1024 * 1024).toString("base64");
+
+		await expect(
+			caller.preview({ source: { kind: "file", base64 } }),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		await expect(
+			caller.preview({
+				source: { kind: "magnet", uri: "http://example.com/a.torrent" },
+			}),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	});
+
+	test("addManual maps an existing torrent to CONFLICT", async () => {
+		const engine = fakeEngine({
+			addManual: async () => {
+				throw new TorrentExistsError();
+			},
+		});
+
+		await expect(callerFor(engine).addManual(manualAdd)).rejects.toMatchObject({
+			code: "CONFLICT",
+			message: "already_added",
+		});
+	});
+
+	test("addManual maps a RangeError to BAD_REQUEST", async () => {
+		const engine = fakeEngine({
+			addManual: async () => {
+				throw new RangeError("bad subfolder");
+			},
+		});
+
+		await expect(callerFor(engine).addManual(manualAdd)).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			message: "bad subfolder",
+		});
 	});
 });
