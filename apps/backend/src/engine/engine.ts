@@ -14,7 +14,7 @@ import type {
 	TorrentSource,
 	TransferStats,
 } from "./engine.types";
-import { EngineUnavailableError } from "./engine.types";
+import { EngineRequestError, EngineUnavailableError } from "./engine.types";
 import { toLiveTorrent } from "./live-torrent";
 import { createOrphanSweeper } from "./orphan-sweeper";
 import type { RqbitClient } from "./rqbit.client";
@@ -36,6 +36,15 @@ export type EngineDeps = {
 	statfs: (dir: string) => Promise<{ bavail: number; bsize: number }>;
 	now: () => number;
 };
+
+/** rqbit answers `start` on a running torrent with 400 "torrent is already live"; the goal (running) is met. */
+function isAlreadyLiveError(error: unknown): boolean {
+	return (
+		error instanceof EngineRequestError &&
+		error.status === 400 &&
+		error.message.includes("already live")
+	);
+}
 
 function sourceBody(source: TorrentSource): Uint8Array | string {
 	return source.kind === "bytes" ? source.bytes : source.uri;
@@ -245,6 +254,9 @@ export function createEngine(deps: EngineDeps): Engine {
 				}
 
 				if (input.paused) {
+					// Caveat: rqbit's initial hash check stays frozen while the torrent is paused (it
+					// sits in `initializing` until resumed), so never pause right after add and then
+					// wait for the check to finish; the qB migration adds unpaused for this reason.
 					// The torrent is now added to rqbit with a correct meta row; a pause failure here
 					// must not undo either of those, so it's outside the add's try/catch above.
 					await deps.client.pause(hash);
@@ -274,7 +286,13 @@ export function createEngine(deps: EngineDeps): Engine {
 					? (await deps.client.listTorrents()).map((t) => t.info_hash)
 					: hashes;
 			for (const hash of targets) {
-				await deps.client.start(hash);
+				try {
+					await deps.client.start(hash);
+				} catch (error) {
+					if (!isAlreadyLiveError(error)) {
+						throw error;
+					}
+				}
 			}
 		},
 

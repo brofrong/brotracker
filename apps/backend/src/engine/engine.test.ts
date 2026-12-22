@@ -6,8 +6,12 @@ import {
 } from "../settings/downloads-config";
 import { createEngine, type EngineDeps } from "./engine";
 import type { EngineTorrentMeta } from "./engine-torrent.repository";
-import { EngineUnavailableError } from "./engine.types";
-import type { AddTorrentOptions, RqbitClient } from "./rqbit.client";
+import { EngineRequestError, EngineUnavailableError } from "./engine.types";
+import {
+	type AddTorrentOptions,
+	createRqbitClient,
+	type RqbitClient,
+} from "./rqbit.client";
 import type {
 	RqbitLimits,
 	RqbitSessionStats,
@@ -559,6 +563,39 @@ describe("createEngine", () => {
 			expect(stats.uploadedBytes).toBe(1 * TB + 200);
 		});
 
+		test("a timed-out call releases the mutex: the next call goes through", async () => {
+			let hang = true;
+			const client = createRqbitClient({
+				baseUrl: "http://127.0.0.1:3030",
+				requestTimeoutMs: 20,
+				fetch: (async () => {
+					if (hang) {
+						return new Promise<Response>(() => {});
+					}
+					return new Response(
+						JSON.stringify({
+							counters: { fetched_bytes: 42, uploaded_bytes: 0 },
+							download_speed: { mbps: 0 },
+							upload_speed: { mbps: 0 },
+						}),
+					);
+				}) as unknown as typeof fetch,
+			});
+			const { engine } = createTestEngine({
+				client: Object.assign(createFakeClient(), {
+					sessionStats: () => client.sessionStats(),
+				}),
+			});
+
+			await expect(engine.getTransferStats()).rejects.toBeInstanceOf(
+				EngineUnavailableError,
+			);
+			hang = false;
+			const stats = await engine.getTransferStats();
+
+			expect(stats.downloadedBytes).toBe(42);
+		});
+
 		test("a counter reset between two calls never lowers downloadedBytes", async () => {
 			let fetchedBytes = 10_000;
 			const client = createFakeClient({});
@@ -637,6 +674,39 @@ describe("createEngine", () => {
 		expect(client.setLimitsCalls).toEqual([
 			{ download_bps: 1_048_576, upload_bps: null },
 		]);
+	});
+
+	describe("resume", () => {
+		test("a torrent rqbit reports as already live counts as resumed", async () => {
+			const client = createFakeClient();
+			const started: string[] = [];
+			client.start = async (hash) => {
+				if (hash === HASH) {
+					throw new EngineRequestError(
+						400,
+						'{"error_kind":"internal_error","human_readable":"torrent is already live","status":400}',
+					);
+				}
+				started.push(hash);
+			};
+			const { engine } = createTestEngine({ client });
+
+			await engine.resume([HASH, "bb".repeat(20)]);
+
+			expect(started).toEqual(["bb".repeat(20)]);
+		});
+
+		test("other start errors still reject", async () => {
+			const client = createFakeClient();
+			client.start = async () => {
+				throw new EngineRequestError(400, "some other problem");
+			};
+			const { engine } = createTestEngine({ client });
+
+			await expect(engine.resume([HASH])).rejects.toBeInstanceOf(
+				EngineRequestError,
+			);
+		});
 	});
 
 	test("when status is unavailable, listTorrents rejects with EngineUnavailableError", async () => {

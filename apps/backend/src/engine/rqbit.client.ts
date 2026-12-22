@@ -34,21 +34,63 @@ export type RqbitClient = {
 	ping(): Promise<boolean>;
 };
 
+/** Default per-request timeout: everything except adding a torrent answers from rqbit's memory. */
+export const RQBIT_REQUEST_TIMEOUT_MS = 10_000;
+/** `POST /torrents` resolves a magnet's metadata from peers inside the call, which can take a while. */
+export const RQBIT_ADD_TIMEOUT_MS = 60_000;
+
 export function createRqbitClient(options: {
 	baseUrl: string;
 	fetch?: typeof fetch;
+	requestTimeoutMs?: number;
+	addTimeoutMs?: number;
 }): RqbitClient {
 	const baseUrl = options.baseUrl.replace(/\/$/, "");
 	const fetchImpl = options.fetch ?? fetch;
+	const requestTimeoutMs = options.requestTimeoutMs ?? RQBIT_REQUEST_TIMEOUT_MS;
+	const addTimeoutMs = options.addTimeoutMs ?? RQBIT_ADD_TIMEOUT_MS;
+
+	/**
+	 * Runs one request (fetch plus reading its body) under a deadline. A hung-but-alive rqbit
+	 * would otherwise keep every caller waiting forever: the supervisor still says "ready", poll
+	 * ticks pile up and the transfer-stats mutex never releases. The deadline aborts the fetch and
+	 * also wins the race on its own, so it holds even for a fetch that ignores the signal.
+	 */
+	async function timed<T>(
+		path: string,
+		timeoutMs: number,
+		run: (signal: AbortSignal) => Promise<T>,
+	): Promise<T> {
+		const controller = new AbortController();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const deadline = new Promise<never>((_, reject) => {
+			timer = setTimeout(() => {
+				const error = new EngineUnavailableError(
+					`rqbit did not answer ${path} within ${timeoutMs} ms`,
+				);
+				controller.abort(error);
+				reject(error);
+			}, timeoutMs);
+		});
+		try {
+			return await Promise.race([run(controller.signal), deadline]);
+		} finally {
+			clearTimeout(timer);
+		}
+	}
 
 	async function rawRequest(
 		path: string,
-		init?: RequestInit,
+		init: RequestInit | undefined,
+		signal: AbortSignal,
 	): Promise<Response> {
 		let response: Response;
 		try {
-			response = await fetchImpl(`${baseUrl}${path}`, init);
+			response = await fetchImpl(`${baseUrl}${path}`, { ...init, signal });
 		} catch (error) {
+			if (signal.aborted && signal.reason instanceof EngineUnavailableError) {
+				throw signal.reason;
+			}
 			throw new EngineUnavailableError(
 				error instanceof Error ? error.message : String(error),
 			);
@@ -71,14 +113,19 @@ export function createRqbitClient(options: {
 		path: string,
 		init: RequestInit | undefined,
 		schema: z.ZodType<T>,
+		timeoutMs = requestTimeoutMs,
 	): Promise<T> {
-		const response = await rawRequest(path, init);
-		const json = await response.json();
-		return schema.parse(json);
+		return timed(path, timeoutMs, async (signal) => {
+			const response = await rawRequest(path, init, signal);
+			const json = await response.json();
+			return schema.parse(json);
+		});
 	}
 
 	async function requestVoid(path: string, init?: RequestInit): Promise<void> {
-		await rawRequest(path, init);
+		await timed(path, requestTimeoutMs, async (signal) => {
+			await rawRequest(path, init, signal);
+		});
 	}
 
 	return {
@@ -110,6 +157,7 @@ export function createRqbitClient(options: {
 				`/torrents?${params.toString()}`,
 				{ method: "POST", body } as RequestInit,
 				rqbitAddTorrentResponseSchema,
+				addTimeoutMs,
 			);
 			return data.details;
 		},

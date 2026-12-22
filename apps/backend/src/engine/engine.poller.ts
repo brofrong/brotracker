@@ -3,6 +3,7 @@ import EventEmitter, { on } from "node:events";
 import { logger } from "../utils/logger";
 import { EngineUnavailableError, type LiveTorrent } from "./engine.types";
 import { engine } from "./index";
+import { skipWhileRunning } from "./skip-while-running";
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -28,15 +29,18 @@ async function pollTorrents() {
 	}
 }
 
+/** Interval ticks skip while the previous poll is still running, so a slow rqbit can't pile them up. */
+const pollTick = skipWhileRunning(pollTorrents);
+
 /** Push a fresh torrent snapshot to live subscribers immediately. */
 export async function refreshTorrentUpdates(): Promise<void> {
 	await pollTorrents();
 }
 
 function startPolling() {
-	void pollTorrents();
+	void pollTick();
 	pollInterval = setInterval(() => {
-		void pollTorrents();
+		void pollTick();
 	}, POLL_INTERVAL_MS);
 }
 

@@ -274,3 +274,99 @@ describe("error mapping", () => {
 		);
 	});
 });
+
+describe("timeouts", () => {
+	/** A fetch that never settles and ignores the abort signal: the worst case for a hung rqbit. */
+	const hangingFetch = (() =>
+		new Promise<Response>(() => {})) as unknown as typeof fetch;
+
+	test("a request rqbit never answers rejects with EngineUnavailableError after the timeout", async () => {
+		const client = createRqbitClient({
+			baseUrl: BASE,
+			fetch: hangingFetch,
+			requestTimeoutMs: 20,
+		});
+
+		const startedAt = Date.now();
+		await expect(client.listTorrents()).rejects.toBeInstanceOf(
+			EngineUnavailableError,
+		);
+		expect(Date.now() - startedAt).toBeLessThan(1000);
+		await expect(client.pause(HASH)).rejects.toBeInstanceOf(
+			EngineUnavailableError,
+		);
+	});
+
+	test("the fetch is given an abort signal that fires on timeout", async () => {
+		let seen: AbortSignal | undefined;
+		const client = createRqbitClient({
+			baseUrl: BASE,
+			fetch: ((_input: string, init?: RequestInit) => {
+				seen = init?.signal ?? undefined;
+				return new Promise<Response>(() => {});
+			}) as unknown as typeof fetch,
+			requestTimeoutMs: 20,
+		});
+
+		await expect(client.sessionStats()).rejects.toBeInstanceOf(
+			EngineUnavailableError,
+		);
+		expect(seen?.aborted).toBe(true);
+	});
+
+	test("a body that never finishes is covered by the same deadline", async () => {
+		const client = createRqbitClient({
+			baseUrl: BASE,
+			fetch: (async () =>
+				new Response(
+					new ReadableStream({ start() {} }),
+				)) as unknown as typeof fetch,
+			requestTimeoutMs: 20,
+		});
+
+		await expect(client.listTorrents()).rejects.toBeInstanceOf(
+			EngineUnavailableError,
+		);
+	});
+
+	test("adding a torrent uses the longer add timeout", async () => {
+		let resolveAdd!: (response: Response) => void;
+		const client = createRqbitClient({
+			baseUrl: BASE,
+			fetch: (() =>
+				new Promise<Response>((resolve) => {
+					resolveAdd = resolve;
+				})) as unknown as typeof fetch,
+			requestTimeoutMs: 10,
+			addTimeoutMs: 1000,
+		});
+
+		const add = client.add("magnet:?xt=urn:btih:" + HASH, {});
+		// Past the default timeout but well inside the add timeout: still pending, then answered.
+		await new Promise((resolve) => setTimeout(resolve, 40));
+		resolveAdd(
+			new Response(
+				JSON.stringify({
+					id: 1,
+					details: rqbitDetailsFixture(),
+					output_folder: "/downloads/films",
+				}),
+			),
+		);
+
+		expect((await add).info_hash).toBe(HASH);
+	});
+
+	test("adding a torrent still times out once the add timeout passes", async () => {
+		const client = createRqbitClient({
+			baseUrl: BASE,
+			fetch: hangingFetch,
+			requestTimeoutMs: 10_000,
+			addTimeoutMs: 20,
+		});
+
+		await expect(
+			client.add("magnet:?xt=urn:btih:" + HASH, {}),
+		).rejects.toBeInstanceOf(EngineUnavailableError);
+	});
+});
