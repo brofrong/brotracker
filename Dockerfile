@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- full monorepo install (frontend build needs Vite / React / etc.) ---
-FROM oven/bun:1.4-alpine AS deps
+FROM oven/bun:1.5-alpine AS deps
 WORKDIR /app
 
 COPY package.json bun.lock turbo.json bunfig.toml ./
@@ -33,7 +33,7 @@ WORKDIR /app/apps/frontend
 RUN bun run build
 
 # --- production deps (frozen lockfile; frontend SPA is copied as static assets) ---
-FROM oven/bun:1.4-alpine AS prod-deps
+FROM oven/bun:1.5-alpine AS prod-deps
 WORKDIR /app
 
 ENV NODE_ENV=production
@@ -48,7 +48,7 @@ COPY packages/typescript-config/package.json packages/typescript-config/
 RUN bun install --frozen-lockfile --production --linker=hoisted
 
 # --- runtime: Bun backend + static SPA ---
-FROM oven/bun:1.4-alpine AS runtime
+FROM oven/bun:1.5-alpine AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production

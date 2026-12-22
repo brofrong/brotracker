@@ -17,25 +17,25 @@
 	},
 	"devDependencies": {
 		"@types/ws": "^8.18.2",
-		"bun-types": "1.4.5",
+		"bun-types": "1.5.0",
 		"drizzle-kit": "1.0.0-rc.5-ab785fc",
 		"pino-pretty": "^13.2.0"
 	},
 	"peerDependencies": {
-		"typescript": "^7.0.2"
+		"typescript": "^7.1.2"
 	},
 	"dependencies": {
-		"@aws-sdk/client-s3": "^3.1192.0",
-		"@better-auth/drizzle-adapter": "1.7.30",
+		"@aws-sdk/client-s3": "^3.1194.0",
+		"@better-auth/drizzle-adapter": "1.7.31",
 		"@brotracker/rutracker-ts": "workspace:*",
-		"@trpc/client": "^11.36.15",
-		"@trpc/server": "^11.36.15",
-		"better-auth": "1.7.30",
+		"@trpc/client": "^11.37.2",
+		"@trpc/server": "^11.37.2",
+		"better-auth": "1.7.31",
 		"drizzle-orm": "1.0.0-rc.5-ab785fc",
 		"https-proxy-agent": "^9.1.0",
 		"pino": "^10.4.0",
 		"socks-proxy-agent": "^10.1.0",
-		"ws": "^8.23.3",
+		"ws": "^8.23.4",
 		"zod": "^4.6.7"
 	}
 }
