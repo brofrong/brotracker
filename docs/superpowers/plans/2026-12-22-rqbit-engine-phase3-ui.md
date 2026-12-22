@@ -3,6 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Turn the torrents page into a full client on top of the built-in rqbit engine. It adds:
+
 - an add dialog with every entry point and a preview;
 - simple and detailed views;
 - a side panel per torrent;
@@ -11,11 +12,13 @@
 - a delete dialog that shows the freed space.
 
 **Architecture:**
+
 - **Backend.** The `engine` port and rqbit client grow the calls the UI needs: details with files, peers, trackers, update files, stream. `engine.router` exposes them.
 - **Streaming.** A small HTTP handler (`http/stream-proxy.ts`, wired in `index.ts`) proxies rqbit's stream endpoint under session auth, or a short-lived HMAC-signed URL for external players.
 - **Frontend.** `features/torrents/transfers-page.tsx` (1409 lines) is split into a page shell plus focused files: views, add dialog, side panel, delete dialog, player. Pure logic (file tree, filters, subfolder template, paste detection, view preference) lives in `.ts` files with vitest tests.
 
 **Tech Stack:**
+
 - Backend: Bun 1.5, TypeScript 7, tRPC v11 (WS subscriptions), drizzle + Postgres, zod 4.
 - Frontend: React, TanStack Router/Query, Astryx 0.7.17, vitest + testing-library.
 - Engine: rqbit 9.1.0.
@@ -121,11 +124,13 @@ apps/frontend/src/features/torrents/
 ### Task 1: Engine detail, files, peers, trackers, update files
 
 **Files:**
+
 - Modify: `apps/backend/src/engine/rqbit.types.ts`, `rqbit.client.ts`, `engine.types.ts`, `engine.ts`, `engine.router.ts`
 - Create: `apps/backend/src/engine/bencode.ts`, `apps/backend/src/engine/file-kinds.ts`
 - Test: `rqbit.client.test.ts`, `bencode.test.ts`, `file-kinds.test.ts`, `engine.test.ts`, `engine.router.test.ts`
 
 **Interfaces:**
+
 - Consumes: existing `createRqbitClient`, `createEngine(deps)`, `EngineTorrentRepository.getMeta`, `trackerSourceFromTopicId` (used by `live-torrent`/title).
 - Produces:
   - `RqbitClient.details(hash): Promise<RqbitTorrentDetails>`, where `files[].attributes` is passthrough.
@@ -139,9 +144,35 @@ apps/frontend/src/features/torrents/
   - `trackersFromTorrent(bytes: Uint8Array): string[]`: `announce` plus the flattened, deduped `announce-list`. Returns `[]` on any decode error.
   - Port types:
     ```ts
-    type TorrentFileDetail = { index: number; path: string[]; length: number; included: boolean; progressBytes: number; playable: boolean; isSample: boolean };
-    type TorrentDetail = { id: string; name: string; savePath: string; folderPresetId: string | null; totalBytes: number; progressBytes: number; uploadedBytes: number; addedAt: Date | null; completedAt: Date | null; topicId: string | null; files: TorrentFileDetail[] }; // pad files already removed
-    type PeerInfo = { address: string; client: string | null; connKind: string | null; downloadedBytes: number; uploadedBytes: number };
+    type TorrentFileDetail = {
+    	index: number;
+    	path: string[];
+    	length: number;
+    	included: boolean;
+    	progressBytes: number;
+    	playable: boolean;
+    	isSample: boolean;
+    };
+    type TorrentDetail = {
+    	id: string;
+    	name: string;
+    	savePath: string;
+    	folderPresetId: string | null;
+    	totalBytes: number;
+    	progressBytes: number;
+    	uploadedBytes: number;
+    	addedAt: Date | null;
+    	completedAt: Date | null;
+    	topicId: string | null;
+    	files: TorrentFileDetail[];
+    }; // pad files already removed
+    type PeerInfo = {
+    	address: string;
+    	client: string | null;
+    	connKind: string | null;
+    	downloadedBytes: number;
+    	uploadedBytes: number;
+    };
     ```
   - `Engine.torrentDetail(hash): Promise<TorrentDetail | null>`: `null` when rqbit returns 404.
   - `Engine.setFiles(hash, onlyFiles: number[]): Promise<void>`.
@@ -179,9 +210,11 @@ apps/frontend/src/features/torrents/
 ### Task 2: Manual add (preview, add, subfolder templates, free space per preset)
 
 **Files:**
+
 - Modify: `apps/backend/src/settings/downloads-config.ts` (+test), `engine/engine.types.ts`, `engine/engine.ts` (+test), `engine/live-torrent.ts` (+test), `engine/engine.router.ts` (+test), `apps/frontend/src/features/settings/downloads-settings.tsx`, the locales
 
 **Interfaces:**
+
 - Consumes: Task 1 `isPadFile`, `isPlayable`, `isSample`; existing `doPreview`, `presetPath`, `sanitizeName`, `resolveOutputFolder`.
 - Produces:
   - `FolderPreset.subfolderTemplate: string`. It is optional in the zod schema with default `""`, and stored configs without it parse as `""`. Defaults stay `""` for «Фильмы»/«Сериалы».
@@ -231,10 +264,12 @@ apps/frontend/src/features/torrents/
 ### Task 3: Streaming proxy and signed links
 
 **Files:**
+
 - Create: `apps/backend/src/engine/stream-signing.ts` (+test), `apps/backend/src/http/stream-proxy.ts` (+test)
 - Modify: `apps/backend/src/index.ts`, `engine/engine.router.ts` (+test), `engine/engine.ts` (+ `openStream`)
 
 **Interfaces:**
+
 - Consumes: Task 1 `RqbitClient.stream`, `Engine.torrentDetail`; `ensureBetterAuthSecret()` from `settings/app-settings.ts`; `auth.api.getSession` + `fromNodeHeaders`.
 - Produces:
   - `signStream(key: Uint8Array, hash: string, target: number | "playlist", exp: number): string` (hex).
@@ -275,9 +310,11 @@ apps/frontend/src/features/torrents/
 ### Task 4: Title cards for transfers
 
 **Files:**
+
 - Modify: `apps/backend/src/title/title.ts` (+test), `title/title.router.ts`
 
 **Interfaces:**
+
 - Consumes: the existing `module.transferLinks()` and `module.get({ id })`.
 - Produces:
   - `module.transferCards(): Promise<{ cards: Record<string, { titleId: string; name: string; poster: string | null; year: number | null; kind: "films" | "tv" }> }>`. Keys are info hashes, and the value shape matches frontend `TitleCardData` minus `rating`.
@@ -293,10 +330,12 @@ apps/frontend/src/features/torrents/
 ### Task 5: Page shell, header, view switcher, search
 
 **Files:**
+
 - Create: `apps/frontend/src/features/torrents/page-header.tsx`, `view-preference.ts` (+test), `torrent-filters.ts` (+test), `detailed-view.tsx`
 - Modify: `transfers-page.tsx`, the locales
 
 **Interfaces:**
+
 - Consumes: the `trpc.engine.listUpdates` subscription as today, `GlobalLimitControl`, and the existing bucket logic in `transfers-page.tsx` / `shared/lib/transfer-status.ts`.
 - Produces:
   - `type TorrentsView = "simple" | "detailed"`.
@@ -329,9 +368,11 @@ apps/frontend/src/features/torrents/
 ### Task 6: Pure helpers: file tree, subfolder template, add entry points
 
 **Files:**
+
 - Create: `apps/frontend/src/features/torrents/file-tree.ts` (+test), `subfolder-template.ts` (+test), `add-entry.ts` (+test)
 
 **Interfaces:**
+
 - Consumes: the file shape `{ index, path: string[], length, playable, isSample, progressBytes?, included? }` from Tasks 1–2.
 - Produces:
   - `type FileNode = { kind: "file"; index: number; name: string; length: number; playable: boolean; isSample: boolean; progressBytes: number } | { kind: "dir"; name: string; path: string; children: FileNode[]; length: number }`.
@@ -369,10 +410,12 @@ apps/frontend/src/features/torrents/
 ### Task 7: Add-torrent dialog with all entry points
 
 **Files:**
+
 - Create: `apps/frontend/src/features/torrents/file-tree-view.tsx`, `add-torrent-dialog.tsx`
 - Modify: `transfers-page.tsx`, the locales; add a release note `changes/unreleased/<ts>-add-torrent-dialog.md` (type `feature`)
 
 **Interfaces:**
+
 - Consumes:
   - Task 2: `engine.preview`, `engine.addManual`, `engine.freeSpaceByPreset`, `settings.downloads.get` (presets with `subfolderTemplate`).
   - Task 6 helpers.
@@ -416,10 +459,12 @@ apps/frontend/src/features/torrents/
 ### Task 8: Player and «▶ Смотреть»
 
 **Files:**
+
 - Create: `apps/frontend/src/features/torrents/player-dialog.tsx`, `watch-menu.tsx`
 - Modify: the locales
 
 **Interfaces:**
+
 - Consumes: Task 1 `engine.detail`; Task 3 `engine.streamLink`, `engine.playlistLink`, and the same-origin path `/api/stream/<hash>/<idx>` (cookie auth).
 - Produces:
   - `<PlayerDialog target: { hash: string; fileIdx: number; name: string } | null onOpenChange />`:
@@ -440,10 +485,12 @@ apps/frontend/src/features/torrents/
 ### Task 9: Simple view
 
 **Files:**
+
 - Create: `apps/frontend/src/features/torrents/simple-view.tsx`, `torrent-card.tsx`
 - Modify: `transfers-page.tsx`, the locales; add a release note (type `feature`) for simple/detailed views
 
 **Interfaces:**
+
 - Consumes: Task 4 `title.transferCards`; Task 5 `countBuckets`, `applyFilters`, `bucketOf`; Task 8 `WatchMenu`, `PlayerDialog`; the existing pause/resume mutations.
 - Produces:
   - `<SimpleView torrents cards onOpen(hash) onPlay />`:
@@ -469,9 +516,11 @@ apps/frontend/src/features/torrents/
 ### Task 10: Detailed view: filters, column picker, bulk bar
 
 **Files:**
+
 - Modify: `apps/frontend/src/features/torrents/detailed-view.tsx`, `torrent-filters.ts` (+test), the locales
 
 **Interfaces:**
+
 - Consumes: Task 5 `applyFilters`, `countBuckets`; `settings.downloads.get` for preset names.
 - Produces:
   - Filter chips:
@@ -492,10 +541,12 @@ apps/frontend/src/features/torrents/
 ### Task 11: Side panel
 
 **Files:**
+
 - Create: `apps/frontend/src/features/torrents/side-panel.tsx`
 - Modify: `transfers-page.tsx`, the locales; add a release note (type `feature`) for the side panel and runtime file selection
 
 **Interfaces:**
+
 - Consumes:
   - Task 1 `engine.detail`, `engine.peers`, `engine.trackers`, `engine.setFiles`;
   - Task 3 `engine.playlistLink`; Task 4 cards; Task 6 file-tree helpers; Task 7 `FileTreeView`; Task 8 `PlayerDialog`;
@@ -523,10 +574,12 @@ apps/frontend/src/features/torrents/
 ### Task 12: Delete dialog with freed space
 
 **Files:**
+
 - Create: `apps/frontend/src/features/torrents/delete-dialog.tsx`
 - Modify: `transfers-page.tsx`, `detailed-view.tsx` (replace the existing confirm), the locales
 
 **Interfaces:**
+
 - Consumes: `engine.delete` / `engine.deleteMany` (existing, `deleteFiles` flag); `LiveTorrent.downloadedBytes` (Task 2); `transferLinks`.
 - Produces:
   - `<DeleteDialog targets: LiveTorrent[] onOpenChange />`:
