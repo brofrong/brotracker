@@ -705,6 +705,7 @@
 			"added": "Torrent added",
 			"linkFailed": "Torrent added, but the title couldn't be updated",
 			"addFailed": "Couldn't add the torrent",
+			"addTimeout": "Adding the torrent is taking longer than usual — check the list in a minute",
 			"dropHint": "Drop .torrent files to add them"
 		},
 		"files": {

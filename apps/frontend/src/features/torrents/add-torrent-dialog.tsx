@@ -248,6 +248,7 @@ function AddTorrentFlow({
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "";
 			if (message === "already_added") return t("addDialog.alreadyAdded");
+			if (message === "add_timeout") return t("addDialog.addTimeout");
 			if (message === "engine_unavailable") {
 				return t("common:engine.unavailableTitle");
 			}

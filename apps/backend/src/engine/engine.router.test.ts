@@ -285,6 +285,32 @@ describe("engineRouter", () => {
 		).rejects.toMatchObject({ code: "TIMEOUT", message: "preview_timeout" });
 	});
 
+	test("a timeout outside preview and add stays engine_unavailable", async () => {
+		const engine = fakeEngine({
+			listTorrents: async () => {
+				throw new EngineTimeoutError("rqbit did not answer");
+			},
+		});
+
+		await expect(callerFor(engine).list()).rejects.toMatchObject({
+			code: "PRECONDITION_FAILED",
+			message: "engine_unavailable",
+		});
+	});
+
+	test("addManual maps a timeout to TIMEOUT / add_timeout", async () => {
+		const engine = fakeEngine({
+			addManual: async () => {
+				throw new EngineTimeoutError("rqbit did not answer");
+			},
+		});
+
+		await expect(callerFor(engine).addManual(manualAdd)).rejects.toMatchObject({
+			code: "TIMEOUT",
+			message: "add_timeout",
+		});
+	});
+
 	test("delete and deleteMany keep files unless deleteFiles is asked for", async () => {
 		const calls: unknown[] = [];
 		const engine = fakeEngine({
@@ -297,19 +323,6 @@ describe("engineRouter", () => {
 		await callerFor(engine).deleteMany({ ids: [HASH] });
 
 		expect(calls).toEqual([{ deleteFiles: false }, { deleteFiles: false }]);
-	});
-
-	test("a timeout outside preview stays engine_unavailable", async () => {
-		const engine = fakeEngine({
-			addManual: async () => {
-				throw new EngineTimeoutError("rqbit did not answer");
-			},
-		});
-
-		await expect(callerFor(engine).addManual(manualAdd)).rejects.toMatchObject({
-			code: "PRECONDITION_FAILED",
-			message: "engine_unavailable",
-		});
 	});
 
 	test("preview rejects more than 10 MiB and non-magnet links", async () => {

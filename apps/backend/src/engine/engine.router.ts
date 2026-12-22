@@ -380,6 +380,10 @@ export function createEngineRouter(deps: EngineRouterDeps) {
 							message: "already_added",
 						});
 					}
+					// Slow rather than down: rqbit may still finish adding it.
+					if (error instanceof EngineTimeoutError) {
+						throw new TRPCError({ code: "TIMEOUT", message: "add_timeout" });
+					}
 					if (error instanceof RangeError) {
 						throw new TRPCError({
 							code: "BAD_REQUEST",
