@@ -37,6 +37,9 @@ export type LiveTorrent = {
 	tracker: "rutracker" | "kinozal" | null;
 };
 
+/** A v1 (SHA-1, 40 hex chars) info hash: the only torrent id ever put into an rqbit URL. */
+export const INFO_HASH_V1 = /^[0-9a-fA-F]{40}$/;
+
 /** Thrown when the rqbit engine process cannot be reached at all (down, not started, connection refused). */
 export class EngineUnavailableError extends Error {
 	constructor(message = "Torrent engine is unavailable") {
@@ -184,4 +187,10 @@ export type Engine = {
 	setFiles(hash: string, onlyFiles: number[]): Promise<void>;
 	peers(hash: string): Promise<PeerInfo[]>;
 	trackers(hash: string): Promise<string[]>;
+	/** rqbit's raw stream response for one file; the body lasts until the reader stops or `signal` aborts. */
+	openStream(
+		hash: string,
+		fileIdx: number,
+		init: { range?: string; method: "GET" | "HEAD"; signal?: AbortSignal },
+	): Promise<Response>;
 };

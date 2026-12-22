@@ -1,6 +1,7 @@
 import { statfs } from "node:fs/promises";
 
 import { db } from "../db/db";
+import { ensureBetterAuthSecret } from "../settings/app-settings";
 import { providerConfig } from "../settings/provider-config.live";
 import { setOnDownloadsLimitsChanged } from "../settings/provider-settings";
 import { fetchTorrentFile } from "../torrent/torrent-file.live";
@@ -11,6 +12,7 @@ import { createEngine } from "./engine";
 import { createEngineTorrentRepository } from "./engine-torrent.repository";
 import { EngineUnavailableError } from "./engine.types";
 import { createRqbitClient } from "./rqbit.client";
+import { deriveStreamKey } from "./stream-signing";
 import {
 	type ChildHandle,
 	createSupervisor,
@@ -181,6 +183,19 @@ setOnDownloadsLimitsChanged(async () => {
 		}
 	}
 });
+
+let streamKey: Promise<Uint8Array> | null = null;
+
+/** The stream-link signing key, derived once from the Better Auth secret (retried after a failure). */
+export function getStreamKey(): Promise<Uint8Array> {
+	streamKey ??= ensureBetterAuthSecret()
+		.then(deriveStreamKey)
+		.catch((error: unknown) => {
+			streamKey = null;
+			throw error;
+		});
+	return streamKey;
+}
 
 export function onEngineStatus(cb: (status: EngineStatus) => void): () => void {
 	return supervisor.onStatusChange(cb);

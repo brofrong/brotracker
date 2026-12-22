@@ -599,5 +599,10 @@ export function createEngine(deps: EngineDeps): Engine {
 			ensureReady();
 			return trackersFromTorrent(await deps.client.metadata(hash));
 		},
+
+		async openStream(hash, fileIdx, init) {
+			ensureReady();
+			return deps.client.stream(hash, fileIdx, init);
+		},
 	};
 }

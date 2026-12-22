@@ -4,17 +4,18 @@ import path from "node:path";
 
 import { createHTTPServer } from "@trpc/server/adapters/standalone";
 import { applyWSSHandler } from "@trpc/server/adapters/ws";
-import { toNodeHandler } from "better-auth/node";
+import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { WebSocketServer } from "ws";
 
 import { appRouter } from "./appRouter";
 import { auth, countUsers, getAuthMode, initAuth } from "./auth/auth";
 import { buildAuthModeResponse } from "./auth/auth-mode";
 import { runMigrations } from "./db/migrate";
-import { startEngine, stopEngine } from "./engine";
+import { engine, getStreamKey, startEngine, stopEngine } from "./engine";
 import { startTransferSnapshotScheduler } from "./home/transfer-history";
 import { tryServeMedia } from "./http/media-proxy";
 import { tryServeStatic } from "./http/static";
+import { createStreamHandler } from "./http/stream-proxy";
 import { ensureBetterAuthSecret } from "./settings/app-settings";
 import { ensureBucket } from "./storage/s3";
 import { startTrackerWarmup } from "./torrent/tracker-warmup";
@@ -67,6 +68,16 @@ function applyCorsHeaders(req: IncomingMessage, res: ServerResponse) {
 
 const authHandler = toNodeHandler(auth);
 
+const tryServeStream = createStreamHandler({
+	getSession: (req) =>
+		auth.api.getSession({ headers: fromNodeHeaders(req.headers) }),
+	getKey: getStreamKey,
+	openStream: (hash, fileIdx, init) => engine.openStream(hash, fileIdx, init),
+	detail: (hash) => engine.torrentDetail(hash),
+	publicBaseUrl: env.BETTER_AUTH_URL,
+	nowSec: () => Math.floor(Date.now() / 1000),
+});
+
 const server = createHTTPServer({
 	router: appRouter,
 	createContext,
@@ -107,6 +118,9 @@ const server = createHTTPServer({
 		}
 		void (async () => {
 			if (await tryServeMedia(req, res)) {
+				return;
+			}
+			if (await tryServeStream(req, res)) {
 				return;
 			}
 			if (staticEnabled && tryServeStatic(req, res, staticDir)) {

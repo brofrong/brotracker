@@ -9,6 +9,16 @@ import {
 	EngineUnavailableError,
 	TorrentExistsError,
 } from "./engine.types";
+import {
+	deriveStreamKey,
+	signStream,
+	STREAM_LINK_TTL_SEC,
+	verifyStream,
+} from "./stream-signing";
+
+const HASH = "ab".repeat(20);
+const STREAM_KEY = deriveStreamKey("k".repeat(32));
+const NOW_SEC = 1_800_000_000;
 
 function notImplemented(name: string): never {
 	throw new Error(`${name} not implemented in test fake`);
@@ -35,6 +45,7 @@ function fakeEngine(overrides: Partial<Engine> = {}): Engine {
 		setFiles: () => notImplemented("setFiles"),
 		peers: () => notImplemented("peers"),
 		trackers: () => notImplemented("trackers"),
+		openStream: () => notImplemented("openStream"),
 		...overrides,
 	};
 }
@@ -50,6 +61,11 @@ function callerFor(engine: Engine, overrides: Partial<EngineRouterDeps> = {}) {
 		listenPort: 6881,
 		onStatusChange: () => () => {},
 		addFromTracker: async () => notImplemented("addFromTracker"),
+		streamLinks: {
+			getKey: async () => STREAM_KEY,
+			publicBaseUrl: "https://bt.example",
+			nowSec: () => NOW_SEC,
+		},
 		...overrides,
 	});
 	return router.createCaller(authedContext);
@@ -187,7 +203,7 @@ describe("engineRouter", () => {
 
 	test("setFiles rejects an empty selection as BAD_REQUEST", async () => {
 		await expect(
-			callerFor(fakeEngine()).setFiles({ id: "abc", onlyFiles: [] }),
+			callerFor(fakeEngine()).setFiles({ id: HASH, onlyFiles: [] }),
 		).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	});
 
@@ -199,7 +215,7 @@ describe("engineRouter", () => {
 		});
 
 		await expect(
-			callerFor(engine).setFiles({ id: "abc", onlyFiles: [9] }),
+			callerFor(engine).setFiles({ id: HASH, onlyFiles: [9] }),
 		).rejects.toMatchObject({
 			code: "BAD_REQUEST",
 			message: "invalid file index: 9",
@@ -214,9 +230,9 @@ describe("engineRouter", () => {
 		});
 		const caller = callerFor(engine);
 
-		expect(await caller.detail({ id: "abc" })).toBeNull();
-		expect(await caller.peers({ id: "abc" })).toEqual([]);
-		expect(await caller.trackers({ id: "abc" })).toEqual(["abc"]);
+		expect(await caller.detail({ id: HASH })).toBeNull();
+		expect(await caller.peers({ id: HASH })).toEqual([]);
+		expect(await caller.trackers({ id: HASH })).toEqual([HASH]);
 	});
 
 	test("setFiles forwards the id and the selection to the engine", async () => {
@@ -228,9 +244,9 @@ describe("engineRouter", () => {
 		});
 
 		expect(
-			await callerFor(engine).setFiles({ id: "abc", onlyFiles: [0, 2] }),
+			await callerFor(engine).setFiles({ id: HASH, onlyFiles: [0, 2] }),
 		).toEqual({ ok: true });
-		expect(calls).toEqual([["abc", [0, 2]]]);
+		expect(calls).toEqual([[HASH, [0, 2]]]);
 	});
 
 	const magnet = { kind: "magnet", uri: "magnet:?xt=x" } as const;
@@ -319,6 +335,68 @@ describe("engineRouter", () => {
 		await expect(callerFor(engine).addManual(manualAdd)).rejects.toMatchObject({
 			code: "BAD_REQUEST",
 			message: "bad subfolder",
+		});
+	});
+
+	test("torrent ids must be v1 info hashes", async () => {
+		const caller = callerFor(
+			fakeEngine({
+				torrentDetail: () => notImplemented("torrentDetail reached"),
+				pause: () => notImplemented("pause reached"),
+			}),
+		);
+
+		for (const id of ["abc", "zz".repeat(20), `${HASH}0`, "../x"]) {
+			await expect(caller.detail({ id })).rejects.toMatchObject({
+				code: "BAD_REQUEST",
+			});
+			await expect(caller.pauseMany({ ids: [HASH, id] })).rejects.toMatchObject(
+				{ code: "BAD_REQUEST" },
+			);
+		}
+	});
+
+	test("an upper-case info hash is accepted", async () => {
+		const engine = fakeEngine({ torrentDetail: async () => null });
+
+		expect(
+			await callerFor(engine).detail({ id: HASH.toUpperCase() }),
+		).toBeNull();
+	});
+
+	test("streamLink signs an absolute link for one file and a vlc:// twin", async () => {
+		const link = await callerFor(fakeEngine()).streamLink({
+			id: HASH.toUpperCase(),
+			fileIdx: 3,
+		});
+
+		const exp = NOW_SEC + STREAM_LINK_TTL_SEC;
+		expect(link).toEqual({
+			url: `https://bt.example/api/stream/${HASH}/3?exp=${exp}&sig=${signStream(STREAM_KEY, HASH, 3, exp)}`,
+			vlcUrl: `vlc://${link.url}`,
+			expiresAt: exp * 1000,
+		});
+		const sig = new URL(link.url).searchParams.get("sig") ?? "";
+		expect(verifyStream(STREAM_KEY, HASH, 3, exp, sig, NOW_SEC)).toBe("ok");
+	});
+
+	test("streamLink rejects a negative or fractional fileIdx", async () => {
+		const caller = callerFor(fakeEngine());
+
+		for (const fileIdx of [-1, 1.5]) {
+			await expect(
+				caller.streamLink({ id: HASH, fileIdx }),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		}
+	});
+
+	test("playlistLink signs the playlist", async () => {
+		const link = await callerFor(fakeEngine()).playlistLink({ id: HASH });
+
+		const exp = NOW_SEC + STREAM_LINK_TTL_SEC;
+		expect(link).toEqual({
+			url: `https://bt.example/api/stream/${HASH}/playlist.m3u?exp=${exp}&sig=${signStream(STREAM_KEY, HASH, "playlist", exp)}`,
+			expiresAt: exp * 1000,
 		});
 	});
 });

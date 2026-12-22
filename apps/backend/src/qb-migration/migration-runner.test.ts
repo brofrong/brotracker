@@ -101,6 +101,9 @@ function createFakeEngine(opts: FakeEngineOpts = {}, calls: string[] = []) {
 		trackers: async () => {
 			throw new Error("not used");
 		},
+		openStream: async () => {
+			throw new Error("not used");
+		},
 	};
 
 	return { engine, calls };

@@ -16,17 +16,22 @@ import {
 	EngineRequestError,
 	EngineTimeoutError,
 	EngineUnavailableError,
+	INFO_HASH_V1,
 	TorrentExistsError,
 } from "./engine.types";
-import { addFromTracker, engine, onEngineStatus } from "./index";
+import { addFromTracker, engine, getStreamKey, onEngineStatus } from "./index";
+import { signedStreamUrl, type StreamTarget } from "./stream-signing";
 import type { EngineStatus } from "./supervisor";
 
+/** The id ends up in rqbit URL paths, so only a v1 info hash gets through. */
+const infoHashSchema = z.string().regex(INFO_HASH_V1);
+
 const torrentIdInput = z.object({
-	id: z.string().min(1),
+	id: infoHashSchema,
 });
 
 const bulkTorrentIdsInput = z.object({
-	ids: z.array(z.string().min(1)).min(1),
+	ids: z.array(infoHashSchema).min(1),
 });
 
 const deleteInput = torrentIdInput.extend({
@@ -43,6 +48,10 @@ const speedLimitValueSchema = z.number().int().positive().nullable();
 const limitsSetInput = z.object({
 	downloadBps: speedLimitValueSchema,
 	uploadBps: speedLimitValueSchema,
+});
+
+const streamLinkInput = torrentIdInput.extend({
+	fileIdx: z.number().int().nonnegative(),
 });
 
 const setFilesInput = torrentIdInput.extend({
@@ -120,9 +129,27 @@ export type EngineRouterDeps = {
 		kind: TitleKind,
 		topicId: string | null,
 	) => Promise<void>;
+	streamLinks: {
+		getKey: () => Promise<Uint8Array>;
+		/** Public origin the links are built on (`BETTER_AUTH_URL`). */
+		publicBaseUrl: string;
+		nowSec: () => number;
+	};
 };
 
 export function createEngineRouter(deps: EngineRouterDeps) {
+	/** `expiresAt` is unix milliseconds. */
+	async function signLink(id: string, target: StreamTarget) {
+		const { url, exp } = signedStreamUrl(
+			await deps.streamLinks.getKey(),
+			deps.streamLinks.publicBaseUrl,
+			id.toLowerCase(),
+			target,
+			deps.streamLinks.nowSec(),
+		);
+		return { url, expiresAt: exp * 1000 };
+	}
+
 	return router({
 		status: protectedProcedure.query(() => ({
 			...deps.engine.status(),
@@ -362,6 +389,17 @@ export function createEngineRouter(deps: EngineRouterDeps) {
 				return added;
 			}),
 
+		streamLink: protectedProcedure
+			.input(streamLinkInput)
+			.query(async ({ input }) => {
+				const { url, expiresAt } = await signLink(input.id, input.fileIdx);
+				return { url, vlcUrl: `vlc://${url}`, expiresAt };
+			}),
+
+		playlistLink: protectedProcedure
+			.input(torrentIdInput)
+			.query(({ input }) => signLink(input.id, "playlist")),
+
 		freeSpaceByPreset: protectedProcedure.query(async () => {
 			try {
 				return await deps.engine.freeSpaceByPreset();
@@ -424,4 +462,9 @@ export const engineRouter = createEngineRouter({
 	listenPort: env.RQBIT_LISTEN_PORT,
 	onStatusChange: onEngineStatus,
 	addFromTracker,
+	streamLinks: {
+		getKey: getStreamKey,
+		publicBaseUrl: env.BETTER_AUTH_URL,
+		nowSec: () => Math.floor(Date.now() / 1000),
+	},
 });

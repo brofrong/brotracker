@@ -1079,3 +1079,46 @@ describe("trackers", () => {
 		expect(await engine.trackers(HASH)).toEqual(["http://a/ann"]);
 	});
 });
+
+describe("openStream", () => {
+	test("hands rqbit's stream response back untouched", async () => {
+		const client = createFakeClient();
+		const upstream = new Response("bytes", { status: 206 });
+		const calls: Parameters<RqbitClient["stream"]>[] = [];
+		client.stream = async (...args) => {
+			calls.push(args);
+			return upstream;
+		};
+		const { engine } = createTestEngine({ client });
+		const signal = new AbortController().signal;
+
+		const response = await engine.openStream(HASH, 2, {
+			range: "bytes=10-",
+			method: "GET",
+			signal,
+		});
+
+		expect(response).toBe(upstream);
+		expect(calls).toEqual([
+			[HASH, 2, { range: "bytes=10-", method: "GET", signal }],
+		]);
+	});
+
+	test("refuses while the engine is down, without calling rqbit", async () => {
+		const client = createFakeClient();
+		let called = false;
+		client.stream = async () => {
+			called = true;
+			return new Response();
+		};
+		const { engine } = createTestEngine({
+			client,
+			status: { state: "unavailable", error: null },
+		});
+
+		await expect(
+			engine.openStream(HASH, 0, { method: "GET" }),
+		).rejects.toBeInstanceOf(EngineUnavailableError);
+		expect(called).toBe(false);
+	});
+});
