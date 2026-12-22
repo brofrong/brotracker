@@ -591,7 +591,7 @@ describe("title.transferCards", () => {
 		expect(await title.transferCards()).toEqual({
 			cards: { a: card, b: card },
 		});
-		expect(fetched.sort()).toEqual([1, 2]);
+		expect(fetched.sort((a, b) => a - b)).toEqual([1, 2]);
 	});
 
 	test("reads metadata only: no search, watch or rating calls", async () => {
