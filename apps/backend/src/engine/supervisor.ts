@@ -53,8 +53,14 @@ export function rqbitArgs(o: {
 		"--listen-port",
 		`${o.listenPort}`,
 		"--disable-upnp-port-forward",
+		// Media sits on spinning disks: rehash one torrent at a time instead of rqbit's 5,
+		// so the head reads sequentially rather than seeking between files.
+		"--concurrent-init-limit",
+		"1",
 		"server",
 		"start",
+		// Without it every restart (each deploy) re-checksums the whole library from disk.
+		"--fastresume",
 		"--persistence-location",
 		`${o.stateDir}/session`,
 		o.downloadsDir,
