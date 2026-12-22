@@ -38,11 +38,11 @@ const bulkTorrentIdsInput = z.object({
 });
 
 const deleteInput = torrentIdInput.extend({
-	deleteFiles: z.boolean().default(true),
+	deleteFiles: z.boolean().default(false),
 });
 
 const bulkDeleteInput = bulkTorrentIdsInput.extend({
-	deleteFiles: z.boolean().default(true),
+	deleteFiles: z.boolean().default(false),
 });
 
 /** Positive int, or `null` for "unlimited"; 0 is rejected (not a valid speed limit). */

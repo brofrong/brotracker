@@ -285,6 +285,20 @@ describe("engineRouter", () => {
 		).rejects.toMatchObject({ code: "TIMEOUT", message: "preview_timeout" });
 	});
 
+	test("delete and deleteMany keep files unless deleteFiles is asked for", async () => {
+		const calls: unknown[] = [];
+		const engine = fakeEngine({
+			remove: async (_hashes, opts) => {
+				calls.push(opts);
+			},
+		});
+
+		await callerFor(engine).delete({ id: HASH });
+		await callerFor(engine).deleteMany({ ids: [HASH] });
+
+		expect(calls).toEqual([{ deleteFiles: false }, { deleteFiles: false }]);
+	});
+
 	test("a timeout outside preview stays engine_unavailable", async () => {
 		const engine = fakeEngine({
 			addManual: async () => {
