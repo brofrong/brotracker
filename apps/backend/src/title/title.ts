@@ -810,6 +810,8 @@ export function createTitleModule(deps: TitleDeps) {
 		/**
 		 * Poster cards for linked transfers, keyed by info hash. A Title that
 		 * fails or has no metadata is left out (the UI shows a placeholder).
+		 * Read-only on purpose: the torrents list calls this on every load, so it
+		 * must not go through `get`, which can search trackers and link watches.
 		 */
 		async transferCards(input?: {
 			language?: string;
@@ -820,19 +822,24 @@ export function createTitleModule(deps: TitleDeps) {
 
 			async function worker() {
 				for (let id = queue.pop(); id; id = queue.pop()) {
+					const parsed = parseTitleId(id);
+					if (parsed?.type !== "tmdb") {
+						continue;
+					}
 					try {
-						const title = await module.get({
-							id,
-							language: input?.language,
-						});
-						const { name, poster, year } = title.meta;
-						if (title.facet && name) {
+						const outcome = await deps.fetchTmdbMeta(
+							parsed.kind,
+							parsed.tmdbId,
+							input?.language ?? "ru-RU",
+						);
+						if (outcome.status === "ok") {
+							const { name, poster, year } = outcome.meta;
 							byTitleId.set(id, {
 								titleId: id,
 								name,
 								poster,
 								year,
-								kind: title.facet,
+								kind: parsed.kind,
 							});
 						}
 					} catch {

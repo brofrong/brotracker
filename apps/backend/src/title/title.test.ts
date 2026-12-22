@@ -594,6 +594,43 @@ describe("title.transferCards", () => {
 		expect(fetched.sort()).toEqual([1, 2]);
 	});
 
+	test("reads metadata only: no search, watch or rating calls", async () => {
+		const calls: string[] = [];
+		const title = createTitleModule(
+			deps({
+				...linked({ a: "tmdb:tv:7" }),
+				fetchTmdbMeta: async (kind, tmdbId, language) => {
+					calls.push(`meta ${kind} ${tmdbId} ${language}`);
+					return { status: "ok", meta: sampleMeta({ kind: "tv" }) };
+				},
+				getRatings: async () => {
+					calls.push("getRatings");
+					return stubRatings();
+				},
+				searchTorrents: async () => {
+					calls.push("searchTorrents");
+					return { status: "ok", local: [], tracker: [] };
+				},
+				loadWatchByTitleId: async () => {
+					calls.push("loadWatchByTitleId");
+					return null;
+				},
+				saveWatch: async () => {
+					calls.push("saveWatch");
+				},
+				listEngineTorrents: async () => {
+					calls.push("listEngineTorrents");
+					return [];
+				},
+			}),
+		);
+
+		const { cards } = await title.transferCards({ language: "en-US" });
+
+		expect(cards.a?.kind).toBe("tv");
+		expect(calls).toEqual(["meta tv 7 en-US"]);
+	});
+
 	test("skips Titles without metadata", async () => {
 		const title = createTitleModule(deps(linked({ a: "tmdb:films:1" })));
 
