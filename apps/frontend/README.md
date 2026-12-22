@@ -40,12 +40,12 @@ If you prefer not to use Tailwind CSS:
 
 ## Linting & Formatting
 
-This project uses [Biome](https://biomejs.dev/) for linting and formatting. The following scripts are available:
+This project uses the linter, formatter and type checker built into [Bun](https://bun.sh/) 1.5+, configured in the root `bunfig.toml`. Run them from the repository root:
 
 ```bash
-bun --bun run lint
-bun --bun run format
-bun --bun run check
+bun lint
+bun fmt
+bun check
 ```
 
 ## Routing

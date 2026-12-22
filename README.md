@@ -35,7 +35,7 @@ docker/                  # Compose files for infra (+ full stack)
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) `>= 1.4`
+- [Bun](https://bun.sh) `>= 1.5`
 - [Docker](https://docs.docker.com/get-docker/) (Postgres, MinIO, Byparr)
 - A [qBittorrent](https://www.qbittorrent.org/) instance with Web UI / API enabled (optional but needed for the Torrents page)
 
@@ -95,6 +95,8 @@ docker compose -f docker/docker-compose.yml up --build
 
 App: http://localhost:3101
 
+The image holds a single executable, compiled ahead of time with `bun compile --trim`: the backend, the SPA and the migrations, with the rqbit binary next to it and no Bun, `node_modules` or shell. To build it outside Docker, build the frontend, copy `apps/frontend/dist/client` to `apps/backend/public` and run `bun run --cwd apps/backend build:bin`.
+
 Compose uses demo credentials (`brotracker` / `minioadmin`). Change them before any networked deployment.
 
 ## Environment variables
@@ -111,7 +113,7 @@ Compose uses demo credentials (`brotracker` / `minioadmin`). Change them before 
 | `S3_SECRET_KEY`      | `minioadmin`                                                   | S3 secret key                                                         |
 | `S3_BUCKET`          | `brotracker`                                                   | Cover bucket                                                          |
 | `BYPARR_URL`         | `http://localhost:8191/v1`                                     | Cloudflare solver API                                                 |
-| `STATIC_DIR`         | _(unset)_                                                      | SPA assets dir (set in Docker)                                        |
+| `STATIC_DIR`         | _(unset)_                                                      | SPA assets dir (default: `public/`)                                   |
 | `BETTER_AUTH_URL`    | `http://localhost:3101`                                        | Public backend URL for auth callbacks                                 |
 | `OIDC_CLIENT_ID`     | _(optional)_                                                   | When set, enables generic OIDC; when unset, local email/password      |
 | `OIDC_CLIENT_SECRET` | _(optional)_                                                   | Required together with `OIDC_CLIENT_ID`                               |
@@ -136,10 +138,10 @@ The bundled compose file (`docker/docker-compose.yml`) publishes `RQBIT_LISTEN_P
 
 GitHub Actions (`.github/workflows/ci.yml`):
 
-| Event                    | What runs                                     |
-| ------------------------ | --------------------------------------------- |
-| PR / push to `main`      | Unit tests + Docker image **build** (no push) |
-| Tag `v*` (e.g. `v1.0.0`) | Unit tests + build + **push** to Docker Hub   |
+| Event                    | What runs                                                               |
+| ------------------------ | ----------------------------------------------------------------------- |
+| PR / push to `main`      | Checks and unit tests + Docker image **build** and smoke test (no push) |
+| Tag `v*` (e.g. `v1.0.0`) | The same + **push** to Docker Hub and deploy                            |
 
 Image: `brofrong/brotracker` (`:1.0.0`, `:1.0`, `:1`, `:latest`).
 
