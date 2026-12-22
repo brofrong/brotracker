@@ -12,6 +12,8 @@ import { useTranslation } from "react-i18next";
 import { getAuthBaseURL } from "#/shared/lib/auth-client";
 import { queryClient, trpc } from "#/shared/lib/trpc";
 
+import { copyPendingText } from "./copy-text";
+
 export type PlayerTarget = { hash: string; fileIdx: number; name: string };
 
 type Props = {
@@ -68,19 +70,21 @@ function Player({
 		}
 	};
 
+	// No `await` before the copy: WebKit drops the user gesture.
 	const copyLink = async () => {
-		let url: string;
+		const link = fetchLink().then(({ url }) => url);
 		try {
-			({ url } = await fetchLink());
-		} catch {
-			toast({ type: "error", body: t("player.linkFailed") });
-			return;
-		}
-		try {
-			await navigator.clipboard.writeText(url);
+			await copyPendingText(link);
 			toast({ body: t("player.copied") });
 		} catch {
-			toast({ type: "error", body: t("player.copyFailed") });
+			const isLinkOk = await link.then(
+				() => true,
+				() => false,
+			);
+			toast({
+				type: "error",
+				body: t(isLinkOk ? "player.copyFailed" : "player.linkFailed"),
+			});
 		}
 	};
 
@@ -96,7 +100,7 @@ function Player({
 						{/* oxlint-disable-next-line jsx-a11y/media-has-caption */}
 						<video
 							autoPlay
-							className="max-h-[60dvh] w-full"
+							className="aspect-video w-full"
 							controls
 							onError={() => setHasVideoError(true)}
 							// Same origin in prod; the session cookie authorises it.
