@@ -50,6 +50,7 @@ import {
 	type StatusBucket,
 	sumSpeeds,
 	type TorrentFilters,
+	visibleSelection,
 } from "./torrent-filters";
 import { loadView, saveView, type TorrentsView } from "./view-preference";
 
@@ -272,9 +273,8 @@ export function TransfersPage() {
 		[transfers, filters],
 	);
 
-	const titledIds = [...selectedKeys].flatMap(
-		(hash) => titleLinks?.[hash] ?? [],
-	);
+	const selectedIds = visibleSelection(selectedKeys, visible);
+	const titledIds = selectedIds.flatMap((hash) => titleLinks?.[hash] ?? []);
 	const [selectedTitleId] = titledIds;
 	const panelTitleId = selectedHash ? titleLinks?.[selectedHash] : undefined;
 	const openSelectedTitle =
@@ -521,7 +521,7 @@ export function TransfersPage() {
 						onOpenTitle={openSelectedTitle}
 						onPauseAction={runPauseAction}
 						onRequestDelete={requestDelete}
-						selectedIds={view === "detailed" ? [...selectedKeys] : []}
+						selectedIds={view === "detailed" ? selectedIds : []}
 						uploadSpeed={totals.uploadSpeed}
 					/>
 				}

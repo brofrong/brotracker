@@ -53,7 +53,7 @@ import type { LiveTransfer } from "#/shared/lib/trpc-subscription";
 import { TransferProgressBar } from "#/shared/ui/transfer-progress-bar";
 
 import type { LinkTitleTarget } from "./link-title-dialog";
-import type { ColumnId } from "./torrent-filters";
+import { type ColumnId, visibleSelection } from "./torrent-filters";
 
 export type PauseAction = "pause" | "resume";
 
@@ -465,7 +465,8 @@ export function DetailedView({
 		...selectionConfig,
 		getRowLabel: (item) => item.name,
 	});
-	const selectedIds = [...selectedKeys];
+	/** What bulk actions act on: `torrents` is already filtered. */
+	const selectedIds = visibleSelection(selectedKeys, torrents);
 
 	const toggleSort = (key: SortKey) => {
 		if (sortKey === key) {
@@ -507,8 +508,8 @@ export function DetailedView({
 
 	const rowActions = (item: TransferRow): TableContextAction[] => {
 		// Right-clicking a row that is part of a multi-selection acts on the selection.
-		if (selectedKeys.size > 1 && selectedKeys.has(item.id)) {
-			const count = selectedKeys.size;
+		if (selectedIds.length > 1 && selectedKeys.has(item.id)) {
+			const count = selectedIds.length;
 			return [
 				{
 					id: "pause-selected",

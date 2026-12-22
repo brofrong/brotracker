@@ -13,6 +13,7 @@ import {
 	normalizeColumns,
 	saveColumns,
 	type TorrentFilters,
+	visibleSelection,
 } from "./torrent-filters";
 
 function torrent(patch: Partial<FilterableTorrent> = {}): FilterableTorrent {
@@ -262,5 +263,17 @@ describe("applyColumns", () => {
 		const storage = memoryStorage();
 		applyColumns(storage, ["eta"]);
 		expect(loadColumns(storage)).toEqual(["name", "progress", "eta"]);
+	});
+});
+
+describe("visibleSelection", () => {
+	test("leaves out selected torrents that search or chips hide", () => {
+		expect(
+			visibleSelection(new Set(["a", "b", "gone"]), [{ id: "b" }, { id: "c" }]),
+		).toEqual(["b"]);
+	});
+
+	test("is empty when everything selected is hidden", () => {
+		expect(visibleSelection(new Set(["a"]), [])).toEqual([]);
 	});
 });

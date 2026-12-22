@@ -180,3 +180,16 @@ export function applyColumns(
 	saveColumns(storage, columns);
 	return columns;
 }
+
+/**
+ * The selected torrents that search and chips still show. Bulk actions use only these, so
+ * nothing is paused or deleted out of sight; the hidden ones stay selected and come back
+ * with the filter cleared.
+ */
+export function visibleSelection(
+	selected: ReadonlySet<string>,
+	visible: readonly { id: string }[],
+): string[] {
+	const shown = new Set(visible.map((torrent) => torrent.id));
+	return [...selected].filter((id) => shown.has(id));
+}
