@@ -3,6 +3,11 @@ import EventEmitter, { on } from "node:events";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import {
+	INFO_HASH_V1,
+	signedStreamUrl,
+	type StreamTarget,
+} from "../http/stream-signing";
 import type { TitleKind } from "../title/title.types";
 import { protectedProcedure, router } from "../trpc";
 import { env } from "../utils/env";
@@ -16,11 +21,9 @@ import {
 	EngineRequestError,
 	EngineTimeoutError,
 	EngineUnavailableError,
-	INFO_HASH_V1,
 	TorrentExistsError,
 } from "./engine.types";
 import { addFromTracker, engine, getStreamKey, onEngineStatus } from "./index";
-import { signedStreamUrl, type StreamTarget } from "./stream-signing";
 import type { EngineStatus } from "./supervisor";
 
 /** The id ends up in rqbit URL paths, so only a v1 info hash gets through. */

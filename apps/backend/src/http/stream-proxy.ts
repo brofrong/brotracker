@@ -4,16 +4,16 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 
 import type { Engine, TorrentFileDetail } from "../engine/engine.types";
-import { EngineUnavailableError, INFO_HASH_V1 } from "../engine/engine.types";
+import { logger } from "../utils/logger";
 import {
+	INFO_HASH_V1,
 	signStream,
 	STREAM_LINK_TTL_SEC,
 	type StreamSignature,
 	type StreamTarget,
 	streamUrl,
 	verifyStream,
-} from "../engine/stream-signing";
-import { logger } from "../utils/logger";
+} from "./stream-signing";
 
 const PREFIX = "/api/stream/";
 
@@ -29,6 +29,8 @@ export type StreamHandlerDeps = {
 	/** Public origin the playlist's file links are built on. */
 	publicBaseUrl: string;
 	nowSec(): number;
+	/** True for "the engine is down" (answered 503); any other failure is a 502. */
+	isEngineUnavailable(error: unknown): boolean;
 };
 
 function reply(res: ServerResponse, status: number, text: string): true {
@@ -126,44 +128,50 @@ export function createStreamHandler(deps: StreamHandlerDeps) {
 		}
 	}
 
-	/** 0 when allowed, else the status to refuse with: 403 for a bad or expired sig, 401 for none. */
+	/**
+	 * How the request is allowed (a valid sig wins, with its `exp`), else the status to refuse
+	 * with: 403 for a bad or expired sig, 401 for none.
+	 */
 	async function authorize(
 		req: IncomingMessage,
 		params: URLSearchParams,
 		hash: string,
 		target: StreamTarget,
-	): Promise<0 | 401 | 403> {
+	): Promise<{ by: "sig"; exp: number } | { by: "session" } | 401 | 403> {
 		const sig = params.get("sig");
 		const expRaw = params.get("exp");
 		const signed = sig !== null || expRaw !== null;
 		if (sig !== null && expRaw !== null && /^\d{1,15}$/.test(expRaw)) {
+			const exp = Number(expRaw);
 			const verdict = verifyStream(
 				await deps.getKey(),
 				hash,
 				target,
-				Number(expRaw),
+				exp,
 				sig,
 				deps.nowSec(),
 			);
 			if (verdict === "ok") {
-				return 0;
+				return { by: "sig", exp };
 			}
 		}
 		if (await hasSession(req)) {
-			return 0;
+			return { by: "session" };
 		}
 		return signed ? 403 : 401;
 	}
 
+	/** `maxExp`: a playlist opened by a sig hands out file links no longer-lived than that sig. */
 	async function servePlaylist(
 		res: ServerResponse,
 		method: string,
 		hash: string,
 		files: TorrentFileDetail[],
 		name: string,
+		maxExp: number,
 	): Promise<true> {
 		const key = await deps.getKey();
-		const exp = deps.nowSec() + STREAM_LINK_TTL_SEC;
+		const exp = Math.min(deps.nowSec() + STREAM_LINK_TTL_SEC, maxExp);
 		const body = buildPlaylist(deps.publicBaseUrl, hash, files, (fileIdx) => ({
 			exp,
 			sig: signStream(key, hash, fileIdx, exp),
@@ -206,7 +214,7 @@ export function createStreamHandler(deps: StreamHandlerDeps) {
 					return true;
 				}
 				logger.warn({ err: error, hash }, "stream open failed");
-				return error instanceof EngineUnavailableError
+				return deps.isEngineUnavailable(error)
 					? reply(res, 503, "Engine unavailable")
 					: reply(res, 502, "Bad gateway");
 			}
@@ -270,11 +278,11 @@ export function createStreamHandler(deps: StreamHandlerDeps) {
 		const { hash, target } = parsed;
 
 		try {
-			const refusal = await authorize(req, url.searchParams, hash, target);
-			if (refusal === 401) {
+			const auth = await authorize(req, url.searchParams, hash, target);
+			if (auth === 401) {
 				return reply(res, 401, "Unauthorized");
 			}
-			if (refusal === 403) {
+			if (auth === 403) {
 				return reply(res, 403, "Forbidden");
 			}
 
@@ -289,6 +297,7 @@ export function createStreamHandler(deps: StreamHandlerDeps) {
 					hash,
 					detail.files,
 					detail.name,
+					auth.by === "sig" ? auth.exp : Number.POSITIVE_INFINITY,
 				);
 			}
 			// Pad files are absent from `files`, so their indices land here too.
@@ -298,7 +307,7 @@ export function createStreamHandler(deps: StreamHandlerDeps) {
 			}
 			return await serveFile(req, res, method, hash, file);
 		} catch (error) {
-			if (error instanceof EngineUnavailableError) {
+			if (deps.isEngineUnavailable(error)) {
 				return reply(res, 503, "Engine unavailable");
 			}
 			logger.warn({ err: error, hash }, "stream request failed");

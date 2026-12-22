@@ -1,6 +1,7 @@
 import { statfs } from "node:fs/promises";
 
 import { db } from "../db/db";
+import { deriveStreamKey } from "../http/stream-signing";
 import { ensureBetterAuthSecret } from "../settings/app-settings";
 import { providerConfig } from "../settings/provider-config.live";
 import { setOnDownloadsLimitsChanged } from "../settings/provider-settings";
@@ -12,7 +13,6 @@ import { createEngine } from "./engine";
 import { createEngineTorrentRepository } from "./engine-torrent.repository";
 import { EngineUnavailableError } from "./engine.types";
 import { createRqbitClient } from "./rqbit.client";
-import { deriveStreamKey } from "./stream-signing";
 import {
 	type ChildHandle,
 	createSupervisor,

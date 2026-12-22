@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
+import {
+	deriveStreamKey,
+	signStream,
+	STREAM_LINK_TTL_SEC,
+	verifyStream,
+} from "../http/stream-signing";
 import type { Context } from "../trpc/context";
 import { createEngineRouter, type EngineRouterDeps } from "./engine.router";
 import type { Engine } from "./engine.types";
@@ -9,12 +15,6 @@ import {
 	EngineUnavailableError,
 	TorrentExistsError,
 } from "./engine.types";
-import {
-	deriveStreamKey,
-	signStream,
-	STREAM_LINK_TTL_SEC,
-	verifyStream,
-} from "./stream-signing";
 
 const HASH = "ab".repeat(20);
 const STREAM_KEY = deriveStreamKey("k".repeat(32));

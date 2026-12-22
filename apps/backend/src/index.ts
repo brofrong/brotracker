@@ -12,6 +12,7 @@ import { auth, countUsers, getAuthMode, initAuth } from "./auth/auth";
 import { buildAuthModeResponse } from "./auth/auth-mode";
 import { runMigrations } from "./db/migrate";
 import { engine, getStreamKey, startEngine, stopEngine } from "./engine";
+import { EngineUnavailableError } from "./engine/engine.types";
 import { startTransferSnapshotScheduler } from "./home/transfer-history";
 import { tryServeMedia } from "./http/media-proxy";
 import { tryServeStatic } from "./http/static";
@@ -76,6 +77,7 @@ const tryServeStream = createStreamHandler({
 	detail: (hash) => engine.torrentDetail(hash),
 	publicBaseUrl: env.BETTER_AUTH_URL,
 	nowSec: () => Math.floor(Date.now() / 1000),
+	isEngineUnavailable: (error) => error instanceof EngineUnavailableError,
 });
 
 const server = createHTTPServer({

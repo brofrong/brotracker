@@ -3,17 +3,17 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Writable } from "node:stream";
 
 import type { TorrentDetail, TorrentFileDetail } from "../engine/engine.types";
-import { EngineUnavailableError } from "../engine/engine.types";
-import {
-	deriveStreamKey,
-	signStream,
-	verifyStream,
-} from "../engine/stream-signing";
 import {
 	buildPlaylist,
 	createStreamHandler,
 	type StreamHandlerDeps,
 } from "./stream-proxy";
+import {
+	deriveStreamKey,
+	signStream,
+	STREAM_LINK_TTL_SEC,
+	verifyStream,
+} from "./stream-signing";
 
 const KEY = deriveStreamKey("s".repeat(32));
 const HASH = "ab".repeat(20);
@@ -58,10 +58,15 @@ const DEFAULT_FILES = [file(0, "Show.S01E01.mkv"), file(2, "Show.S01E02.mp4")];
 
 type OpenCall = Parameters<StreamHandlerDeps["openStream"]>;
 
+/** Stands in for the engine's own error class, which the handler only knows through a dep. */
+class FakeEngineDown extends Error {}
+
 function setup(
 	overrides: Partial<StreamHandlerDeps> & { session?: unknown } = {},
 ) {
 	const openCalls: OpenCall[] = [];
+	const detailCalls: string[] = [];
+	const detailImpl = overrides.detail ?? (async () => detail(DEFAULT_FILES));
 	const deps: StreamHandlerDeps = {
 		getSession: async () => overrides.session ?? null,
 		getKey: async () => KEY,
@@ -78,12 +83,17 @@ function setup(
 				},
 			});
 		},
-		detail: async () => detail(DEFAULT_FILES),
 		publicBaseUrl: BASE,
 		nowSec: () => NOW,
+		isEngineUnavailable: (error) => error instanceof FakeEngineDown,
 		...overrides,
+		// Wrapped after the overrides: torrentDetail reaches rqbit too, so every call is counted.
+		detail: (hash) => {
+			detailCalls.push(hash);
+			return detailImpl(hash);
+		},
 	};
-	return { handler: createStreamHandler(deps), openCalls };
+	return { handler: createStreamHandler(deps), openCalls, detailCalls };
 }
 
 class FakeRes extends Writable {
@@ -144,27 +154,31 @@ function signed(target: number | "playlist", exp = NOW + 60): string {
 
 describe("createStreamHandler", () => {
 	test("ignores paths outside /api/stream/", async () => {
-		const { handler, openCalls } = setup({ session: { user: {} } });
+		const { handler, openCalls, detailCalls } = setup({
+			session: { user: {} },
+		});
 
 		for (const url of ["/", "/api/streamx/a", "/media/x", "/api/auth/x"]) {
 			const { handled } = await run(handler, url);
 			expect(handled).toBe(false);
 		}
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("no session and no sig is 401", async () => {
-		const { handler, openCalls } = setup();
+		const { handler, openCalls, detailCalls } = setup();
 
 		const { res, handled } = await run(handler, `/api/stream/${HASH}/0`);
 
 		expect(handled).toBe(true);
 		expect(res.statusCode).toBe(401);
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("a getSession failure counts as no session", async () => {
-		const { handler, openCalls } = setup({
+		const { handler, openCalls, detailCalls } = setup({
 			getSession: async () => {
 				throw new Error("db down");
 			},
@@ -174,10 +188,11 @@ describe("createStreamHandler", () => {
 
 		expect(res.statusCode).toBe(401);
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("a forged sig is 403", async () => {
-		const { handler, openCalls } = setup();
+		const { handler, openCalls, detailCalls } = setup();
 
 		const { res } = await run(
 			handler,
@@ -186,10 +201,11 @@ describe("createStreamHandler", () => {
 
 		expect(res.statusCode).toBe(403);
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("a sig without exp, or a non-numeric exp, is 403", async () => {
-		const { handler, openCalls } = setup();
+		const { handler, openCalls, detailCalls } = setup();
 		const sig = signStream(KEY, HASH, 0, NOW + 60);
 
 		for (const query of [`sig=${sig}`, `exp=soon&sig=${sig}`, `exp=1`]) {
@@ -197,10 +213,11 @@ describe("createStreamHandler", () => {
 			expect(res.statusCode).toBe(403);
 		}
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("an expired sig is 403", async () => {
-		const { handler, openCalls } = setup();
+		const { handler, openCalls, detailCalls } = setup();
 
 		const { res } = await run(
 			handler,
@@ -209,19 +226,21 @@ describe("createStreamHandler", () => {
 
 		expect(res.statusCode).toBe(403);
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("a sig for file 0 used for file 2 is 403", async () => {
-		const { handler, openCalls } = setup();
+		const { handler, openCalls, detailCalls } = setup();
 
 		const { res } = await run(handler, `/api/stream/${HASH}/2?${signed(0)}`);
 
 		expect(res.statusCode).toBe(403);
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("a file sig does not open the playlist", async () => {
-		const { handler } = setup();
+		const { handler, openCalls, detailCalls } = setup();
 
 		const { res } = await run(
 			handler,
@@ -229,30 +248,40 @@ describe("createStreamHandler", () => {
 		);
 
 		expect(res.statusCode).toBe(403);
+		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("a malformed fileIdx is 400", async () => {
-		const { handler, openCalls } = setup({ session: { user: {} } });
+		const { handler, openCalls, detailCalls } = setup({
+			session: { user: {} },
+		});
 
 		for (const idx of ["1a", "-1", "1.0", "", "%20", "99999999999999999999"]) {
 			const { res } = await run(handler, `/api/stream/${HASH}/${idx}`);
 			expect(res.statusCode).toBe(400);
 		}
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("a hash that is not a v1 info hash is 400", async () => {
-		const { handler, openCalls } = setup({ session: { user: {} } });
+		const { handler, openCalls, detailCalls } = setup({
+			session: { user: {} },
+		});
 
 		for (const hash of ["abc", "zz".repeat(20), `${HASH}0`, "..%2F..%2Fx"]) {
 			const { res } = await run(handler, `/api/stream/${hash}/0`);
 			expect(res.statusCode).toBe(400);
 		}
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("extra path segments are 404", async () => {
-		const { handler, openCalls } = setup({ session: { user: {} } });
+		const { handler, openCalls, detailCalls } = setup({
+			session: { user: {} },
+		});
 
 		for (const url of [
 			`/api/stream/${HASH}`,
@@ -263,6 +292,7 @@ describe("createStreamHandler", () => {
 			expect(res.statusCode).toBe(404);
 		}
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("a pad-file index or one past the end is 404", async () => {
@@ -291,7 +321,7 @@ describe("createStreamHandler", () => {
 		const { handler, openCalls } = setup({
 			session: { user: {} },
 			detail: async () => {
-				throw new EngineUnavailableError();
+				throw new FakeEngineDown();
 			},
 		});
 
@@ -302,7 +332,9 @@ describe("createStreamHandler", () => {
 	});
 
 	test("other methods are 405", async () => {
-		const { handler, openCalls } = setup({ session: { user: {} } });
+		const { handler, openCalls, detailCalls } = setup({
+			session: { user: {} },
+		});
 
 		const { res } = await run(handler, `/api/stream/${HASH}/0`, {
 			method: "POST",
@@ -310,6 +342,7 @@ describe("createStreamHandler", () => {
 
 		expect(res.statusCode).toBe(405);
 		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 
 	test("a session plus Range streams the upstream 206 through", async () => {
@@ -470,6 +503,42 @@ describe("createStreamHandler", () => {
 		expect(openCalls).toHaveLength(0);
 	});
 
+	test("a sig-authorised playlist never outlives its own sig", async () => {
+		const { handler } = setup();
+		const playlistExp = NOW + 60;
+
+		const { res } = await run(
+			handler,
+			`/api/stream/${HASH}/playlist.m3u?${signed("playlist", playlistExp)}`,
+		);
+
+		const urls = res
+			.body()
+			.split("\r\n")
+			.filter((line) => line.startsWith("http"));
+		expect(urls).toHaveLength(2);
+		for (const line of urls) {
+			expect(new URL(line).searchParams.get("exp")).toBe(String(playlistExp));
+		}
+	});
+
+	test("a session-authorised playlist gets full-length file links", async () => {
+		const { handler } = setup({ session: { user: {} } });
+
+		const { res } = await run(handler, `/api/stream/${HASH}/playlist.m3u`);
+
+		const urls = res
+			.body()
+			.split("\r\n")
+			.filter((line) => line.startsWith("http"));
+		expect(urls).toHaveLength(2);
+		for (const line of urls) {
+			expect(new URL(line).searchParams.get("exp")).toBe(
+				String(NOW + STREAM_LINK_TTL_SEC),
+			);
+		}
+	});
+
 	test("the playlist downloads under the torrent's name", async () => {
 		const { handler } = setup({
 			detail: async () => ({
@@ -490,11 +559,13 @@ describe("createStreamHandler", () => {
 	});
 
 	test("the playlist without auth is 401", async () => {
-		const { handler } = setup();
+		const { handler, openCalls, detailCalls } = setup();
 
 		const { res } = await run(handler, `/api/stream/${HASH}/playlist.m3u`);
 
 		expect(res.statusCode).toBe(401);
+		expect(openCalls).toHaveLength(0);
+		expect(detailCalls).toHaveLength(0);
 	});
 });
 

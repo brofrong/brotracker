@@ -37,9 +37,6 @@ export type LiveTorrent = {
 	tracker: "rutracker" | "kinozal" | null;
 };
 
-/** A v1 (SHA-1, 40 hex chars) info hash: the only torrent id ever put into an rqbit URL. */
-export const INFO_HASH_V1 = /^[0-9a-fA-F]{40}$/;
-
 /** Thrown when the rqbit engine process cannot be reached at all (down, not started, connection refused). */
 export class EngineUnavailableError extends Error {
 	constructor(message = "Torrent engine is unavailable") {
