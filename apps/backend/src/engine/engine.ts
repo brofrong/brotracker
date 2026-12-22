@@ -1,3 +1,5 @@
+import { topicUrlFromId } from "@brotracker/rutracker-ts/tracker/topic-url";
+
 import {
 	type DownloadsConfig,
 	presetForKind,
@@ -57,6 +59,17 @@ function isAlreadyLiveError(error: unknown): boolean {
 
 function sourceBody(source: TorrentSource): Uint8Array | string {
 	return source.kind === "bytes" ? source.bytes : source.uri;
+}
+
+function topicPageUrl(topicId: string | null): string | null {
+	if (topicId === null) {
+		return null;
+	}
+	try {
+		return topicUrlFromId(topicId);
+	} catch {
+		return null;
+	}
 }
 
 export function createEngine(deps: EngineDeps): Engine {
@@ -556,6 +569,7 @@ export function createEngine(deps: EngineDeps): Engine {
 				addedAt: meta?.addedAt ?? null,
 				completedAt: meta?.completedAt ?? null,
 				topicId: meta?.topicId ?? null,
+				topicUrl: topicPageUrl(meta?.topicId ?? null),
 				files,
 			};
 		},

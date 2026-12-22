@@ -7,9 +7,9 @@ import {
 	rutorDownloadId,
 	rutorDownloadUrl,
 	rutorTopicId,
-	rutorTopicUrl,
 } from "@brotracker/rutracker-ts/tracker/search-engine/rutor/hosts";
 import { RUTRACKER_URL } from "@brotracker/rutracker-ts/tracker/search-engine/rutracker/constants";
+import { topicUrlFromId } from "@brotracker/rutracker-ts/tracker/topic-url";
 import {
 	formatTorrentId,
 	parseTorrentId,
@@ -18,16 +18,7 @@ import {
 
 import type { TopicLiveTorrent } from "./title.types";
 
-export function topicUrlFromId(topicId: string): string {
-	const { source, rawId } = parseTorrentId(topicId);
-	if (source === "kinozal") {
-		return `${KINOZAL_URL}/details.php?id=${rawId}`;
-	}
-	if (source === "rutor") {
-		return rutorTopicUrl(rawId);
-	}
-	return `${RUTRACKER_URL}/forum/viewtopic.php?t=${rawId}`;
-}
+export { topicUrlFromId };
 
 export function torrentFileUrlFromId(topicId: string): string {
 	const { source, rawId } = parseTorrentId(topicId);

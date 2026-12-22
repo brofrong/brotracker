@@ -132,6 +132,8 @@ export type TorrentDetail = {
 	addedAt: Date | null;
 	completedAt: Date | null;
 	topicId: string | null;
+	/** The topic's page on its tracker. */
+	topicUrl: string | null;
 	files: TorrentFileDetail[];
 };
 

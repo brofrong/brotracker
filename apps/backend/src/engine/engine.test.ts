@@ -948,6 +948,7 @@ describe("torrentDetail", () => {
 			addedAt: new Date(1000),
 			completedAt: null,
 			topicId: "topic-1",
+			topicUrl: null,
 			files: [
 				{
 					index: 0,
@@ -979,6 +980,20 @@ describe("torrentDetail", () => {
 		const { engine } = createTestEngine({ client });
 
 		expect(await engine.torrentDetail(HASH)).toBeNull();
+	});
+
+	test.each([
+		["rutracker:123", "https://rutracker.org/forum/viewtopic.php?t=123"],
+		["123", "https://rutracker.org/forum/viewtopic.php?t=123"],
+		[null, null],
+		["not-a-topic", null],
+	])("topicId %p gives topicUrl %p", async (topicId, topicUrl) => {
+		const { engine, repo } = createTestEngine({
+			client: clientWithPaddedFiles(),
+		});
+		await repo.upsertMeta(HASH, { topicId, folderPresetId: null });
+
+		expect((await engine.torrentDetail(HASH))?.topicUrl).toBe(topicUrl);
 	});
 });
 

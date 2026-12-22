@@ -49,6 +49,7 @@ function detail(files: TorrentFileDetail[]): TorrentDetail {
 		addedAt: null,
 		completedAt: null,
 		topicId: null,
+		topicUrl: null,
 		files,
 	};
 }
