@@ -1,24 +1,11 @@
 "use client";
 
-import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
-import {
-	Layout,
-	LayoutContent,
-	LayoutFooter,
-	LayoutHeader,
-} from "@astryxdesign/core/Layout";
 import { Link } from "@astryxdesign/core/Link";
-import { Section } from "@astryxdesign/core/Section";
-import {
-	SegmentedControl,
-	SegmentedControlItem,
-} from "@astryxdesign/core/SegmentedControl";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { HStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import {
 	pixel,
@@ -34,25 +21,14 @@ import {
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
-import { useQuery } from "@tanstack/react-query";
 import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import {
-	ArrowDown,
-	ArrowUp,
-	Clapperboard,
-	HardDrive,
-	Link2,
-	Pause,
-	Play,
-	Trash2,
-	Wifi,
-	WifiOff,
-} from "lucide-react";
+import { Clapperboard, Link2, Pause, Play, Trash2 } from "lucide-react";
 import {
 	type ComponentPropsWithoutRef,
+	type Dispatch,
 	forwardRef,
-	type ReactNode,
+	type SetStateAction,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -71,22 +47,12 @@ import {
 import {
 	getTransferStatusDot,
 	isTransferPaused,
-	TRANSFER_BUCKETS,
 	transferStateLabelKey,
 } from "#/shared/lib/transfer-status";
-import { trpc } from "#/shared/lib/trpc";
 import type { LiveTransfer } from "#/shared/lib/trpc-subscription";
-import { EngineBanner } from "#/shared/ui/engine-banner";
 import { TransferProgressBar } from "#/shared/ui/transfer-progress-bar";
 
 import type { LinkTitleTarget } from "./link-title-dialog";
-import {
-	applyFilters,
-	bucketOf,
-	countBuckets,
-	type StatusBucket,
-	sumSpeeds,
-} from "./torrent-filters";
 
 export type PauseAction = "pause" | "resume";
 
@@ -264,7 +230,7 @@ function TransferStatusCell({
 	);
 }
 
-function TransfersTableSkeleton() {
+export function TransfersTableSkeleton() {
 	const { t } = useTranslation("transfers");
 
 	const data = useMemo(
@@ -387,55 +353,26 @@ function TransfersTableSkeleton() {
 	);
 }
 
-const GIB = 1024 ** 3;
-const DISK_FREE_WARNING_GIB = 500;
-const DISK_FREE_CRITICAL_GIB = 200;
-
-function diskFreeIconColor(freeBytes: number): "success" | "warning" | "error" {
-	if (freeBytes < DISK_FREE_CRITICAL_GIB * GIB) return "error";
-	if (freeBytes < DISK_FREE_WARNING_GIB * GIB) return "warning";
-	return "success";
-}
-
-function diskFreeTooltip(freeBytes: number, t: TFunction<"transfers">): string {
-	const amount = formatBytes(freeBytes);
-	if (freeBytes < DISK_FREE_CRITICAL_GIB * GIB) {
-		return t("disk.critical", { amount });
-	}
-	if (freeBytes < DISK_FREE_WARNING_GIB * GIB) {
-		return t("disk.warning", { amount });
-	}
-	return t("disk.ok", { amount });
-}
-
 interface DetailedViewProps {
-	/** Page header, rendered above the status filter. */
-	header: ReactNode;
-	/** The whole live list; search and status filter are applied here. */
+	/** Already narrowed by the page's search and status filter. */
 	torrents: LiveTransfer[];
 	/** Linked title id by torrent hash. */
 	titleLinks: Record<string, string> | undefined;
-	search: string;
-	bucket: StatusBucket;
-	onBucketChange: (bucket: StatusBucket) => void;
-	isLoading: boolean;
-	isConnected: boolean;
-	error: string | null;
+	/** While loading or failed: nothing is drawn, sort and widths are kept. */
+	isHidden: boolean;
+	selectedKeys: Set<string>;
+	setSelectedKeys: Dispatch<SetStateAction<Set<string>>>;
 	onPauseAction: (action: PauseAction, ids: string[] | "all") => Promise<void>;
 	onRequestDelete: (ids: string[], name: string | null) => void;
 	onLinkTitle: (target: LinkTitleTarget) => void;
 }
 
 export function DetailedView({
-	header,
 	torrents,
 	titleLinks,
-	search,
-	bucket,
-	onBucketChange,
-	isLoading,
-	isConnected,
-	error,
+	isHidden,
+	selectedKeys,
+	setSelectedKeys,
 	onPauseAction,
 	onRequestDelete,
 	onLinkTitle,
@@ -444,19 +381,8 @@ export function DetailedView({
 	const { t } = useTranslation("transfers");
 	const { bcp47 } = useLocale();
 
-	const freeSpaceQuery = useQuery({
-		...trpc.engine.freeSpace.queryOptions(),
-		refetchInterval: 5000,
-	});
-
 	const [sortKey, setSortKey] = useState<SortKey>("addedOn");
 	const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
-	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
-		() => new Set(),
-	);
-
-	const freeSpaceOnDisk = freeSpaceQuery.data?.freeSpaceOnDisk ?? null;
-
 	const sortLabels = useMemo(
 		(): Record<SortKey, string> => ({
 			name: t("columns.name"),
@@ -472,37 +398,10 @@ export function DetailedView({
 		[t],
 	);
 
-	// Drop selected ids that are no longer tracked by the engine.
-	useEffect(() => {
-		setSelectedKeys((current) => {
-			if (current.size === 0) {
-				return current;
-			}
-			const liveIds = new Set(torrents.map((torrent) => torrent.id));
-			const next = new Set([...current].filter((id) => liveIds.has(id)));
-			return next.size === current.size ? current : next;
-		});
-	}, [torrents]);
-
-	const searched = useMemo(
-		() =>
-			applyFilters(torrents, {
-				bucket: "all",
-				search,
-				presetId: null,
-				tracker: null,
-			}),
-		[torrents, search],
-	);
-
-	const bucketCounts = useMemo(() => countBuckets(searched), [searched]);
-
 	const rows = useMemo(() => {
-		const filtered = searched
-			.filter((torrent) => bucket === "all" || bucketOf(torrent) === bucket)
-			.map((torrent) =>
-				toTransferRow(torrent, t, titleLinks?.[torrent.id] ?? null),
-			);
+		const filtered = torrents.map((torrent) =>
+			toTransferRow(torrent, t, titleLinks?.[torrent.id] ?? null),
+		);
 
 		return filtered.sort((left, right) => {
 			let comparison = 0;
@@ -542,9 +441,7 @@ export function DetailedView({
 
 			return sortDirection === "asc" ? comparison : -comparison;
 		});
-	}, [searched, bucket, t, titleLinks, sortKey, sortDirection, bcp47]);
-
-	const totals = useMemo(() => sumSpeeds(torrents), [torrents]);
+	}, [torrents, t, titleLinks, sortKey, sortDirection, bcp47]);
 
 	const { selectionConfig } = useTableSelectionState<TransferRow>({
 		data: rows,
@@ -936,238 +833,21 @@ export function DetailedView({
 		},
 	});
 
-	const connectionStatus = isConnected
-		? "success"
-		: error
-			? "error"
-			: "neutral";
-
-	const connectionLabel = isConnected
-		? t("connection.live")
-		: error
-			? t("connection.error")
-			: t("connection.none");
-
-	const connectionTooltip = isConnected
-		? t("connection.liveTooltip")
-		: error
-			? t("connection.errorTooltip")
-			: t("connection.waitingTooltip");
-
-	const connectionIconColor =
-		connectionStatus === "success"
-			? "success"
-			: connectionStatus === "error"
-				? "error"
-				: "tertiary";
-
-	const diskUnknown = t("disk.unknown");
-	const freeSpaceTooltip =
-		freeSpaceOnDisk != null ? diskFreeTooltip(freeSpaceOnDisk, t) : diskUnknown;
-
-	const selectionBar = (
-		<HStack gap={2} vAlign="center">
-			<Text hasTabularNumbers type="supporting">
-				{t("selection.selected", { count: selectedKeys.size })}
-			</Text>
-			<Button
-				label={t("selection.pause")}
-				onClick={() => void onPauseAction("pause", selectedIds)}
-				size="sm"
-				icon={<Icon color="warning" icon={Pause} size="sm" />}
-				variant="ghost"
-			/>
-			<Button
-				label={t("selection.resume")}
-				onClick={() => void onPauseAction("resume", selectedIds)}
-				size="sm"
-				icon={<Icon color="success" icon={Play} size="sm" />}
-				variant="ghost"
-			/>
-			<Button
-				label={t("selection.delete")}
-				onClick={requestDeleteSelected}
-				size="sm"
-				icon={<Icon color="error" icon={Trash2} size="sm" />}
-				variant="ghost"
-			/>
-			<Button
-				label={t("selection.clear")}
-				onClick={() => setSelectedKeys(new Set())}
-				size="sm"
-				variant="ghost"
-			/>
-		</HStack>
-	);
-
-	const summary = (
-		<HStack gap={3} vAlign="center">
-			<Text hasTabularNumbers type="supporting">
-				{t("summary.count", { count: torrents.length })}
-			</Text>
-			<Tooltip content={t("summary.downloadSpeed")} placement="above">
-				<HStack gap={1} vAlign="center">
-					<Icon
-						color="accent"
-						icon={ArrowDown}
-						label={t("summary.downloadSpeed")}
-						size="sm"
-					/>
-					<Text hasTabularNumbers type="supporting">
-						{formatSpeed(totals.downloadSpeed)}
-					</Text>
-				</HStack>
-			</Tooltip>
-			<Tooltip content={t("summary.uploadSpeed")} placement="above">
-				<HStack gap={1} vAlign="center">
-					<Icon
-						color="success"
-						icon={ArrowUp}
-						label={t("summary.uploadSpeed")}
-						size="sm"
-					/>
-					<Text hasTabularNumbers type="supporting">
-						{formatSpeed(totals.uploadSpeed)}
-					</Text>
-				</HStack>
-			</Tooltip>
-		</HStack>
-	);
-
-	const pageFooter = (
-		<LayoutFooter className="bg-body" hasDivider padding={3}>
-			<HStack gap={4} hAlign="between" vAlign="center" wrap="wrap">
-				<HStack gap={3} vAlign="center">
-					{freeSpaceOnDisk != null ? (
-						<Tooltip content={freeSpaceTooltip} placement="above">
-							<HStack gap={1.5} vAlign="center">
-								<Icon
-									color={diskFreeIconColor(freeSpaceOnDisk)}
-									icon={HardDrive}
-									label={freeSpaceTooltip}
-									size="sm"
-								/>
-								<Text hasTabularNumbers type="supporting">
-									{formatBytes(freeSpaceOnDisk)}
-								</Text>
-							</HStack>
-						</Tooltip>
-					) : (
-						<Tooltip content={diskUnknown} placement="above">
-							<Icon
-								color="tertiary"
-								icon={HardDrive}
-								label={diskUnknown}
-								size="sm"
-							/>
-						</Tooltip>
-					)}
-					<HStack gap={1} vAlign="center">
-						<IconButton
-							clickAction={() => onPauseAction("pause", "all")}
-							icon={<Icon color="warning" icon={Pause} size="sm" />}
-							label={t("pauseAll")}
-							size="sm"
-							tooltip={t("pauseAll")}
-							variant="ghost"
-						/>
-						<IconButton
-							clickAction={() => onPauseAction("resume", "all")}
-							icon={<Icon color="success" icon={Play} size="sm" />}
-							label={t("resumeAll")}
-							size="sm"
-							tooltip={t("resumeAll")}
-							variant="ghost"
-						/>
-					</HStack>
-					{selectedKeys.size > 0 ? selectionBar : summary}
-				</HStack>
-				<Tooltip content={connectionTooltip} placement="above">
-					<Icon
-						color={connectionIconColor}
-						icon={isConnected ? Wifi : WifiOff}
-						label={connectionLabel}
-						size="sm"
-					/>
-				</Tooltip>
-			</HStack>
-		</LayoutFooter>
-	);
-
-	const isFiltered = search.trim().length > 0 || bucket !== "all";
-
-	const toolbar = (
-		<LayoutHeader className="bg-body" hasDivider padding={3}>
-			<VStack gap={3}>
-				{header}
-				<SegmentedControl
-					label={t("filters.label")}
-					onChange={(value) => onBucketChange(value as StatusBucket)}
-					size="sm"
-					value={bucket}
-				>
-					<SegmentedControlItem
-						label={`${t("filters.all")} ${bucketCounts.all}`}
-						value="all"
-					/>
-					{TRANSFER_BUCKETS.map((item) => (
-						<SegmentedControlItem
-							key={item}
-							label={`${t(`filters.${item}`)} ${bucketCounts[item]}`}
-							value={item}
-						/>
-					))}
-				</SegmentedControl>
-			</VStack>
-		</LayoutHeader>
-	);
+	if (isHidden || rows.length === 0) {
+		return null;
+	}
 
 	return (
-		<Layout
-			content={
-				<LayoutContent padding={0}>
-					<EngineBanner />
-
-					{isLoading ? <TransfersTableSkeleton /> : null}
-
-					{error ? (
-						<Section padding={4} variant="transparent">
-							<Banner
-								container="section"
-								description={error}
-								status="error"
-								title={t("loadFailed")}
-							/>
-						</Section>
-					) : null}
-
-					{!isLoading && !error && rows.length === 0 ? (
-						<EmptyState
-							description={
-								isFiltered ? t("emptyFilteredDescription") : undefined
-							}
-							title={isFiltered ? t("emptyFilteredTitle") : t("emptyTitle")}
-						/>
-					) : null}
-
-					{!isLoading && !error && rows.length > 0 ? (
-						<Table
-							columns={columns}
-							data={rows}
-							density="compact"
-							dividers="grid"
-							hasHover
-							idKey="id"
-							plugins={{ selection, columnResize, rowContextMenu }}
-							ref={setTableElement}
-							textOverflow="truncate"
-						/>
-					) : null}
-				</LayoutContent>
-			}
-			footer={pageFooter}
-			header={toolbar}
-			height="fill"
+		<Table
+			columns={columns}
+			data={rows}
+			density="compact"
+			dividers="grid"
+			hasHover
+			idKey="id"
+			plugins={{ selection, columnResize, rowContextMenu }}
+			ref={setTableElement}
+			textOverflow="truncate"
 		/>
 	);
 }

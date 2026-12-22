@@ -1,8 +1,17 @@
 "use client";
 
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
 import { Center } from "@astryxdesign/core/Center";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
+import { Section } from "@astryxdesign/core/Section";
+import {
+	SegmentedControl,
+	SegmentedControlItem,
+} from "@astryxdesign/core/SegmentedControl";
+import { VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -12,19 +21,32 @@ import { useTranslation } from "react-i18next";
 import {
 	getOptimisticStartedState,
 	getOptimisticStoppedState,
+	TRANSFER_BUCKETS,
 } from "#/shared/lib/transfer-status";
 import { handleTrpcUnauthorized, trpc } from "#/shared/lib/trpc";
 import {
 	type LiveTransfer,
 	subscribeToTransferUpdates,
 } from "#/shared/lib/trpc-subscription";
+import { EngineBanner } from "#/shared/ui/engine-banner";
 
 import { magnetFromPaste, torrentFilesFromDataTransfer } from "./add-entry";
 import { AddTorrentDialog, type AddTorrentInitial } from "./add-torrent-dialog";
-import { DetailedView, type PauseAction } from "./detailed-view";
+import {
+	DetailedView,
+	type PauseAction,
+	TransfersTableSkeleton,
+} from "./detailed-view";
 import { LinkTitleDialog, type LinkTitleTarget } from "./link-title-dialog";
+import { PageFooter } from "./page-footer";
 import { PageHeader } from "./page-header";
-import { type StatusBucket, sumSpeeds } from "./torrent-filters";
+import {
+	applyFilters,
+	bucketOf,
+	countBuckets,
+	type StatusBucket,
+	sumSpeeds,
+} from "./torrent-filters";
 import { loadView, saveView, type TorrentsView } from "./view-preference";
 
 interface PendingDelete {
@@ -67,6 +89,9 @@ export function TransfersPage() {
 		null,
 	);
 	const [linkTarget, setLinkTarget] = useState<LinkTitleTarget | null>(null);
+	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
+		() => new Set(),
+	);
 
 	const [isAddOpen, setIsAddOpen] = useState(false);
 	const [addInitial, setAddInitial] = useState<AddTorrentInitial | null>(null);
@@ -186,6 +211,38 @@ export function TransfersPage() {
 
 	const totals = useMemo(() => sumSpeeds(transfers), [transfers]);
 
+	// Drop selected ids that are no longer tracked by the engine.
+	useEffect(() => {
+		setSelectedKeys((current) => {
+			if (current.size === 0) {
+				return current;
+			}
+			const liveIds = new Set(transfers.map((torrent) => torrent.id));
+			const next = new Set([...current].filter((id) => liveIds.has(id)));
+			return next.size === current.size ? current : next;
+		});
+	}, [transfers]);
+
+	const searched = useMemo(
+		() =>
+			applyFilters(transfers, {
+				bucket: "all",
+				search,
+				presetId: null,
+				tracker: null,
+			}),
+		[transfers, search],
+	);
+	const bucketCounts = useMemo(() => countBuckets(searched), [searched]);
+	const visible = useMemo(
+		() =>
+			searched.filter(
+				(torrent) =>
+					bucketFilter === "all" || bucketOf(torrent) === bucketFilter,
+			),
+		[searched, bucketFilter],
+	);
+
 	/**
 	 * Optimistically pause/resume `ids` (or every torrent), then call the engine;
 	 * rolls back to the snapshot and toasts on failure.
@@ -286,34 +343,102 @@ export function TransfersPage() {
 		saveView(browserStorage(), next);
 	};
 
-	const header = (
-		<PageHeader
-			downloadSpeed={totals.downloadSpeed}
-			onAdd={() => openAdd(null)}
-			onSearchChange={setSearch}
-			onViewChange={handleViewChange}
-			search={search}
-			uploadSpeed={totals.uploadSpeed}
-			view={view}
-		/>
+	const requestDelete = (ids: string[], name: string | null) =>
+		setPendingDelete({ ids, name });
+	const isFiltered = search.trim().length > 0 || bucketFilter !== "all";
+	const isHidden = isLoading || error !== null;
+
+	const toolbar = (
+		<LayoutHeader className="bg-body" hasDivider padding={3}>
+			<VStack gap={3}>
+				<PageHeader
+					downloadSpeed={totals.downloadSpeed}
+					onAdd={() => openAdd(null)}
+					onSearchChange={setSearch}
+					onViewChange={handleViewChange}
+					search={search}
+					uploadSpeed={totals.uploadSpeed}
+					view={view}
+				/>
+				<SegmentedControl
+					label={t("filters.label")}
+					onChange={(value) => setBucketFilter(value as StatusBucket)}
+					size="sm"
+					value={bucketFilter}
+				>
+					<SegmentedControlItem
+						label={`${t("filters.all")} ${bucketCounts.all}`}
+						value="all"
+					/>
+					{TRANSFER_BUCKETS.map((item) => (
+						<SegmentedControlItem
+							key={item}
+							label={`${t(`filters.${item}`)} ${bucketCounts[item]}`}
+							value={item}
+						/>
+					))}
+				</SegmentedControl>
+			</VStack>
+		</LayoutHeader>
 	);
 
 	return (
 		<>
-			{/* Both views show the table until the simple view exists. */}
-			<DetailedView
-				bucket={bucketFilter}
-				error={error}
-				header={header}
-				isConnected={isConnected}
-				isLoading={isLoading}
-				onBucketChange={setBucketFilter}
-				onLinkTitle={setLinkTarget}
-				onPauseAction={runPauseAction}
-				onRequestDelete={(ids, name) => setPendingDelete({ ids, name })}
-				search={search}
-				titleLinks={titleLinks}
-				torrents={transfers}
+			<Layout
+				content={
+					<LayoutContent padding={0}>
+						<EngineBanner />
+
+						{isLoading ? <TransfersTableSkeleton /> : null}
+
+						{error ? (
+							<Section padding={4} variant="transparent">
+								<Banner
+									container="section"
+									description={error}
+									status="error"
+									title={t("loadFailed")}
+								/>
+							</Section>
+						) : null}
+
+						{/* Both views show the table until the simple view exists. */}
+						<DetailedView
+							isHidden={isHidden}
+							onLinkTitle={setLinkTarget}
+							onPauseAction={runPauseAction}
+							onRequestDelete={requestDelete}
+							selectedKeys={selectedKeys}
+							setSelectedKeys={setSelectedKeys}
+							titleLinks={titleLinks}
+							torrents={visible}
+						/>
+
+						{!isHidden && visible.length === 0 ? (
+							<EmptyState
+								description={
+									isFiltered ? t("emptyFilteredDescription") : undefined
+								}
+								title={isFiltered ? t("emptyFilteredTitle") : t("emptyTitle")}
+							/>
+						) : null}
+					</LayoutContent>
+				}
+				footer={
+					<PageFooter
+						count={transfers.length}
+						downloadSpeed={totals.downloadSpeed}
+						error={error}
+						isConnected={isConnected}
+						onClearSelection={() => setSelectedKeys(new Set())}
+						onPauseAction={runPauseAction}
+						onRequestDelete={requestDelete}
+						selectedIds={[...selectedKeys]}
+						uploadSpeed={totals.uploadSpeed}
+					/>
+				}
+				header={toolbar}
+				height="fill"
 			/>
 			<AlertDialog
 				actionLabel={t("deleteDialog.action")}
