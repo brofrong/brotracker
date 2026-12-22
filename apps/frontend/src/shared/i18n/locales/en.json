@@ -708,6 +708,21 @@
 			"label": "Files",
 			"play": "Play {{name}}",
 			"progress": "Progress of {{name}}"
+		},
+		"watch": {
+			"button": "▶ Watch",
+			"noFiles": "No files are ready yet",
+			"playlist": "Season playlist",
+			"loading": "Loading…",
+			"failed": "Couldn't get the file list"
+		},
+		"player": {
+			"cannotPlay": "The browser can't play this file",
+			"openVlc": "Open in VLC",
+			"copyLink": "Copy link",
+			"copied": "Link copied",
+			"copyFailed": "Couldn't copy the link",
+			"linkFailed": "Couldn't get the link"
 		}
 	},
 	"stats": {
