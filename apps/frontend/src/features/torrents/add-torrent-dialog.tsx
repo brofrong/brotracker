@@ -240,7 +240,7 @@ function AddTorrentFlow({
 			({ infoHash } = await trpcClient.engine.addManual.mutate({
 				source: await toWireSource(item.source),
 				presetId: preset.id,
-				subfolder: entry.subfolder,
+				subfolder: entry.subfolder.trim(),
 				onlyFiles:
 					selected.size === preview.files.length ? null : [...selected],
 				paused,

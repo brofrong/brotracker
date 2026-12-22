@@ -167,9 +167,28 @@ export function resolveOutputFolder(
 }
 
 /**
- * Placement for a manual add: `subfolder` (user-editable) under the preset folder, or the
- * default placement when it is empty. Throws `RangeError` for a subfolder that could leave
- * the preset folder.
+ * A typed subfolder made safe segment by segment, by the same rules as the client's
+ * `renderSubfolder`: forbidden and control characters are removed, each name is trimmed and
+ * loses trailing dots and spaces. `""` when no segment keeps a letter or a digit.
+ */
+function sanitizeSubfolder(subfolder: string): string {
+	const cleaned = subfolder
+		.split("/")
+		.map((segment) =>
+			segment
+				.replace(/[<>:"\\|?*\p{Cc}]/gu, "")
+				.trim()
+				.replace(/[.\s]+$/, ""),
+		)
+		.filter((segment) => segment !== "")
+		.join("/");
+	return /[\p{L}\p{N}]/u.test(cleaned) ? cleaned : "";
+}
+
+/**
+ * Placement for a manual add: `subfolder` (user-editable, sanitized) under the preset folder, or
+ * the default placement when it is blank. Throws `RangeError` for a subfolder that could leave
+ * the preset folder or names no folder below it.
  */
 export function resolveManualOutputFolder(
 	root: string,
@@ -177,21 +196,20 @@ export function resolveManualOutputFolder(
 	subfolder: string,
 	torrent: { name: string; isMultiFile: boolean },
 ): string {
-	if (subfolder === "") {
+	const typed = subfolder.trim();
+	if (typed === "") {
 		return resolveOutputFolder(root, preset, torrent);
 	}
 
-	const base = presetPath(root, preset);
-	const resolved = path.join(base, subfolder);
-	const baseAbs = path.resolve(base);
-	const resolvedAbs = path.resolve(resolved);
+	// Checked before sanitizing, which must not turn an escape into an ordinary name.
+	const cleaned = sanitizeSubfolder(typed);
 	if (
-		path.isAbsolute(subfolder) ||
-		subfolder.split(/[/\\]+/).includes("..") ||
-		(resolvedAbs !== baseAbs && !resolvedAbs.startsWith(baseAbs + path.sep))
+		path.isAbsolute(typed) ||
+		typed.split(/[/\\]+/).includes("..") ||
+		cleaned === ""
 	) {
 		throw new RangeError(`Invalid subfolder: ${subfolder}`);
 	}
 
-	return resolved;
+	return path.join(presetPath(root, preset), cleaned);
 }

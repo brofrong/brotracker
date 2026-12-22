@@ -248,4 +248,40 @@ describe("resolveManualOutputFolder", () => {
 			).toThrow(RangeError);
 		},
 	);
+
+	test.each([".", "./", "./.", " . ", "???", "...", ":/*"])(
+		"rejects %j, which names no folder below the preset",
+		(subfolder) => {
+			expect(() =>
+				resolveManualOutputFolder("/downloads", films, subfolder, multi),
+			).toThrow(RangeError);
+		},
+	);
+
+	test("a whitespace-only subfolder counts as empty", () => {
+		expect(resolveManualOutputFolder("/downloads", films, " \t ", multi)).toBe(
+			"/downloads/films/Dune.2021.2160p",
+		);
+	});
+
+	test.each([
+		["  Dune (2021)  ", "Dune (2021)"],
+		['Dune: Part <Two>? *"|\u0007', "Dune Part Two"],
+		["Dune. . ", "Dune"],
+		["Show / Season 1. ", "Show/Season 1"],
+		["./Dune//", "Dune"],
+	])("sanitizes %j", (subfolder, expected) => {
+		expect(
+			resolveManualOutputFolder("/downloads", films, subfolder, multi),
+		).toBe(`/downloads/films/${expected}`);
+	});
+
+	test.each([" /abs", " ../x", "a\\..\\b"])(
+		"still rejects %j after trimming",
+		(subfolder) => {
+			expect(() =>
+				resolveManualOutputFolder("/downloads", films, subfolder, multi),
+			).toThrow(RangeError);
+		},
+	);
 });
