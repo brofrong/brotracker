@@ -544,6 +544,89 @@ describe("title.transferLinks", () => {
 	});
 });
 
+describe("title.transferCards", () => {
+	const torrent = (hash: string) => ({
+		hash,
+		progress: 1,
+		stateKind: "seeding" as const,
+		stateLabel: "",
+		downloadSpeed: 0,
+		etaSeconds: 0,
+		topicId: null,
+	});
+	const linked = (links: Record<string, string>): Partial<TitleDeps> => ({
+		loadAllLinks: async () =>
+			Object.fromEntries(
+				Object.entries(links).map(([hash, id]) => [`qb:${hash}`, id]),
+			),
+		listTopicTorrents: async () => Object.keys(links).map(torrent),
+	});
+
+	test("fetches each Title once and skips the ones that fail", async () => {
+		const fetched: number[] = [];
+		const title = createTitleModule(
+			deps({
+				...linked({
+					a: "tmdb:films:1",
+					b: "tmdb:films:1",
+					c: "tmdb:tv:2",
+				}),
+				fetchTmdbMeta: async (_kind, tmdbId) => {
+					fetched.push(tmdbId);
+					if (tmdbId === 2) {
+						throw new Error("boom");
+					}
+					return { status: "ok", meta: sampleMeta() };
+				},
+			}),
+		);
+
+		const card = {
+			titleId: "tmdb:films:1",
+			name: "Inception",
+			poster: "https://image.tmdb.org/t/p/w500/poster.jpg",
+			year: 2010,
+			kind: "films" as const,
+		};
+		expect(await title.transferCards()).toEqual({
+			cards: { a: card, b: card },
+		});
+		expect(fetched.sort()).toEqual([1, 2]);
+	});
+
+	test("skips Titles without metadata", async () => {
+		const title = createTitleModule(deps(linked({ a: "tmdb:films:1" })));
+
+		expect(await title.transferCards()).toEqual({ cards: {} });
+	});
+
+	test("resolves at most 4 Titles at a time", async () => {
+		let active = 0;
+		let peak = 0;
+		const title = createTitleModule(
+			deps({
+				...linked(
+					Object.fromEntries(
+						Array.from({ length: 10 }, (_, i) => [`h${i}`, `tmdb:tv:${i}`]),
+					),
+				),
+				fetchTmdbMeta: async () => {
+					active++;
+					peak = Math.max(peak, active);
+					await Bun.sleep(1);
+					active--;
+					return { status: "ok", meta: sampleMeta({ kind: "tv" }) };
+				},
+			}),
+		);
+
+		const { cards } = await title.transferCards();
+
+		expect(Object.keys(cards)).toHaveLength(10);
+		expect(peak).toBe(4);
+	});
+});
+
 describe("title.linkTransfer", () => {
 	test("linkTransfer accepts tmdb: titleIds", async () => {
 		const upsertedLinks: Array<{ key: string; titleId: string }> = [];

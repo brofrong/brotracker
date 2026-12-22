@@ -250,6 +250,10 @@ export const titleRouter = router({
 		return titleModule.transferLinks();
 	}),
 
+	transferCards: protectedProcedure.query(({ ctx }) =>
+		titleModule.transferCards({ language: toTmdbLanguage(ctx.locale) }),
+	),
+
 	linkTransfer: protectedProcedure
 		.input(z.object({ hash: z.string().min(1), titleId: z.string().min(1) }))
 		.mutation(async ({ input }) => {

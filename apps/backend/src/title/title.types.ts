@@ -182,6 +182,15 @@ export type TitleTorrentTransfer = {
 	etaSeconds: number | null;
 };
 
+/** Poster card of the Title a transfer is linked to. */
+export type TitleTransferCard = {
+	titleId: string;
+	name: string;
+	poster: string | null;
+	year: number | null;
+	kind: TitleKind;
+};
+
 /** One row on the «Жду» page. */
 export type WatchlistItem = {
 	id: string;

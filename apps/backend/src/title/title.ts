@@ -13,6 +13,7 @@ import type {
 	TitleTorrentBadge,
 	TitleTorrentCandidate,
 	TitleTorrentsResult,
+	TitleTransferCard,
 	TitleWatchView,
 	TmdbMeta,
 } from "./title.types";
@@ -20,6 +21,9 @@ import { extractTopicId, findTransferForTopic } from "./topic-tag";
 import type { CheckResult, TitleWatchRecord } from "./watch/check-topic-now";
 import { parseEpisodeProgress } from "./watch/episode-progress";
 import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
+
+/** Parallel Title lookups while building transfer cards. */
+const CARD_CONCURRENCY = 4;
 
 export function encodeTopicUrl(topicUrl: string): string {
 	return Buffer.from(topicUrl, "utf8")
@@ -801,6 +805,52 @@ export function createTitleModule(deps: TitleDeps) {
 			}
 
 			return { links };
+		},
+
+		/**
+		 * Poster cards for linked transfers, keyed by info hash. A Title that
+		 * fails or has no metadata is left out (the UI shows a placeholder).
+		 */
+		async transferCards(input?: {
+			language?: string;
+		}): Promise<{ cards: Record<string, TitleTransferCard> }> {
+			const { links } = await module.transferLinks();
+			const byTitleId = new Map<string, TitleTransferCard>();
+			const queue = [...new Set(Object.values(links))];
+
+			async function worker() {
+				for (let id = queue.pop(); id; id = queue.pop()) {
+					try {
+						const title = await module.get({
+							id,
+							language: input?.language,
+						});
+						const { name, poster, year } = title.meta;
+						if (title.facet && name) {
+							byTitleId.set(id, {
+								titleId: id,
+								name,
+								poster,
+								year,
+								kind: title.facet,
+							});
+						}
+					} catch {
+						// one broken Title must not hide the other posters
+					}
+				}
+			}
+			await Promise.all(Array.from({ length: CARD_CONCURRENCY }, worker));
+
+			const cards: Record<string, TitleTransferCard> = {};
+			for (const [hash, titleId] of Object.entries(links)) {
+				const card = byTitleId.get(titleId);
+				if (card) {
+					cards[hash] = card;
+				}
+			}
+
+			return { cards };
 		},
 
 		async linkTransfer(input: {
