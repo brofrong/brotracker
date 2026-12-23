@@ -8,6 +8,7 @@ type FetchWithProxyOptions = {
 	headers?: Record<string, string>;
 	/** http://, https://, or socks5:// — same as Rutracker settings. */
 	proxyUrl?: string | null;
+	signal?: AbortSignal;
 };
 
 /**
@@ -20,7 +21,7 @@ export async function fetchWithProxy(
 ): Promise<Response> {
 	const proxyUrl = options.proxyUrl?.trim() || null;
 	if (!proxyUrl) {
-		return fetch(url, { headers: options.headers });
+		return fetch(url, { headers: options.headers, signal: options.signal });
 	}
 
 	const protocol = new URL(proxyUrl).protocol;
@@ -28,11 +29,12 @@ export async function fetchWithProxy(
 		return fetch(url, {
 			headers: options.headers,
 			proxy: proxyUrl,
+			signal: options.signal,
 		});
 	}
 
 	if (protocol === "socks5:") {
-		return fetchViaSocksProxy(url, proxyUrl, options.headers);
+		return fetchViaSocksProxy(url, proxyUrl, options.headers, options.signal);
 	}
 
 	throw new Error(`Unsupported proxy protocol: ${protocol}`);
@@ -42,10 +44,11 @@ function fetchViaSocksProxy(
 	urlString: string,
 	proxyUrl: string,
 	headers?: Record<string, string>,
+	signal?: AbortSignal,
 ): Promise<Response> {
 	const agent = createProxyAgent(proxyUrl);
 	if (!agent) {
-		return fetch(urlString, { headers });
+		return fetch(urlString, { headers, signal });
 	}
 
 	const url = new URL(urlString);
@@ -58,6 +61,7 @@ function fetchViaSocksProxy(
 				method: "GET",
 				headers,
 				agent,
+				signal,
 			},
 			(res: IncomingMessage) => {
 				const chunks: Buffer[] = [];

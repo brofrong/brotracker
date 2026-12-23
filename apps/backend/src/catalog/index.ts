@@ -4,15 +4,12 @@ import type {
 	SearchPage,
 	SearchResult,
 } from "@brotracker/rutracker-ts/tracker/tracker-interface";
-import { inArray } from "drizzle-orm";
 
-import { db } from "../db/db";
-import { torrents } from "../db/torrent/torrent.schema";
 import { publicUrl } from "../storage/s3";
-import { enqueueCoverFetch } from "../torrent/cover.queue";
 import { normalizeTitle } from "../torrent/title-norm";
 import {
 	listRecent,
+	loadImageKeys,
 	searchLocal,
 	upsertFromTracker,
 } from "../torrent/torrent.repository";
@@ -25,13 +22,9 @@ import {
 import { logger } from "../utils/logger";
 import { createCatalog } from "./catalog";
 import { createLiveSearch } from "./live-search";
-import {
-	createSearchPool,
-	rejectAfter,
-	withDeadline,
-} from "./tracker-search-pool";
+import { createSearchPool, rejectAfter } from "./tracker-search-pool";
 
-/** How long a finished tracker search answers the same query (UI polling). */
+/** How long a finished tracker search answers the same query. */
 const SEARCH_REUSE_MS = 30_000;
 /** Reopening a page within this time shows the last answer, not a new search. */
 const LIVE_SEARCH_REUSE_MS = 5 * 60_000;
@@ -102,71 +95,27 @@ function toTrackerFailure(
 	return { source, code, message };
 }
 
-async function loadImageKeys(
-	torrentIds: string[],
-): Promise<Map<string, string | null>> {
-	const map = new Map<string, string | null>();
-	if (torrentIds.length === 0) {
-		return map;
-	}
-
-	const rows = await db
-		.select({
-			torrentId: torrents.torrentId,
-			imageKey: torrents.imageKey,
-		})
-		.from(torrents)
-		.where(inArray(torrents.torrentId, torrentIds));
-
-	for (const row of rows) {
-		map.set(row.torrentId, row.imageKey);
-	}
-	return map;
-}
-
 const cache = {
 	normalizeTitle,
 	searchLocal,
 	upsertFromTracker,
 	loadImageKeys,
 	publicUrl,
-	enqueueCoverFetch: (ids: string[]) => {
-		void enqueueCoverFetch(ids);
-	},
 };
 
 const searchCatalog = createCatalog({
 	...cache,
 	listRecent,
-	searchTracker: async (query, options, control) => {
+	searchTracker: async (query, options) => {
 		const sources = await listEnabledTrackers();
 		if (sources.length === 0) {
 			logger.error({ query }, "torrent search: no enabled trackers");
 			return { status: "unavailable" };
 		}
 
-		const settled = await Promise.all(
-			sources.map(async (source) => ({
-				source,
-				attempt: await withDeadline(
-					searchOneTracker(source, query, options),
-					control?.deadlineMs,
-				),
-			})),
+		const attempts = await Promise.all(
+			sources.map((source) => searchOneTracker(source, query, options)),
 		);
-
-		const pending: TrackerSource[] = [];
-		const attempts: TrackerAttempt[] = [];
-		for (const { source, attempt } of settled) {
-			if (attempt.done) {
-				attempts.push(attempt.value);
-			} else {
-				pending.push(source);
-			}
-		}
-		if (pending.length > 0) {
-			logger.info({ query, pending }, "torrent search: trackers still running");
-		}
 
 		const results: SearchResult[] = [];
 		const failures: TrackerFailure[] = [];
@@ -202,7 +151,6 @@ const searchCatalog = createCatalog({
 			results,
 			totalResults: allTotalsNumeric ? totalResults : null,
 			failures,
-			pending,
 		};
 	},
 });

@@ -109,6 +109,14 @@ describe("rutor parseImageUrl", () => {
 			"https://i128.fastpic.org/big/2026/1013/e6/e9552efa85e6fa663a8bab1fb185c0e6.jpeg",
 		);
 	});
+
+	test("finds the poster when unclosed tags break the description table", async () => {
+		expect(
+			parseImageUrl(await fixture("topic-broken-markup.html"))._unsafeUnwrap(),
+		).toBe(
+			"https://i5.imageban.ru/out/2024/07/03/d4dd985399649580d5412c180b0a424c.jpg",
+		);
+	});
 });
 
 describe("rutorSearch", () => {
@@ -127,6 +135,53 @@ describe("rutorSearch", () => {
 		expect(urls.map((url) => url.split("/")[5])).toEqual(["4", "16"]);
 		expect(page.results.length).toBe(100);
 		expect(page.results[0]?.forumId).toBe("4");
+	});
+
+	test("any category: everything RuTor has, known films and series still tagged", async () => {
+		const html = await fixture("search.html");
+		const empty = await fixture("search-empty.html");
+		const urls: string[] = [];
+		spyOn(axios, "get").mockImplementation((async (url: string) => {
+			urls.push(url);
+			const category = url.split("/")[5];
+			return {
+				status: 200,
+				headers: {},
+				// The series category knows the first rows, "0" has them all.
+				data:
+					category === "4"
+						? html.replaceAll(/\/torrent\/(?!1109831\/)\d+/g, "/nothing")
+						: category === "0"
+							? html
+							: empty,
+			};
+		}) as never);
+
+		const page = (
+			await rutorSearch("minecraft", { category: "any" }, { proxyAgent: null })
+		)._unsafeUnwrap();
+
+		expect(urls.map((url) => url.split("/")[5])).toContain("0");
+		expect(page.results.length).toBe(100);
+		expect(page.totalResults).toBe(135);
+		const forumIds = new Map(page.results.map((r) => [r.torrentId, r.forumId]));
+		expect(forumIds.get("rutor:1109831")).toBe("4");
+		expect(forumIds.get("rutor:987011")).toBe("0");
+	});
+
+	test("nothing found while a category failed is a failure, not an empty answer", async () => {
+		const empty = await fixture("search-empty.html");
+		spyOn(axios, "get").mockImplementation((async (url: string) =>
+			url.split("/")[5] === "0"
+				? { status: 503, headers: {}, data: "" }
+				: { status: 200, headers: {}, data: empty }) as never);
+
+		const result = await rutorSearch(
+			"photoshop",
+			{ category: "any" },
+			{ proxyAgent: null },
+		);
+		expect(result._unsafeUnwrapErr().message).toContain("HTTP 503");
 	});
 
 	test("fails only when every category request fails", async () => {

@@ -2,6 +2,7 @@ import axios from "axios";
 import { err, ok, type Result } from "neverthrow";
 import parse from "node-html-parser";
 
+import { NoImageError } from "../../no-image-error";
 import { parseTorrentId } from "../../torrent-id";
 import { axiosAgentConfig } from "../rutracker/http";
 import { isRutorSiteHostname, rutorTopicUrl } from "./hosts";
@@ -11,10 +12,14 @@ import { paced } from "./pacing";
 /** Rating badges and site chrome that sit next to the poster. */
 const NOT_A_POSTER = /kinopoisk\.ru|imdb|cdnbunny\.org|\/thumb\//i;
 
-/** The poster is the first external image in the release description. */
+/**
+ * The poster is the first external image in the release description. Authors
+ * leave tags unclosed there, and the parser then drops the `#details` element
+ * but keeps its images, so the description is cut out of the page as text.
+ */
 export function parseImageUrl(html: string): Result<string, Error> {
-	const root = parse(html);
-	for (const img of root.querySelectorAll("#details img")) {
+	const root = parse(html.slice(Math.max(0, html.indexOf('id="details"'))));
+	for (const img of root.querySelectorAll("img")) {
 		const src = img.getAttribute("src")?.trim() ?? "";
 		const url = src.startsWith("//") ? `https:${src}` : src;
 		let parsed: URL;
@@ -27,7 +32,7 @@ export function parseImageUrl(html: string): Result<string, Error> {
 		if (NOT_A_POSTER.test(url)) continue;
 		return ok(parsed.href);
 	}
-	return err(new Error("No image found"));
+	return err(new NoImageError());
 }
 
 export async function rutorGetImage(

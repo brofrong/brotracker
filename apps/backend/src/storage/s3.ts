@@ -54,20 +54,41 @@ export async function ensureBucket(): Promise<boolean> {
 	}
 }
 
-/** Upload cover as WebP; returns the object key `covers/{id}.webp`. */
+/** Object key of a cover; torrent ids look like `rutor:123`. */
+export function coverKey(torrentId: string): string {
+	return `covers/${torrentId}.webp`;
+}
+
+function isNoSuchBucket(err: unknown): boolean {
+	const e = err as { name?: string; Code?: string };
+	return e?.name === "NoSuchBucket" || e?.Code === "NoSuchBucket";
+}
+
+/** Upload cover as WebP; returns its object key. */
 export async function putCover(
 	torrentId: string,
 	bytes: Uint8Array,
 ): Promise<string> {
-	const key = `covers/${torrentId}.webp`;
-	await s3.send(
-		new PutObjectCommand({
-			Bucket: env.S3_BUCKET,
-			Key: key,
-			Body: bytes,
-			ContentType: "image/webp",
-		}),
-	);
+	const key = coverKey(torrentId);
+	const put = () =>
+		s3.send(
+			new PutObjectCommand({
+				Bucket: env.S3_BUCKET,
+				Key: key,
+				Body: bytes,
+				ContentType: "image/webp",
+			}),
+		);
+	try {
+		await put();
+	} catch (err) {
+		// S3 was not up yet when the server started, so nothing made the bucket.
+		if (!isNoSuchBucket(err)) {
+			throw err;
+		}
+		await ensureBucket();
+		await put();
+	}
 	return key;
 }
 
@@ -76,7 +97,7 @@ export function isAllowedMediaKey(key: string): boolean {
 	if (!key || key.includes("..") || key.includes("\\") || key.startsWith("/")) {
 		return false;
 	}
-	return /^covers\/[A-Za-z0-9._-]+\.webp$/.test(key);
+	return /^covers\/[A-Za-z0-9._:-]+\.webp$/.test(key);
 }
 
 export type MediaObject = {

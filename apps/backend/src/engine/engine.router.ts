@@ -8,12 +8,12 @@ import {
 	signedStreamUrl,
 	type StreamTarget,
 } from "../http/stream-signing";
-import type { TitleKind } from "../title/title.types";
 import { protectedProcedure, router } from "../trpc";
 import { env } from "../utils/env";
 import {
 	AddFromTrackerGatewayError,
 	AddFromTrackerPreconditionError,
+	type AddTarget,
 } from "./add-from-tracker";
 import { iterateTorrentUpdates, refreshTorrentUpdates } from "./engine.poller";
 import type { Engine, TorrentSource } from "./engine.types";
@@ -102,7 +102,7 @@ const addManualInput = z.object({
 
 const addInput = z.object({
 	torrentFileUrl: z.string().url(),
-	mediaType: z.enum(["films", "tv"]),
+	presetId: z.string().min(1),
 	topicId: z.string().min(1).optional(),
 });
 
@@ -129,7 +129,7 @@ export type EngineRouterDeps = {
 	onStatusChange: (cb: (status: EngineStatus) => void) => () => void;
 	addFromTracker: (
 		torrentFileUrl: string,
-		kind: TitleKind,
+		target: AddTarget,
 		topicId: string | null,
 	) => Promise<void>;
 	streamLinks: {
@@ -419,7 +419,7 @@ export function createEngineRouter(deps: EngineRouterDeps) {
 			try {
 				await deps.addFromTracker(
 					input.torrentFileUrl,
-					input.mediaType,
+					{ presetId: input.presetId },
 					input.topicId ?? null,
 				);
 			} catch (error) {
@@ -435,9 +435,16 @@ export function createEngineRouter(deps: EngineRouterDeps) {
 						message: error.message,
 					});
 				}
+				if (error instanceof RangeError) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: error.message,
+					});
+				}
 				mapEngineError(error);
 			}
 
+			await refreshTorrentUpdates();
 			return { ok: true as const };
 		}),
 

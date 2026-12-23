@@ -1,32 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-	createSearchPool,
-	rejectAfter,
-	withDeadline,
-} from "./tracker-search-pool";
-
-describe("withDeadline", () => {
-	test("returns the value when it settles in time", async () => {
-		expect(await withDeadline(Promise.resolve(1), 50)).toEqual({
-			done: true,
-			value: 1,
-		});
-	});
-
-	test("reports a slow promise as not done", async () => {
-		const slow = new Promise((resolve) => setTimeout(() => resolve(1), 200));
-		expect(await withDeadline(slow, 10)).toEqual({ done: false });
-	});
-
-	test("waits without a deadline", async () => {
-		const slow = new Promise((resolve) => setTimeout(() => resolve(2), 20));
-		expect(await withDeadline(slow, undefined)).toEqual({
-			done: true,
-			value: 2,
-		});
-	});
-});
+import { createSearchPool, rejectAfter } from "./tracker-search-pool";
 
 describe("createSearchPool", () => {
 	test("joins a running search with the same key", async () => {

@@ -1,111 +1,146 @@
+import {
+	parseTorrentId,
+	type TrackerSource,
+} from "@brotracker/rutracker-ts/tracker/torrent-id";
+
+/** `none`: the topic has no picture. */
+export type RemoteImage =
+	{ status: "found"; url: string } | { status: "none" } | { status: "failed" };
+
 export type CoverPipelineDeps = {
-	/** `undefined` = torrent row missing; `null` = present without cover. */
-	getImageKey: (torrentId: string) => Promise<string | null | undefined>;
-	resolveImageUrl: (torrentId: string) => Promise<string | null>;
-	downloadBytes: (url: string) => Promise<Uint8Array | null>;
+	/** Cached torrents only: `null` = no cover yet, absent = unknown torrent. */
+	loadImageKeys: (torrentIds: string[]) => Promise<Map<string, string | null>>;
+	resolveImage: (torrentId: string) => Promise<RemoteImage>;
+	downloadBytes: (torrentId: string, url: string) => Promise<Uint8Array | null>;
 	optimize: (bytes: Uint8Array) => Promise<Uint8Array>;
 	putCover: (torrentId: string, bytes: Uint8Array) => Promise<string>;
 	persistImageKey: (torrentId: string, key: string) => Promise<void>;
-	onWarn?: (message: string, context: Record<string, unknown>) => void;
-	onError?: (message: string, context: Record<string, unknown>) => void;
+	publicUrl: (key: string) => string;
+	now: () => number;
+	onWarn: (message: string, context: Record<string, unknown>) => void;
 };
 
-const DEFAULT_CONCURRENCY = 3;
+export type CoverState =
+	/** On its way: ask again in a moment. */
+	| { status: "loading" }
+	| { status: "ready"; url: string }
+	/** Nothing to show, for now or at all. */
+	| { status: "none" };
 
-export async function processCoverFetch(
-	torrentId: string,
-	deps: CoverPipelineDeps,
-): Promise<void> {
-	try {
-		const imageKey = await deps.getImageKey(torrentId);
-		if (imageKey === undefined) {
-			deps.onWarn?.("cover fetch: torrent row missing", { torrentId });
-			return;
-		}
-		if (imageKey) {
-			return;
-		}
+/** At once per tracker, so a slow one doesn't hold up the covers of others. */
+const CONCURRENCY = 3;
+/** Covers asked for long ago (pages the user left) are forgotten past this. */
+const MAX_PENDING = 300;
+const RETRY_FAILED_MS = 5 * 60_000;
+const RETRY_NONE_MS = 24 * 60 * 60_000;
 
-		const remoteUrl = (await deps.resolveImageUrl(torrentId))?.trim() ?? "";
-		if (!remoteUrl) {
-			return;
-		}
+/**
+ * Covers on demand. Each one costs a topic page plus an image download, and
+ * RuTor lets only ~3 requests a second through, so covers are fetched for the
+ * rows somebody looks at, latest request first.
+ */
+export function createCovers(deps: CoverPipelineDeps) {
+	let pending: string[] = [];
+	const running = new Map<string, TrackerSource>();
+	/** Without a cover: not asked again until then. */
+	const retryAt = new Map<string, number>();
+	let waiters: (() => void)[] = [];
 
-		const bytes = await deps.downloadBytes(remoteUrl);
-		if (!bytes || bytes.byteLength === 0) {
-			return;
-		}
-
-		let webp: Uint8Array;
+	/** Resolves to how long to leave the torrent alone; `null` = it has a cover. */
+	async function fetchCover(torrentId: string): Promise<number | null> {
 		try {
-			webp = await deps.optimize(bytes);
+			const image = await deps.resolveImage(torrentId);
+			if (image.status !== "found") {
+				return image.status === "none" ? RETRY_NONE_MS : RETRY_FAILED_MS;
+			}
+			const bytes = await deps.downloadBytes(torrentId, image.url);
+			if (!bytes) {
+				return RETRY_FAILED_MS;
+			}
+			const key = await deps.putCover(torrentId, await deps.optimize(bytes));
+			await deps.persistImageKey(torrentId, key);
+			return null;
 		} catch (err) {
-			deps.onWarn?.("cover fetch: image optimize failed", {
+			deps.onWarn("cover fetch: failed", {
 				torrentId,
 				err: err instanceof Error ? err.message : String(err),
 			});
-			return;
+			return RETRY_FAILED_MS;
 		}
-
-		const key = await deps.putCover(torrentId, webp);
-		await deps.persistImageKey(torrentId, key);
-	} catch (err) {
-		deps.onError?.("cover fetch: unexpected failure", {
-			torrentId,
-			err: err instanceof Error ? err.message : String(err),
-		});
 	}
-}
 
-export function createCoverFetchQueue(
-	deps: CoverPipelineDeps,
-	options: { concurrency?: number } = {},
-) {
-	const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
-	const inFlight = new Set<string>();
-	const pending: string[] = [];
-	let active = 0;
-	const waiters: Array<() => void> = [];
+	function hasRoom(source: TrackerSource): boolean {
+		let count = 0;
+		for (const one of running.values()) {
+			count += one === source ? 1 : 0;
+		}
+		return count < CONCURRENCY;
+	}
 
-	function notifyIdle() {
-		if (active === 0 && pending.length === 0) {
-			const ready = waiters.splice(0, waiters.length);
+	function pump(): void {
+		pending = pending.filter((torrentId) => {
+			const { source } = parseTorrentId(torrentId);
+			if (!hasRoom(source)) {
+				return true;
+			}
+			running.set(torrentId, source);
+			void fetchCover(torrentId).then((leaveFor) => {
+				running.delete(torrentId);
+				if (leaveFor !== null) {
+					retryAt.set(torrentId, deps.now() + leaveFor);
+				}
+				pump();
+			});
+			return false;
+		});
+		if (running.size === 0) {
+			const ready = waiters;
+			waiters = [];
 			for (const resolve of ready) {
 				resolve();
 			}
 		}
 	}
 
-	function pump(): void {
-		while (active < concurrency && pending.length > 0) {
-			const id = pending.shift();
-			if (!id) {
-				break;
-			}
-			active += 1;
-			void processCoverFetch(id, deps).finally(() => {
-				inFlight.delete(id);
-				active -= 1;
-				pump();
-				notifyIdle();
-			});
-		}
-		notifyIdle();
-	}
-
 	return {
-		enqueue(torrentIds: string[]): void {
-			for (const id of torrentIds) {
-				if (!id || inFlight.has(id)) {
-					continue;
+		/** State of each cover now; missing ones start loading, first id first. */
+		async request(torrentIds: string[]): Promise<Record<string, CoverState>> {
+			const keys = await deps.loadImageKeys(torrentIds);
+			const now = deps.now();
+			for (const [torrentId, at] of retryAt) {
+				if (at <= now) {
+					retryAt.delete(torrentId);
 				}
-				inFlight.add(id);
-				pending.push(id);
 			}
-			pump();
+
+			const states: Record<string, CoverState> = {};
+			const wanted = new Set<string>();
+			for (const torrentId of torrentIds) {
+				const key = keys.get(torrentId);
+				if (key) {
+					states[torrentId] = { status: "ready", url: deps.publicUrl(key) };
+				} else if (key === undefined || retryAt.has(torrentId)) {
+					states[torrentId] = { status: "none" };
+				} else {
+					states[torrentId] = { status: "loading" };
+					if (!running.has(torrentId)) {
+						wanted.add(torrentId);
+					}
+				}
+			}
+
+			if (wanted.size > 0) {
+				pending = [
+					...wanted,
+					...pending.filter((torrentId) => !wanted.has(torrentId)),
+				].slice(0, MAX_PENDING);
+				pump();
+			}
+			return states;
 		},
+
 		whenIdle(): Promise<void> {
-			if (active === 0 && pending.length === 0) {
+			if (running.size === 0) {
 				return Promise.resolve();
 			}
 			return new Promise((resolve) => {

@@ -3,6 +3,7 @@ import iconv from "iconv-lite";
 import { err, ok, type Result } from "neverthrow";
 import parse from "node-html-parser";
 
+import { NoImageError } from "../../no-image-error";
 import { parseTorrentId } from "../../torrent-id";
 import type { KinozalOptions } from "../../tracker-interface";
 import { acquireKinozalCfClearance } from "./cf";
@@ -57,7 +58,7 @@ export function parseImageUrl(
 		return ok(externalSrc);
 	}
 
-	return err(new Error("No image found"));
+	return err(new NoImageError());
 }
 
 function isKinozalPicUrl(url: string): boolean {
