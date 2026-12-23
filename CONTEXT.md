@@ -37,6 +37,16 @@ The user's follow/tracking link between a Title and a Topic / engine torrent. On
 States: `waiting` (searching for a release that passes the rules), `downloading` (film release added to the engine), `tracking` (series Topic re-checked nightly), `paused`, `completed`, `off` (switched off; kept so the engine sync doesn't recreate it).
 _Avoid_: Follow, subscription (except UI copy)
 
+**Wanted release**:
+The person's own rules for one TitleWatch (quality, HDR, size, words, tracker). A missing rule falls back to the general rules in Settings; the search waits for exactly this release even when others are out.
+_Avoid_: Preferred torrent, filter
+
+**Completed (TitleWatch)**:
+Nothing is left to look for, so no check touches the watch again: the film is downloaded, or TMDB says the series ended and the whole pack is on disk. A break between seasons is not completion, and without TMDB data nothing is completed. The person can finish a watch by hand and bring it back; a series brought back is never completed automatically again.
+
+**Title schedule**:
+The TMDB release calendar kept on a TitleWatch: status, film release dates, next episode, seasons.
+
 **WatchTask**:
 A queued unit of work to check a TitleWatch for a newer/better Topic release.
 _Avoid_: Job, cron item (say WatchTask)

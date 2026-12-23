@@ -1,6 +1,7 @@
 import type { WatchlistSettings } from "../settings/watchlist-settings";
 import { logger } from "../utils/logger";
-import { pickRelease, type PickTarget } from "./release-pick";
+import { explainReleases, pickRelease, type PickTarget } from "./release-pick";
+import { effectiveRules } from "./release-rules";
 import type {
 	TitleKind,
 	TitleTorrentCandidate,
@@ -53,13 +54,12 @@ type CheckOutcome =
 	/** The row was removed or left `waiting` while we were working on it. */
 	| { kind: "skipped"; record: null };
 
-/** Result of searching for a watch, before it is applied to the (re-read) row. */
-type Verdict =
-	| { type: "found"; release: TitleTorrentCandidate; kind: TitleKind }
+/** What the trackers returned; judged later, by the rules of the re-read row. */
+type SearchResult =
 	| {
-			type: "none";
-			outcome: Exclude<WaitingOutcome, "search-failed">;
-			detail: string | null;
+			type: "found";
+			candidates: TitleTorrentCandidate[];
+			target: WaitingTarget;
 	  }
 	| { type: "error"; message: string };
 
@@ -112,6 +112,30 @@ export function createWaitingSearch(deps: WaitingSearchDeps) {
 	}
 
 	/**
+	 * One history line per change of the answer, not one per check: a year of
+	 * "nothing yet" would bury everything else.
+	 */
+	async function recordSearchResult(
+		before: TitleWatchRecord,
+		after: { outcome: WaitingOutcome; detail: string | null },
+	): Promise<void> {
+		if (
+			before.waitingOutcome === after.outcome &&
+			before.waitingOutcomeDetail === after.detail
+		) {
+			return;
+		}
+		await tryRecordEvent({
+			titleId: before.titleId,
+			topicUrl: null,
+			kind: "search-result",
+			message: after.detail
+				? `${after.outcome}:${after.detail}`
+				: after.outcome,
+		});
+	}
+
+	/**
 	 * Re-reads the row so a stale snapshot is never saved back over a watch the
 	 * user removed or another run already started (`saveWatch` upserts by id).
 	 */
@@ -147,6 +171,7 @@ export function createWaitingSearch(deps: WaitingSearchDeps) {
 			lastError: message,
 		};
 		await deps.saveWatch(record);
+		await recordSearchResult(watch, { outcome: "search-failed", detail: null });
 		return { kind: "failed", record };
 	}
 
@@ -179,6 +204,16 @@ export function createWaitingSearch(deps: WaitingSearchDeps) {
 			titleName: watch.titleName,
 			poster: watch.poster,
 			year: watch.year,
+			// A switched-off row would swallow the wait without a trace.
+			watch:
+				owner.watch === "off"
+					? watch.kind === "films"
+						? "downloading"
+						: "tracking"
+					: owner.watch,
+			wanted: watch.wanted,
+			ignoredTopics: watch.ignoredTopics,
+			schedule: watch.schedule ?? owner.schedule,
 		};
 		await deps.saveWatch(record);
 		await deps.deleteWatch(watch.id);
@@ -244,6 +279,10 @@ export function createWaitingSearch(deps: WaitingSearchDeps) {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			releaseTitle: release.title,
+			findings: null,
+			episodes: null,
+			packDownloadedAt: null,
 		};
 		await deps.saveWatch(record);
 		await tryRecordEvent({
@@ -256,53 +295,58 @@ export function createWaitingSearch(deps: WaitingSearchDeps) {
 		return { kind: "started", record };
 	}
 
-	async function search(
-		watch: TitleWatchRecord,
-		rules: WatchlistSettings,
-	): Promise<Verdict> {
+	async function search(watch: TitleWatchRecord): Promise<SearchResult> {
 		const target = await deps.loadTarget(watch);
 		if (!target) {
 			return { type: "error", message: "Нет данных о тайтле для поиска" };
 		}
-		let candidates: TitleTorrentCandidate[];
 		try {
-			candidates = await searchAll(target.queries);
+			return {
+				type: "found",
+				candidates: await searchAll(target.queries),
+				target,
+			};
 		} catch (error) {
 			return { type: "error", message: errorMessage(error) };
 		}
-		const pick = pickRelease(candidates, target, rules);
-		if (pick.status === "found") {
-			return { type: "found", release: pick.candidate, kind: target.kind };
-		}
-		return { type: "none", outcome: pick.outcome, detail: pick.detail };
 	}
 
 	async function check(
 		watch: TitleWatchRecord,
-		rules: WatchlistSettings,
+		settings: WatchlistSettings,
 	): Promise<CheckOutcome> {
 		const checkedAt = deps.now();
-		const verdict = await search(watch, rules);
+		const result = await search(watch);
 
-		// Searching can take a while: apply the verdict to the current row only.
+		// Searching can take a while: judge by the current row only — it may be
+		// gone, wait for another season, or have new rules.
 		const current = await reloadWaiting(watch.id);
-		if (!current) return SKIPPED;
+		if (!current || current.season !== watch.season) return SKIPPED;
 
-		if (verdict.type === "error") {
-			return markFailed(current, verdict.message, checkedAt);
+		if (result.type === "error") {
+			return markFailed(current, result.message, checkedAt);
 		}
-		if (verdict.type === "found") {
-			return startDownload(current, verdict.release, verdict.kind, checkedAt);
+		const { candidates, target } = result;
+		const rules = effectiveRules(
+			settings,
+			current.wanted,
+			current.ignoredTopics,
+		);
+		const pick = pickRelease(candidates, target, rules);
+		if (pick.status === "found") {
+			return startDownload(current, pick.candidate, target.kind, checkedAt);
 		}
 
 		const record: TitleWatchRecord = {
 			...current,
-			waitingOutcome: verdict.outcome,
-			waitingOutcomeDetail: verdict.detail,
+			waitingOutcome: pick.outcome,
+			waitingOutcomeDetail: pick.detail,
 			lastCheckedAt: checkedAt,
 			lastError: null,
+			findings: explainReleases(candidates, target, rules, checkedAt),
 		};
 		await deps.saveWatch(record);
+		await recordSearchResult(current, pick);
 		return { kind: "waiting", record };
 	}
 
@@ -372,6 +416,7 @@ export function createWaitingSearch(deps: WaitingSearchDeps) {
 				await deps.saveWatch({
 					...watch,
 					watch: "completed",
+					completedBy: "auto",
 					lastChangedAt: deps.now(),
 				});
 				await tryRecordEvent({

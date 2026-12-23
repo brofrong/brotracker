@@ -1,5 +1,11 @@
 import type { LiveSearchControl, LiveSearchSnapshot } from "../catalog";
+import type {
+	TitleSchedule,
+	WaitingFindings,
+	WantedRelease,
+} from "../db/title/title-watch.schema";
 import type { EngineStateKind } from "../engine/engine.types";
+import type { WatchlistSettings } from "../settings/watchlist-settings";
 import type {
 	RecordWatchEvent,
 	TitleWatchRecord,
@@ -13,6 +19,7 @@ import type {
 	WatchTaskTrigger,
 } from "./watch/process-watch-task";
 import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
+import type { TitleWatchEvent } from "./watch/title-watch-event";
 
 /** Matches RuTracker MediaType / app domain: films | tv. */
 export type TitleKind = "films" | "tv";
@@ -247,6 +254,43 @@ export type WatchlistItem = {
 	episodes: EpisodeProgress | null;
 	transfer: TitleTorrentTransfer | null;
 	createdAt: string;
+	/** The person's own rules; null = the general ones. */
+	wanted: WantedRelease | null;
+	releaseTitle: string | null;
+	findings: WaitingFindings | null;
+	schedule: TitleSchedule | null;
+	/** The attached season is whole and on disk. */
+	isPackDownloaded: boolean;
+	/** The next season TMDB lists, once this one is on disk. */
+	nextSeason: number | null;
+	/** When the next automatic check is due; null when nothing is checked. */
+	nextCheckAt: string | null;
+	completedBy: "auto" | "user" | null;
+	keepWatching: boolean;
+};
+
+/** One line of the «Недавно нашлось» feed. */
+export type WatchlistNews = TitleWatchEvent & {
+	titleId: string;
+	name: string | null;
+	poster: string | null;
+};
+
+/** Everything the «Жду» page shows. */
+export type WatchlistOverview = {
+	items: WatchlistItem[];
+	/** Newest first. */
+	news: WatchlistNews[];
+	/** The general rules from Settings. */
+	rules: WatchlistSettings;
+	nextWaitingCheckAt: string;
+	nextNightlyCheckAt: string;
+};
+
+/** The Title's watch as its own page shows it. */
+export type TitleWaitDetails = {
+	item: WatchlistItem | null;
+	rules: WatchlistSettings;
 };
 
 export type TitleTorrent = {
@@ -324,6 +368,11 @@ export type TitleDeps = {
 	loadWatchByTitleId: (titleId: string) => Promise<TitleWatchRecord | null>;
 	saveWatch: (record: TitleWatchRecord) => Promise<void>;
 	deleteWatch: (id: string) => Promise<void>;
+	/** Whether a known tracker release fits a waiting watch's rules; null = release unknown. */
+	judgeRelease?: (
+		watch: TitleWatchRecord,
+		topicUrl: string,
+	) => Promise<{ title: string; fits: boolean } | null>;
 	/** Feed event (e.g. `download-started` when a waiting watch gets a topic). */
 	recordEvent: RecordWatchEvent;
 	listEngineTorrents: () => Promise<EngineTorrentSummary[]>;

@@ -5,7 +5,7 @@ import {
 	type DownloadsConfig,
 	seriesPathFor,
 } from "../../settings/downloads-config";
-import type { TitleWatchRecord } from "./check-topic-now";
+import { NO_WATCH_DETAILS, type TitleWatchRecord } from "./check-topic-now";
 import { syncWatchesFromEngine } from "./sync-watches-from-engine";
 
 describe("syncWatchesFromEngine", () => {
@@ -156,6 +156,7 @@ describe("syncWatchesFromEngine", () => {
 					lastError: null,
 					waitingOutcome: null,
 					waitingOutcomeDetail: null,
+					...NO_WATCH_DETAILS,
 					createdAt: "2026-08-01T00:00:00.000Z",
 				},
 			],
@@ -215,7 +216,7 @@ describe("syncWatchesFromEngine", () => {
 		expect(store.size).toBe(0);
 	});
 
-	test("flips a tracking watch to completed once the name reports a full pack", async () => {
+	test("a full pack by name does not complete a watch: the series may go on", async () => {
 		const topicUrl = "https://rutracker.org/forum/viewtopic.php?t=100";
 		const store = new Map<string, TitleWatchRecord>([
 			[
@@ -240,6 +241,7 @@ describe("syncWatchesFromEngine", () => {
 					lastError: null,
 					waitingOutcome: null,
 					waitingOutcomeDetail: null,
+					...NO_WATCH_DETAILS,
 					createdAt: "2026-08-01T00:00:00.000Z",
 				},
 			],
@@ -269,68 +271,33 @@ describe("syncWatchesFromEngine", () => {
 			now: () => "2026-08-02T13:00:00.000Z",
 		});
 
-		expect(store.get(topicUrl)?.watch).toBe("completed");
+		expect(store.get(topicUrl)?.watch).toBe("tracking");
 	});
 
-	test("records a completed feed event when a tracking watch finishes", async () => {
-		const topicUrl = "https://rutracker.org/forum/viewtopic.php?t=100";
-		const store = new Map<string, TitleWatchRecord>([
-			[
-				topicUrl,
-				{
-					id: "watch-3",
-					topicUrl,
-					titleId: "tmdb:tv:1",
-					kind: "tv",
-					watch: "tracking",
-					source: "auto-qb",
-					season: null,
-					titleName: null,
-					poster: null,
-					year: null,
-					size: 1000,
-					registeredAt: null,
-					contentHash: null,
-					qbHash: "h1",
-					lastCheckedAt: null,
-					lastChangedAt: null,
-					lastError: null,
-					waitingOutcome: null,
-					waitingOutcomeDetail: null,
-					createdAt: "2026-08-01T00:00:00.000Z",
-				},
-			],
-		]);
-		const events: Array<{ kind: string; titleId: string | null }> = [];
-
-		await syncWatchesFromEngine({
+	test("does not start watching a topic some watch moved on from", async () => {
+		const saved: TitleWatchRecord[] = [];
+		const result = await syncWatchesFromEngine({
 			listTorrents: async () => [
 				{
 					hash: "h1",
-					name: "Show 10 из 10",
+					name: "Show S01",
 					savePath: "/data/tv",
 					topicId: "rutracker:100",
 					size: 1000,
 				},
 			],
 			getSeriesPath: async () => "/data/tv",
-			loadWatch: async (url) => store.get(url) ?? null,
+			loadWatch: async () => null,
 			saveWatch: async (record) => {
-				for (const [key, value] of store) {
-					if (value.id === record.id) {
-						store.delete(key);
-					}
-				}
-				store.set(record.topicUrl ?? record.id, record);
+				saved.push(record);
 			},
-			isCompletePack: (name) => name.includes("10 из 10"),
+			isCompletePack: () => false,
+			isIgnoredTopic: async (url) =>
+				url === "https://rutracker.org/forum/viewtopic.php?t=100",
 			now: () => "2026-08-02T13:00:00.000Z",
-			recordEvent: async (event) => {
-				events.push({ kind: event.kind, titleId: event.titleId });
-			},
 		});
-
-		expect(events).toEqual([{ kind: "completed", titleId: "tmdb:tv:1" }]);
+		expect(result.upserted).toBe(0);
+		expect(saved).toEqual([]);
 	});
 
 	test("leaves an incomplete tracking watch alone", async () => {
@@ -358,6 +325,7 @@ describe("syncWatchesFromEngine", () => {
 					lastError: null,
 					waitingOutcome: null,
 					waitingOutcomeDetail: null,
+					...NO_WATCH_DETAILS,
 					createdAt: "2026-08-01T00:00:00.000Z",
 				},
 			],

@@ -1,9 +1,15 @@
+import { parseReleaseTitle } from "@brotracker/rutracker-ts/tracker/release-title";
+import { desc, eq } from "drizzle-orm";
+
 import type {
 	CatalogSearchResult,
 	LiveSearchControl,
 	LiveSearchSnapshot,
 } from "../catalog";
 import { catalog } from "../catalog";
+import { db } from "../db/db";
+import { torrents } from "../db/torrent/torrent.schema";
+import { workerRuns } from "../db/workers/worker-run.schema";
 import { addFromTracker, engine } from "../engine/index";
 import { resolveTmdbCredentials } from "../settings/provider-settings";
 import { loadWatchlistSettings } from "../settings/watchlist-settings";
@@ -16,6 +22,7 @@ import { createTitleLibrary } from "./library";
 import { listHeldTorrents, loadRelease } from "./library.repository";
 import { createDefaultRatingsPort } from "./ratings-port";
 import { createRelatedTitles } from "./related";
+import { brokenRules, effectiveRules } from "./release-rules";
 import {
 	createTitleModule,
 	TitleAddError,
@@ -25,19 +32,25 @@ import {
 import { loadAllLinks, upsertLink } from "./title-link.repository";
 import { createTitleStatuses } from "./title-status";
 import type { TitleTorrentCandidate, TitleTorrentsSearch } from "./title.types";
+import { extractTopicId } from "./topic-tag";
 import { createWaitingSearch } from "./waiting-search";
 import { buildWaitingTarget } from "./waiting-target";
 import {
+	completion,
 	deleteWatch,
+	fetchTitleSchedule,
 	getTitleWatchFeed,
 	listEngineTorrents,
+	listRecentWatchEvents,
 	listTitledWatches,
 	listWatchesByState,
+	listWatchHistory,
 	listWatchlistRecords,
 	loadWatchById,
 	nightlyWorker,
 	watch,
 } from "./watch";
+import type { TitleWatchRecord } from "./watch/check-topic-now";
 import { createWatchlist, WatchlistError } from "./watchlist";
 
 function toCandidate(hit: CatalogSearchResult): TitleTorrentCandidate {
@@ -105,6 +118,39 @@ async function* searchTorrentsLive(
 
 const listTopicTorrents = createListTopicTorrents(engine);
 
+/** The cached tracker row of a topic, judged by a waiting watch's rules. */
+async function judgeRelease(
+	record: TitleWatchRecord,
+	topicUrl: string,
+): Promise<{ title: string; fits: boolean } | null> {
+	const topicId = extractTopicId(topicUrl);
+	if (!topicId) return null;
+	const [rows, settings] = await Promise.all([
+		db.select().from(torrents).where(eq(torrents.torrentId, topicId)).limit(1),
+		loadWatchlistSettings(),
+	]);
+	const row = rows[0];
+	if (!row) return null;
+	const reasons = brokenRules(
+		{ candidate: row, parsed: parseReleaseTitle(row.title) },
+		effectiveRules(settings, record.wanted, record.ignoredTopics),
+	);
+	return { title: row.title, fits: reasons.length === 0 };
+}
+
+/** Same id as `WATCHLIST_SEARCH_ID` in `workers/`, which imports this module. */
+const WATCHLIST_SEARCH_WORKER_ID = "watchlist-search";
+
+async function loadLastSearchStart(): Promise<string | null> {
+	const rows = await db
+		.select({ startedAt: workerRuns.startedAt })
+		.from(workerRuns)
+		.where(eq(workerRuns.workerId, WATCHLIST_SEARCH_WORKER_ID))
+		.orderBy(desc(workerRuns.startedAt))
+		.limit(1);
+	return rows[0]?.startedAt.toISOString() ?? null;
+}
+
 const ratingsPort = createDefaultRatingsPort();
 
 export const titleModule = createTitleModule({
@@ -119,6 +165,7 @@ export const titleModule = createTitleModule({
 	loadWatchByTitleId: watch.loadByTitleId,
 	saveWatch: watch.save,
 	deleteWatch,
+	judgeRelease,
 	recordEvent: watch.recordEvent,
 	listEngineTorrents,
 	now: watch.now,
@@ -139,7 +186,7 @@ async function searchTracker(query: string): Promise<TitleTorrentCandidate[]> {
 const getTitleRu = (titleId: string) =>
 	titleModule.get({ id: titleId, language: "ru-RU" });
 
-export const waitingSearch = createWaitingSearch({
+const search = createWaitingSearch({
 	listWaiting: () => listWatchesByState(["waiting"]),
 	listDownloading: () => listWatchesByState(["downloading"]),
 	loadWatchById,
@@ -158,6 +205,16 @@ export const waitingSearch = createWaitingSearch({
 	now: watch.now,
 });
 
+export const waitingSearch = {
+	...search,
+	/** Finished films, then everything else that is over (see `watch/completion.ts`). */
+	async syncDownloads(): Promise<{ completed: number }> {
+		const films = await search.syncDownloads();
+		const others = await completion.run();
+		return { completed: films.completed + others.completed };
+	},
+};
+
 export const watchlist = createWatchlist({
 	getTitle: getTitleRu,
 	loadWatchByTitleId: watch.loadByTitleId,
@@ -169,6 +226,13 @@ export const watchlist = createWatchlist({
 	listEngineTorrents,
 	checkWaiting: (watchId) => waitingSearch.checkOne(watchId),
 	checkTracking: (target) => titleModule.checkTopic(target),
+	loadRules: loadWatchlistSettings,
+	loadLastSearchStart,
+	fetchSchedule: fetchTitleSchedule,
+	listRecentEvents: listRecentWatchEvents,
+	listHistory: listWatchHistory,
+	recordEvent: watch.recordEvent,
+	linkTopic: (topicId, titleId) => upsertLink(`topic:${topicId}`, titleId),
 	now: watch.now,
 	newId: () => crypto.randomUUID(),
 });

@@ -105,14 +105,7 @@ type TitleWatchView = {
 	watch: TitleWatchState;
 	source: "auto-qb" | "manual";
 	season: number | null;
-	waitingOutcome:
-		| "no-releases"
-		| "only-camrip"
-		| "below-resolution"
-		| "no-hdr"
-		| "no-voice"
-		| "search-failed"
-		| null;
+	waitingOutcome: string | null;
 	waitingOutcomeDetail: string | null;
 	lastCheckedAt: string | null;
 	lastChangedAt: string | null;

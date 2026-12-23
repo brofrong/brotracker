@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
 
+import { formatRelativeTime } from "#/shared/lib/relative-time";
+
 import {
-	formatRelativeTime,
+	attentionEntries,
+	attentionOf,
+	calendarNote,
+	eventDisplay,
 	groupByStage,
 	hasActiveDownload,
-	STAGE_ORDER,
+	nextCheckText,
+	recentFinds,
 	stageOf,
+	upcomingEntries,
 	waitingStatus,
 	waitingStatusDisplay,
 	type WatchlistItem,
+	type WatchlistOverview,
 } from "./watchlist-view";
 
 type Watch = WatchlistItem["watch"];
@@ -72,17 +80,6 @@ describe("groupByStage", () => {
 			tracking: [],
 			completed: [],
 		});
-	});
-});
-
-describe("STAGE_ORDER", () => {
-	it("lists downloading first, then waiting, tracking, completed", () => {
-		expect(STAGE_ORDER).toEqual([
-			"downloading",
-			"waiting",
-			"tracking",
-			"completed",
-		]);
 	});
 });
 
@@ -252,5 +249,346 @@ describe("waitingStatusDisplay", () => {
 			text: "ещё не проверялось",
 			variant: "neutral",
 		});
+	});
+});
+
+const NOW = new Date("2026-12-23T12:00:00Z");
+const CLOCK = { now: NOW, bcp47: "ru-RU" };
+const keyT = (key: string, options?: Record<string, unknown>) =>
+	options ? `${key}(${Object.values(options).join(",")})` : key;
+
+type Schedule = NonNullable<WatchlistItem["schedule"]>;
+
+function schedule(overrides: Partial<Schedule> = {}): Schedule {
+	return {
+		fetchedAt: "2026-12-23T00:00:00Z",
+		status: null,
+		releaseDate: null,
+		digitalDate: null,
+		nextEpisode: null,
+		lastEpisode: null,
+		seasons: [],
+		...overrides,
+	};
+}
+
+function item(overrides: Partial<WatchlistItem> = {}): WatchlistItem {
+	return {
+		id: "w1",
+		titleId: "tmdb:movie:1",
+		kind: "films",
+		name: "Фильм",
+		poster: null,
+		year: 2026,
+		season: null,
+		watch: "waiting",
+		topicUrl: null,
+		lastCheckedAt: null,
+		lastChangedAt: null,
+		lastError: null,
+		waitingOutcome: null,
+		waitingOutcomeDetail: null,
+		episodes: null,
+		transfer: null,
+		createdAt: "2026-12-01T00:00:00Z",
+		wanted: null,
+		releaseTitle: null,
+		findings: null,
+		schedule: null,
+		isPackDownloaded: false,
+		nextSeason: null,
+		nextCheckAt: null,
+		completedBy: null,
+		keepWatching: false,
+		...overrides,
+	};
+}
+
+const nextEpisode = {
+	season: 2,
+	episode: 5,
+	airDate: "2026-12-25",
+	name: null,
+};
+
+describe("upcomingEntries", () => {
+	it("sorts what is ahead and drops past, completed and dateless watches", () => {
+		const entries = upcomingEntries(
+			[
+				item({
+					id: "film",
+					schedule: schedule({
+						releaseDate: "2026-11-01",
+						digitalDate: "2027-01-15",
+					}),
+				}),
+				item({
+					id: "series",
+					kind: "tv",
+					watch: "tracking",
+					schedule: schedule({ nextEpisode }),
+				}),
+				item({
+					id: "past",
+					schedule: schedule({ digitalDate: "2026-12-01" }),
+				}),
+				item({
+					id: "done",
+					kind: "tv",
+					watch: "completed",
+					schedule: schedule({ nextEpisode }),
+				}),
+				item({ id: "unknown" }),
+			],
+			NOW,
+		);
+		expect(entries.map((entry) => [entry.item.id, entry.what.kind])).toEqual([
+			["series", "episode"],
+			["film", "digital"],
+		]);
+	});
+
+	it("names the premiere first while the film is not out at all", () => {
+		const [entry] = upcomingEntries(
+			[
+				item({
+					schedule: schedule({
+						releaseDate: "2027-01-10",
+						digitalDate: "2027-03-01",
+					}),
+				}),
+			],
+			NOW,
+		);
+		expect(entry).toMatchObject({
+			date: "2027-01-10",
+			what: { kind: "premiere" },
+		});
+	});
+
+	it("does not announce a film that is already found", () => {
+		expect(
+			upcomingEntries(
+				[
+					item({
+						watch: "downloading",
+						schedule: schedule({ digitalDate: "2027-01-10" }),
+					}),
+				],
+				NOW,
+			),
+		).toEqual([]);
+	});
+});
+
+describe("attentionOf", () => {
+	const longOut = schedule({ digitalDate: "2026-11-01" });
+
+	it("is quiet about a film that is simply not out yet", () => {
+		expect(
+			attentionOf(
+				item({
+					waitingOutcome: "no-releases",
+					schedule: schedule({ digitalDate: "2027-01-10" }),
+				}),
+				NOW,
+				true,
+			),
+		).toBeNull();
+	});
+
+	it("tells too strict rules from no releases at all", () => {
+		expect(
+			attentionOf(
+				item({ waitingOutcome: "no-hdr", schedule: longOut }),
+				NOW,
+				true,
+			),
+		).toBe("rules-too-strict");
+		expect(
+			attentionOf(
+				item({ waitingOutcome: "no-releases", schedule: longOut }),
+				NOW,
+				true,
+			),
+		).toBe("nothing-found");
+	});
+
+	it("reports trackers that are down whatever the dates", () => {
+		expect(
+			attentionOf(item({ waitingOutcome: "search-failed" }), NOW, true),
+		).toBe("trackers-down");
+	});
+
+	it("reports a missing transfer only when the engine shows others", () => {
+		const lost = item({ watch: "downloading" });
+		expect(attentionOf(lost, NOW, true)).toBe("transfer-missing");
+		expect(attentionOf(lost, NOW, false)).toBeNull();
+		expect(
+			attentionOf(
+				item({ watch: "tracking", kind: "tv", isPackDownloaded: true }),
+				NOW,
+				true,
+			),
+		).toBeNull();
+	});
+
+	it("reports a stalled download but not a stalled seed", () => {
+		const stalled = { ...transfer(0.4), stateKind: "stalled" as const };
+		expect(
+			attentionOf(item({ watch: "downloading", transfer: stalled }), NOW, true),
+		).toBe("no-seeds");
+		expect(
+			attentionOf(
+				item({ watch: "tracking", transfer: { ...stalled, progress: 1 } }),
+				NOW,
+				true,
+			),
+		).toBeNull();
+	});
+
+	it("never bothers about paused and completed", () => {
+		for (const watch of ["paused", "completed"] as const) {
+			expect(
+				attentionOf(item({ watch, lastError: "boom" }), NOW, true),
+			).toBeNull();
+		}
+	});
+
+	it("takes an engine without a single transfer for a stopped one", () => {
+		expect(attentionEntries([item({ watch: "downloading" })], NOW)).toEqual([]);
+	});
+});
+
+type NewsEvent = WatchlistOverview["news"][number];
+
+describe("recentFinds", () => {
+	const event = (overrides: Partial<NewsEvent>): NewsEvent => ({
+		id: "e",
+		titleId: "tmdb:movie:1",
+		topicUrl: null,
+		kind: "downloaded",
+		previousSize: null,
+		newSize: null,
+		message: null,
+		createdAt: "2026-12-22T00:00:00Z",
+		name: "Фильм",
+		poster: null,
+		...overrides,
+	});
+
+	it("keeps the latest good news of each Title", () => {
+		const news = [
+			event({ id: "a" }),
+			event({ id: "b", kind: "download-started" }),
+			event({ id: "c", titleId: "tmdb:movie:2", kind: "check-failed" }),
+			event({
+				id: "d",
+				titleId: "tmdb:movie:3",
+				createdAt: "2026-10-01T00:00:00Z",
+			}),
+			event({ id: "e", titleId: "tmdb:tv:4", kind: "torrent-updated" }),
+		];
+		expect(recentFinds(news, NOW, 5).map(({ id }) => id)).toEqual(["a", "e"]);
+		expect(recentFinds(news, NOW, 1)).toHaveLength(1);
+	});
+});
+
+describe("eventDisplay", () => {
+	const plain = { message: null, previousSize: null, newSize: null };
+
+	it("spells out a search result with its detail", () => {
+		expect(
+			eventDisplay(
+				{ ...plain, kind: "search-result", message: "below-resolution:720p" },
+				keyT,
+			),
+		).toEqual({
+			text: "event.search-result(outcome.below-resolution(720p))",
+			detail: null,
+			variant: "neutral",
+		});
+	});
+
+	it("keeps the error of a failure as the second line", () => {
+		expect(
+			eventDisplay({ ...plain, kind: "add-failed", message: "boom" }, keyT),
+		).toEqual({ text: "event.add-failed", detail: "boom", variant: "error" });
+	});
+});
+
+describe("calendarNote", () => {
+	it("names the next episode", () => {
+		expect(
+			calendarNote(
+				item({
+					kind: "tv",
+					watch: "tracking",
+					schedule: schedule({ nextEpisode }),
+				}),
+				keyT,
+				CLOCK,
+			),
+		).toBe("tracking.nextEpisode(2,5,послезавтра)");
+	});
+
+	it("tells a break between seasons from the end of the series", () => {
+		const series = { kind: "tv", watch: "tracking", isPackDownloaded: true };
+		expect(
+			calendarNote(
+				item({
+					...(series as Partial<WatchlistItem>),
+					schedule: schedule({ status: "Returning Series" }),
+				}),
+				keyT,
+				CLOCK,
+			),
+		).toBe("tracking.between");
+		expect(
+			calendarNote(
+				item({
+					...(series as Partial<WatchlistItem>),
+					schedule: schedule({ status: "Ended" }),
+				}),
+				keyT,
+				CLOCK,
+			),
+		).toBe("tracking.kept");
+		expect(
+			calendarNote(
+				item({
+					...(series as Partial<WatchlistItem>),
+					isPackDownloaded: false,
+					schedule: schedule({ status: "Ended" }),
+				}),
+				keyT,
+				CLOCK,
+			),
+		).toBe("tracking.over");
+	});
+
+	it("says when a waiting film came out", () => {
+		expect(
+			calendarNote(
+				item({ schedule: schedule({ releaseDate: "2026-12-20" }) }),
+				keyT,
+				CLOCK,
+			),
+		).toBe("releasedOn(3 дня назад)");
+	});
+
+	it("is silent without TMDB data", () => {
+		expect(calendarNote(item(), keyT, CLOCK)).toBeNull();
+	});
+});
+
+describe("nextCheckText", () => {
+	it("covers paused, completed, due and planned checks", () => {
+		const text = (watch: Watch, nextCheckAt: string | null) =>
+			nextCheckText({ watch, nextCheckAt }, keyT, CLOCK);
+		expect(text("paused", null)).toBe("details.paused");
+		expect(text("completed", null)).toBe("details.notChecked");
+		expect(text("waiting", "2026-12-23T11:00:00Z")).toBe("details.soonCheck");
+		expect(text("waiting", "2026-12-23T17:00:00Z")).toBe("через 5 часов");
 	});
 });

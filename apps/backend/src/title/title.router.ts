@@ -21,6 +21,7 @@ import {
 	watchlist,
 	WatchlistError,
 } from "./index";
+import { wantedReleaseSchema } from "./release-rules";
 
 type TmdbOutcome<T> =
 	{ status: "ok"; data: T } | { status: "unavailable" } | { status: "error" };
@@ -40,6 +41,22 @@ function browseOrThrow<T>(outcome: TmdbOutcome<T>): T {
 	}
 	return outcome.data;
 }
+
+async function mapWatchlistError<T>(action: () => Promise<T>): Promise<T> {
+	try {
+		return await action();
+	} catch (error) {
+		if (error instanceof WatchlistError) {
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message: error.message,
+			});
+		}
+		throw error;
+	}
+}
+
+const watchIdSchema = z.object({ id: z.string().min(1) });
 
 const cursorSchema = z.number().int().min(1).nullish();
 
@@ -294,7 +311,13 @@ export const titleRouter = router({
 		}),
 
 	wait: protectedProcedure
-		.input(z.object({ id: z.string().min(1) }))
+		.input(
+			z.object({
+				id: z.string().min(1),
+				/** Which release to wait for; `null` = the general rules. */
+				wanted: wantedReleaseSchema.nullable().optional(),
+			}),
+		)
 		.mutation(async ({ input }) => {
 			if (!input.id.startsWith("tmdb:")) {
 				throw new TRPCError({
@@ -303,7 +326,10 @@ export const titleRouter = router({
 				});
 			}
 			try {
-				return await watchlist.wait({ titleId: input.id });
+				return await watchlist.wait({
+					titleId: input.id,
+					wanted: input.wanted,
+				});
 			} catch (error) {
 				if (error instanceof WatchlistError) {
 					throw new TRPCError({
@@ -348,6 +374,42 @@ export const titleRouter = router({
 	watchlistCheck: protectedProcedure
 		.input(z.object({ id: z.string().min(1) }))
 		.mutation(({ input }) => watchlist.checkNow(input)),
+
+	/** The whole «Жду» page: rows, recent finds, rules and the check schedule. */
+	watchlistOverview: protectedProcedure.query(() => watchlist.overview()),
+
+	/** The Title's watch as shown on its own page. */
+	waitDetails: protectedProcedure
+		.input(z.object({ titleId: z.string().min(1) }))
+		.query(({ input }) => watchlist.details(input)),
+
+	watchlistHistory: protectedProcedure
+		.input(watchIdSchema)
+		.query(({ input }) => watchlist.history(input)),
+
+	watchlistSetWanted: protectedProcedure
+		.input(watchIdSchema.extend({ wanted: wantedReleaseSchema.nullable() }))
+		.mutation(({ input }) =>
+			mapWatchlistError(() => watchlist.setWanted(input)),
+		),
+
+	watchlistRestore: protectedProcedure
+		.input(
+			watchIdSchema.extend({
+				wanted: wantedReleaseSchema.nullable().optional(),
+			}),
+		)
+		.mutation(({ input }) => mapWatchlistError(() => watchlist.restore(input))),
+
+	watchlistFinish: protectedProcedure
+		.input(watchIdSchema)
+		.mutation(({ input }) => mapWatchlistError(() => watchlist.finish(input))),
+
+	watchlistNextSeason: protectedProcedure
+		.input(watchIdSchema)
+		.mutation(({ input }) =>
+			mapWatchlistError(() => watchlist.waitNextSeason(input)),
+		),
 
 	transferLinks: protectedProcedure.query(async () => {
 		return titleModule.transferLinks();

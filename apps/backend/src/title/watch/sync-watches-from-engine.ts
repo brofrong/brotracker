@@ -1,6 +1,5 @@
 import { topicUrlFromId } from "../topic-tag";
-import type { RecordWatchEvent, TitleWatchRecord } from "./check-topic-now";
-import { parseEpisodeProgress } from "./episode-progress";
+import { NO_WATCH_DETAILS, type TitleWatchRecord } from "./check-topic-now";
 
 export type EngineTorrentSummary = {
 	hash: string;
@@ -17,23 +16,9 @@ export type SyncWatchesFromEngineDeps = {
 	saveWatch: (record: TitleWatchRecord) => Promise<void>;
 	isCompletePack: (torrentName: string) => boolean;
 	now: () => string;
-	/** Optional feed hook (#13); failures must not break sync. */
-	recordEvent?: RecordWatchEvent;
+	/** A Topic some watch moved on from (the previous season) is not watched anew. */
+	isIgnoredTopic?: (topicUrl: string) => Promise<boolean>;
 };
-
-async function tryRecordEvent(
-	recordEvent: RecordWatchEvent | undefined,
-	event: Parameters<RecordWatchEvent>[0],
-): Promise<void> {
-	if (!recordEvent) {
-		return;
-	}
-	try {
-		await recordEvent(event);
-	} catch {
-		// best-effort
-	}
-}
 
 function isUnderSeriesPath(savePath: string, seriesPath: string): boolean {
 	const normalizedSave = savePath.replace(/\/+$/u, "");
@@ -44,6 +29,11 @@ function isUnderSeriesPath(savePath: string, seriesPath: string): boolean {
 	);
 }
 
+/**
+ * Starts watching series found in the engine and keeps the live hash fresh.
+ * It never completes a watch: whether a series is over is TMDB's call
+ * (see `completion.ts`), not something a pack's name can tell.
+ */
 export async function syncWatchesFromEngine(
 	deps: SyncWatchesFromEngineDeps,
 ): Promise<{ upserted: number }> {
@@ -69,7 +59,10 @@ export async function syncWatchesFromEngine(
 		const existing = await deps.loadWatch(topicUrl);
 
 		if (!existing) {
-			if (deps.isCompletePack(torrent.name)) {
+			if (
+				deps.isCompletePack(torrent.name) ||
+				(await deps.isIgnoredTopic?.(topicUrl))
+			) {
 				continue;
 			}
 			await deps.saveWatch({
@@ -92,40 +85,19 @@ export async function syncWatchesFromEngine(
 				lastError: null,
 				waitingOutcome: null,
 				waitingOutcomeDetail: null,
+				...NO_WATCH_DETAILS,
 				createdAt: deps.now(),
 			});
 			upserted += 1;
 			continue;
 		}
 
-		// Only tracking watches progress here; paused/completed/off and the
-		// watchlist states (waiting/downloading) just get the live hash.
-		if (existing.watch !== "tracking") {
-			await deps.saveWatch({
-				...existing,
-				qbHash: torrent.hash,
-				size: existing.size ?? torrent.size,
-			});
-			continue;
-		}
-
-		const justCompleted = deps.isCompletePack(torrent.name);
 		await deps.saveWatch({
 			...existing,
 			qbHash: torrent.hash,
 			size: existing.size ?? torrent.size,
-			watch: justCompleted ? "completed" : existing.watch,
 		});
-
-		if (justCompleted) {
-			const progress = parseEpisodeProgress(torrent.name);
-			await tryRecordEvent(deps.recordEvent, {
-				titleId: existing.titleId,
-				topicUrl,
-				kind: "completed",
-				message: progress ? `${progress.have} из ${progress.total}` : null,
-			});
-		} else {
+		if (existing.watch === "tracking") {
 			upserted += 1;
 		}
 	}

@@ -56,7 +56,7 @@ export function createWatch(deps: WatchDeps): Watch {
 			saveWatch: deps.store.save,
 			isCompletePack: deps.isCompletePack,
 			now: deps.now,
-			recordEvent,
+			isIgnoredTopic: deps.store.isIgnoredTopic,
 		});
 	}
 

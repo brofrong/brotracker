@@ -2,27 +2,44 @@
 
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
 import { useEntryAnimation } from "@astryxdesign/core/hooks";
 import { Icon } from "@astryxdesign/core/Icon";
-import { VStack } from "@astryxdesign/core/Stack";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { useTheme } from "@astryxdesign/core/theme";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Hourglass, Plus } from "lucide-react";
+import { Hourglass, Plus, SlidersHorizontal, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useLocale } from "#/shared/i18n/locale-provider";
+import { formatProgress } from "#/shared/lib/format";
+import { formatRelativeTime } from "#/shared/lib/relative-time";
 import { trpc } from "#/shared/lib/trpc";
+import {
+	describeRules,
+	type GeneralRules,
+	type WantedRelease,
+} from "#/shared/lib/wanted-release";
+import { RuleTokens } from "#/shared/ui/rule-tokens";
+import { WantedReleaseDialog } from "#/shared/ui/wanted-release-dialog";
 
 import {
+	canWaitForOther,
+	closestRejected,
 	confettiColors,
 	nextAction,
 	parseCssDuration,
-	rulesSummary,
+	releaseNote,
 	type TitleWatchState,
 	type WaitButtonState,
 	waitButtonState,
+	waitingAnswer,
+	type WaitItem,
 	type WaitStage,
 } from "./wait-state";
 
@@ -39,6 +56,9 @@ const FALLBACK_DURATION_MS = 400;
 const FALLBACK_EASING = "ease-out";
 const PARTICLE_COUNT = 40;
 const VIBRATE_MS = 15;
+const POLL_MS = 5_000;
+/** The panel reads as a note under the title, not as a page-wide block. */
+const PANEL_MAX_WIDTH = 480;
 
 const STAGE_BADGE_VARIANT: Record<WaitStage, "blue" | "purple" | "green"> = {
 	downloading: "blue",
@@ -113,22 +133,154 @@ async function burstConfetti(element: HTMLElement, colors: string[]) {
 	});
 }
 
-function WaitHint() {
+/** What an added Title is going to be waited for, before the first tap. */
+function WaitHint({ rules }: { rules: GeneralRules }) {
 	const { t } = useTranslation("title");
-	const entryStyle = useEntryAnimation("fadeIn");
-	const settingsQuery = useQuery(trpc.settings.watchlist.get.queryOptions());
-
-	if (!settingsQuery.data) {
-		return null;
-	}
-
+	const { t: tWatchlist } = useTranslation("watchlist");
 	return (
-		<Text type="supporting" xstyle={entryStyle ?? undefined}>
+		<Text type="supporting">
 			{t("wait.hint", {
-				hours: settingsQuery.data.checkIntervalHours,
-				rules: rulesSummary(settingsQuery.data, t),
+				hours: rules.checkIntervalHours,
+				rules: describeRules(rules, null, tWatchlist).join(" · "),
 			})}
 		</Text>
+	);
+}
+
+/** The release being waited for, what the trackers said last and when they are asked again. */
+function WaitingPanel({
+	item,
+	rules,
+	isSearching,
+	onEdit,
+}: {
+	item: WaitItem;
+	rules: GeneralRules;
+	isSearching: boolean;
+	onEdit: () => void;
+}) {
+	const { t } = useTranslation("title");
+	const { t: tWatchlist } = useTranslation("watchlist");
+	const { bcp47 } = useLocale();
+	const entryStyle = useEntryAnimation("fadeIn");
+	const now = new Date();
+	const answer = isSearching
+		? { text: t("wait.searching"), variant: "accent" as const }
+		: waitingAnswer(item, tWatchlist);
+	const closest = closestRejected(item.findings);
+	const release = releaseNote(item.schedule, tWatchlist, now, bcp47);
+	const nextCheck = item.nextCheckAt
+		? t("wait.nextCheck", {
+				time: formatRelativeTime(item.nextCheckAt, now, bcp47),
+			})
+		: null;
+	const timing = [release, nextCheck].filter((part) => part !== null);
+
+	return (
+		<Card
+			maxWidth={PANEL_MAX_WIDTH}
+			padding={3}
+			width="100%"
+			xstyle={entryStyle ?? undefined}
+		>
+			<VStack gap={2} width="100%">
+				<HStack gap={2} hAlign="between" vAlign="center" wrap="nowrap">
+					<HStack gap={2} vAlign="center" wrap="nowrap">
+						<Icon color="accent" icon={Hourglass} size="sm" />
+						<Text type="label">
+							{item.wanted ? t("wait.waitingOwn") : t("wait.waitingGeneral")}
+						</Text>
+					</HStack>
+					<Button
+						icon={<Icon icon={SlidersHorizontal} size="sm" />}
+						label={t("wait.edit")}
+						onClick={onEdit}
+						size="sm"
+						variant="ghost"
+					/>
+				</HStack>
+				<RuleTokens labels={describeRules(rules, item.wanted, tWatchlist)} />
+				<HStack gap={2} vAlign="center" width="100%" wrap="nowrap">
+					<StackItem className="shrink-0">
+						<StatusDot
+							isPulsing={isSearching}
+							label={answer.text}
+							variant={answer.variant}
+						/>
+					</StackItem>
+					<StackItem className="min-w-0" size="fill">
+						<Text type="supporting">{answer.text}</Text>
+					</StackItem>
+				</HStack>
+				{closest ? (
+					<Text maxLines={2} type="supporting" wordBreak="break-word">
+						{t("wait.closest", {
+							title: closest.title,
+							reasons: closest.reasons
+								.map((reason) => tWatchlist(`reason.${reason}`))
+								.join(", "),
+						})}
+					</Text>
+				) : null}
+				{timing.length > 0 ? (
+					<Text type="supporting">{timing.join(" · ")}</Text>
+				) : null}
+			</VStack>
+		</Card>
+	);
+}
+
+/** A found Title: the stage, the release and how far it got. */
+function StagePanel({
+	stage,
+	item,
+	onChooseOther,
+}: {
+	stage: WaitStage;
+	item: WaitItem | null;
+	onChooseOther: () => void;
+}) {
+	const { t } = useTranslation("title");
+	const { t: tWatchlist } = useTranslation("watchlist");
+	const transfer = item?.transfer ?? null;
+	return (
+		<VStack gap={2} hAlign="start" maxWidth={PANEL_MAX_WIDTH} width="100%">
+			<HStack gap={2} vAlign="center" wrap="wrap">
+				<Badge
+					label={tWatchlist(`stage.${stage}`)}
+					variant={STAGE_BADGE_VARIANT[stage]}
+				/>
+				{item?.episodes ? (
+					<Text hasTabularNumbers type="supporting">
+						{tWatchlist("tracking.episodes", item.episodes)}
+					</Text>
+				) : null}
+			</HStack>
+			{stage === "downloading" && transfer ? (
+				<ProgressBar
+					formatValueLabel={() => formatProgress(transfer.progress)}
+					hasValueLabel
+					isLabelHidden
+					label={tWatchlist("progressAria", { name: item?.name ?? "" })}
+					max={100}
+					value={Math.round(transfer.progress * 100)}
+				/>
+			) : null}
+			{item?.releaseTitle ? (
+				<Text maxLines={2} type="supporting" wordBreak="break-word">
+					{item.releaseTitle}
+				</Text>
+			) : null}
+			{canWaitForOther(item) ? (
+				<Button
+					icon={<Icon icon={Hourglass} size="sm" />}
+					label={t("wait.other")}
+					onClick={onChooseOther}
+					size="sm"
+					variant="secondary"
+				/>
+			) : null}
+		</VStack>
 	);
 }
 
@@ -141,7 +293,8 @@ export function WaitButton({
 	watch: { id: string; watch: TitleWatchState } | null;
 	isFullWidth: boolean;
 }) {
-	const { t } = useTranslation(["title", "watchlist"]);
+	const { t } = useTranslation("title");
+	const { t: tWatchlist } = useTranslation("watchlist");
 	const { token } = useTheme();
 	const toast = useToast();
 	const queryClient = useQueryClient();
@@ -150,20 +303,54 @@ export function WaitButton({
 	const inFlightRef = useRef(false);
 	// Optimistic state while a request is in flight; cleared once title.get refetched.
 	const [optimistic, setOptimistic] = useState<"add" | "waiting" | null>(null);
+	const [isChoosing, setIsChoosing] = useState(false);
+
+	const detailsQuery = useQuery({
+		...trpc.title.waitDetails.queryOptions({ titleId }),
+		refetchInterval: (query) => {
+			const progress = query.state.data?.item?.transfer?.progress;
+			return progress !== undefined && progress < 1 ? POLL_MS : false;
+		},
+	});
+	const rules = detailsQuery.data?.rules ?? null;
+	const item = detailsQuery.data?.item ?? null;
+	// The page this button stands on has loaded the Title already.
+	const name =
+		queryClient.getQueryData(trpc.title.get.queryKey({ id: titleId }))?.meta
+			.name ??
+		item?.name ??
+		"";
 
 	const refreshTitle = () =>
 		Promise.all([
 			queryClient.invalidateQueries({
 				queryKey: trpc.title.get.queryKey({ id: titleId }),
 			}),
-			queryClient.invalidateQueries({
-				queryKey: trpc.title.watchlist.queryKey(),
-			}),
+			...[
+				trpc.title.waitDetails,
+				trpc.title.watchlist,
+				trpc.title.watchlistOverview,
+				trpc.title.watchlistHistory,
+			].map((procedure) =>
+				queryClient.invalidateQueries({ queryKey: procedure.pathKey() }),
+			),
 		]);
+
+	// The first search starts right away instead of at the next scheduled one.
+	// Its failure is not the person's: the row keeps the reason and is retried.
+	const checkMutation = useMutation({
+		...trpc.title.watchlistCheck.mutationOptions(),
+		onSettled: refreshTitle,
+	});
 
 	const waitMutation = useMutation({
 		...trpc.title.wait.mutationOptions(),
-		onSuccess: refreshTitle,
+		onSuccess: async (view) => {
+			if (view.watch === "waiting") {
+				checkMutation.mutate({ id: view.id });
+			}
+			await refreshTitle();
+		},
 		onError: (error) => {
 			toast({ type: "error", body: error.message });
 		},
@@ -197,30 +384,58 @@ export function WaitButton({
 	const isBusy = waitMutation.isPending || removeMutation.isPending;
 	const width = isFullWidth ? "100%" : undefined;
 
+	const startWaiting = (wanted?: WantedRelease | null) => {
+		inFlightRef.current = true;
+		waitMutation.mutate(
+			{ id: titleId, wanted },
+			{ onSuccess: () => setIsChoosing(false) },
+		);
+	};
+
+	const releaseDialog = rules ? (
+		<WantedReleaseDialog
+			isAgain={state.kind === "stage"}
+			isOpen={isChoosing}
+			isPending={waitMutation.isPending}
+			name={name}
+			onOpenChange={setIsChoosing}
+			onSubmit={(wanted) => {
+				if (!inFlightRef.current) startWaiting(wanted);
+			}}
+			rules={rules}
+			submitLabel={tWatchlist(
+				state.kind === "waiting" ? "wanted.save" : "wanted.wait",
+			)}
+			wanted={item?.wanted ?? null}
+		/>
+	) : null;
+
 	if (state.kind === "stage") {
 		return (
-			<VStack hAlign="start">
-				<Badge
-					label={t(`stage.${state.stage}`, { ns: "watchlist" })}
-					variant={STAGE_BADGE_VARIANT[state.stage]}
+			<>
+				<StagePanel
+					item={item}
+					onChooseOther={() => setIsChoosing(true)}
+					stage={state.stage}
 				/>
-			</VStack>
+				{releaseDialog}
+			</>
 		);
 	}
 
+	const isWaiting = state.kind === "waiting";
 	const onClick = () => {
 		if (isBusy || inFlightRef.current) {
 			return;
 		}
 		const action = nextAction(state);
 		if (action === "wait") {
-			inFlightRef.current = true;
 			setOptimistic("waiting");
 			const element = buttonRef.current;
 			if (element) {
 				celebrate(element, token);
 			}
-			waitMutation.mutate({ id: titleId });
+			startWaiting();
 		} else if (action === "remove" && current) {
 			inFlightRef.current = true;
 			setOptimistic("add");
@@ -228,21 +443,41 @@ export function WaitButton({
 		}
 	};
 
-	const isWaiting = state.kind === "waiting";
-
 	return (
-		<VStack gap={1} hAlign={isFullWidth ? "stretch" : "start"} width={width}>
-			<Button
-				aria-busy={isBusy}
-				aria-disabled={isBusy}
-				icon={<Icon icon={isWaiting ? Hourglass : Plus} size="sm" />}
-				label={isWaiting ? t("wait.active") : t("wait.add")}
-				onClick={onClick}
-				ref={buttonRef}
-				variant={isWaiting ? "secondary" : "primary"}
-				width={width}
-			/>
-			{isWaiting ? <WaitHint /> : null}
+		<VStack gap={2} hAlign={isFullWidth ? "stretch" : "start"} width="100%">
+			{isWaiting && rules && item?.watch === "waiting" ? (
+				<WaitingPanel
+					isSearching={checkMutation.isPending}
+					item={item}
+					onEdit={() => setIsChoosing(true)}
+					rules={rules}
+				/>
+			) : null}
+			<HStack gap={2} width={width} wrap="wrap">
+				{/* One element for both states: the tap animation runs on it. */}
+				<Button
+					aria-busy={isBusy}
+					aria-disabled={isBusy}
+					icon={<Icon icon={isWaiting ? X : Plus} size="sm" />}
+					label={isWaiting ? t("wait.stop") : t("wait.add")}
+					onClick={onClick}
+					ref={buttonRef}
+					variant={isWaiting ? "secondary" : "primary"}
+					width={width}
+				/>
+				{!isWaiting && rules ? (
+					<Button
+						icon={<Icon icon={SlidersHorizontal} size="sm" />}
+						isDisabled={isBusy}
+						label={t("wait.choose")}
+						onClick={() => setIsChoosing(true)}
+						variant="secondary"
+						width={width}
+					/>
+				) : null}
+			</HStack>
+			{!isWaiting && rules ? <WaitHint rules={rules} /> : null}
+			{releaseDialog}
 		</VStack>
 	);
 }

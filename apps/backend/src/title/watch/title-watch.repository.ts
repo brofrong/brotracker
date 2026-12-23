@@ -35,6 +35,15 @@ export function fromWatchRow(row: TitleWatchRow): TitleWatchRecord {
 		lastError: row.lastError ?? null,
 		waitingOutcome: row.waitingOutcome ?? null,
 		waitingOutcomeDetail: row.waitingOutcomeDetail ?? null,
+		wanted: row.wanted ?? null,
+		ignoredTopics: row.ignoredTopics ?? [],
+		releaseTitle: row.releaseTitle ?? null,
+		findings: row.findings ?? null,
+		schedule: row.schedule ?? null,
+		episodes: row.episodes ?? null,
+		packDownloadedAt: toIso(row.packDownloadedAt),
+		completedBy: row.completedBy ?? null,
+		keepWatching: row.keepWatching ?? false,
 		createdAt: (row.createdAt ?? new Date()).toISOString(),
 	};
 }
@@ -60,6 +69,15 @@ export function toWatchRow(record: TitleWatchRecord): TitleWatchRow {
 		lastError: record.lastError,
 		waitingOutcome: record.waitingOutcome,
 		waitingOutcomeDetail: record.waitingOutcomeDetail,
+		wanted: record.wanted,
+		ignoredTopics: record.ignoredTopics,
+		releaseTitle: record.releaseTitle,
+		findings: record.findings,
+		schedule: record.schedule,
+		episodes: record.episodes,
+		packDownloadedAt: toDate(record.packDownloadedAt),
+		completedBy: record.completedBy,
+		keepWatching: record.keepWatching,
 		createdAt: new Date(record.createdAt),
 		updatedAt: new Date(),
 	};
@@ -137,6 +155,18 @@ export async function listWatchesByState(
 		.from(titleWatches)
 		.where(inArray(titleWatches.watch, states));
 	return rows.map(fromWatchRow);
+}
+
+/** Whether some watch gave this Topic up on purpose (see `ignoredTopics`). */
+export async function isIgnoredTopic(topicUrl: string): Promise<boolean> {
+	const rows = await db
+		.select({ id: titleWatches.id })
+		.from(titleWatches)
+		.where(
+			sql`${titleWatches.ignoredTopics} @> ${JSON.stringify([topicUrl])}::jsonb`,
+		)
+		.limit(1);
+	return rows.length > 0;
 }
 
 /** Watches shown on the watchlist: linked to a Title and not switched off, newest first. */

@@ -11,7 +11,7 @@ import type {
 	WatchTaskTrigger,
 } from "./process-watch-task";
 import type { EngineTorrentSummary } from "./sync-watches-from-engine";
-import type { TitleWatchEvent } from "./title-watch-event";
+import type { TitleWatchEvent, WatchHistoryEvent } from "./title-watch-event";
 
 export type WatchStore = {
 	loadById: (id: string) => Promise<TitleWatchRecord | null>;
@@ -23,8 +23,9 @@ export type WatchStore = {
 	listByState: (states: WatchState[]) => Promise<TitleWatchRecord[]>;
 	/** titleId set and watch <> 'off', newest first. */
 	listWatchlist: () => Promise<TitleWatchRecord[]>;
+	isIgnoredTopic?: (topicUrl: string) => Promise<boolean>;
 	listTracking: () => Promise<{ topicUrl: string; titleId: string | null }[]>;
-	appendEvent: (event: TitleWatchEvent) => Promise<void>;
+	appendEvent: (event: WatchHistoryEvent) => Promise<void>;
 	listRecentEvents: (limit: number) => Promise<TitleWatchEvent[]>;
 	createTask: (input: {
 		topicUrl: string;

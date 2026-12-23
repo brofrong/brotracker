@@ -5,6 +5,7 @@ import {
 	type WatchlistSettings,
 } from "../settings/watchlist-settings";
 import { logger } from "../utils/logger";
+import type { WantedRelease } from "./release-rules";
 import type {
 	TitleKind,
 	TitleTorrentCandidate,
@@ -16,9 +17,10 @@ import {
 	type WaitingSearchDeps,
 	type WaitingTarget,
 } from "./waiting-search";
-import type {
-	RecordWatchEventInput,
-	TitleWatchRecord,
+import {
+	NO_WATCH_DETAILS,
+	type RecordWatchEventInput,
+	type TitleWatchRecord,
 } from "./watch/check-topic-now";
 
 const NOW = "2026-10-17T10:00:00.000Z";
@@ -45,6 +47,7 @@ const watchRecord = (
 	lastError: null,
 	waitingOutcome: null,
 	waitingOutcomeDetail: null,
+	...NO_WATCH_DETAILS,
 	createdAt: "2026-10-01T00:00:00.000Z",
 	...overrides,
 });
@@ -285,8 +288,21 @@ describe("createWaitingSearch.checkOne", () => {
 			waitingOutcome: "below-resolution",
 			waitingOutcomeDetail: "720p",
 			lastCheckedAt: NOW,
+			findings: {
+				checkedAt: NOW,
+				matched: 1,
+				unrelated: 0,
+				rejected: [{ resolution: "720p", reasons: ["below-resolution"] }],
+			},
 		});
-		expect(fake.events).toEqual([]);
+		expect(fake.events).toEqual([
+			{
+				titleId: "tmdb:films:1",
+				topicUrl: null,
+				kind: "search-result",
+				message: "below-resolution:720p",
+			},
+		]);
 	});
 
 	test("search throws -> outcome search-failed with lastError", async () => {
@@ -680,5 +696,94 @@ describe("createWaitingSearch.syncDownloads", () => {
 		expect(result).toEqual({ completed: 0 });
 		expect(fake.rows.get("w1")).toEqual(row);
 		expect(fake.events).toEqual([]);
+	});
+});
+
+describe("waiting for a particular release", () => {
+	const wanted: WantedRelease = {
+		minResolution: "4K",
+		maxResolution: null,
+		hdr: null,
+		voice: null,
+		minSizeGb: null,
+		maxSizeGb: null,
+		includeWords: [],
+		excludeWords: [],
+		trackers: [],
+	};
+
+	test("1080p is out, 4K was asked for: keeps waiting and says why", async () => {
+		const fake = makeFake({ rows: [watchRecord({ wanted })] });
+		const run = await createWaitingSearch(fake.deps).runAll();
+		expect(run).toEqual({ checked: 1, started: 0, failed: 0 });
+		expect(fake.adds).toEqual([]);
+		expect(fake.rows.get("w1")).toMatchObject({
+			watch: "waiting",
+			waitingOutcome: "below-resolution",
+			waitingOutcomeDetail: "1080p",
+		});
+	});
+
+	test("rules changed during the search: the new ones decide", async () => {
+		const fake = makeFake({
+			rows: [watchRecord()],
+			search: async () => {
+				fake.rows.set("w1", watchRecord({ wanted }));
+				return [candidate()];
+			},
+		});
+		await createWaitingSearch(fake.deps).checkOne("w1");
+		expect(fake.adds).toEqual([]);
+		expect(fake.rows.get("w1")).toMatchObject({
+			watch: "waiting",
+			wanted,
+			waitingOutcome: "below-resolution",
+		});
+	});
+
+	test("another season chosen during the search: its result is dropped", async () => {
+		const fake = makeFake({
+			rows: [watchRecord({ season: 1 })],
+			search: async () => {
+				fake.rows.set("w1", watchRecord({ season: 2 }));
+				return [candidate()];
+			},
+		});
+		expect(await createWaitingSearch(fake.deps).checkOne("w1")).toBeNull();
+		expect(fake.adds).toEqual([]);
+	});
+
+	test("the release already downloaded is not started again", async () => {
+		const fake = makeFake({
+			rows: [watchRecord({ ignoredTopics: [candidate().topicUrl] })],
+		});
+		await createWaitingSearch(fake.deps).checkOne("w1");
+		expect(fake.adds).toEqual([]);
+		expect(fake.rows.get("w1")?.waitingOutcome).toBe("already-have");
+	});
+
+	test("the same answer again adds nothing to the history", async () => {
+		const fake = makeFake({ rows: [watchRecord({ wanted })] });
+		const search = createWaitingSearch(fake.deps);
+		await search.checkOne("w1");
+		await search.checkOne("w1");
+		expect(fake.events.map((event) => event.kind)).toEqual(["search-result"]);
+	});
+
+	test("a topic held by a switched-off watch comes alive again", async () => {
+		const fake = makeFake({
+			rows: [
+				watchRecord(),
+				watchRecord({
+					id: "w0",
+					watch: "off",
+					topicUrl: candidate().topicUrl,
+				}),
+			],
+		});
+		await createWaitingSearch(fake.deps).checkOne("w1");
+		expect([...fake.rows.values()]).toMatchObject([
+			{ id: "w0", watch: "downloading" },
+		]);
 	});
 });
