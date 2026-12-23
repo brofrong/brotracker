@@ -5,7 +5,7 @@ import {
 	AddFromTrackerGatewayError,
 	AddFromTrackerPreconditionError,
 } from "../engine/add-from-tracker";
-import { toTmdbLanguage } from "../i18n/locale";
+import { parseAppLocale, toTmdbLanguage } from "../i18n/locale";
 import {
 	BROWSE_GENRES,
 	BROWSE_SORTS,
@@ -180,6 +180,29 @@ export const titleRouter = router({
 				query: input.query,
 				language: toTmdbLanguage(ctx.locale),
 			});
+		}),
+
+	/** `torrent.searchLive` with each release checked against the Title. */
+	torrentsLive: protectedProcedure
+		.input(
+			z.object({
+				id: z.string().min(1),
+				query: z.string().trim().min(1),
+				/** WebSocket calls carry no `x-locale` header. */
+				locale: z.string().optional(),
+				retryFailed: z.boolean().default(false),
+			}),
+		)
+		.subscription(({ input, signal }) => {
+			assertTitleId(input.id);
+			return titleModule.torrentsLive(
+				{
+					id: input.id,
+					query: input.query,
+					language: toTmdbLanguage(parseAppLocale(input.locale)),
+				},
+				{ signal, retryFailed: input.retryFailed },
+			);
 		}),
 
 	add: protectedProcedure

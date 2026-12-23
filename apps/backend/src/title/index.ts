@@ -1,4 +1,8 @@
-import type { CatalogSearchResult } from "../catalog";
+import type {
+	CatalogSearchResult,
+	LiveSearchControl,
+	LiveSearchSnapshot,
+} from "../catalog";
 import { catalog } from "../catalog";
 import { addFromTracker, engine } from "../engine/index";
 import { resolveTmdbCredentials } from "../settings/provider-settings";
@@ -82,6 +86,19 @@ async function searchTorrentsForTitle(
 	}
 }
 
+async function* searchTorrentsLive(
+	query: string,
+	control: LiveSearchControl,
+): AsyncGenerator<LiveSearchSnapshot<TitleTorrentCandidate>> {
+	for await (const { sources, results } of catalog.searchLive(
+		query,
+		{},
+		control,
+	)) {
+		yield { sources, results: results.map(toCandidate) };
+	}
+}
+
 const listTopicTorrents = createListTopicTorrents(engine);
 
 const ratingsPort = createDefaultRatingsPort();
@@ -90,6 +107,7 @@ export const titleModule = createTitleModule({
 	fetchTmdbMeta: createFetchTmdbMeta(resolveTmdbCredentials),
 	getRatings: ratingsPort.getRatings,
 	searchTorrents: searchTorrentsForTitle,
+	searchTorrentsLive,
 	listTopicTorrents,
 	addFromTracker,
 	loadWatchByTopicUrl: watch.loadByTopicUrl,

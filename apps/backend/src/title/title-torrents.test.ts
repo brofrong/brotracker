@@ -57,6 +57,7 @@ function deps(overrides: Partial<TitleDeps> = {}): TitleDeps {
 			local: [],
 			trackerError: "unavailable",
 		}),
+		async *searchTorrentsLive() {},
 		listTopicTorrents: async () => [],
 		addFromTracker: async () => {},
 		loadWatchByTopicUrl: async () => null,
@@ -373,6 +374,67 @@ describe("title.torrents", () => {
 
 		expect(result.items).toHaveLength(2);
 		expect(result.items.every((item) => item.matches)).toBe(true);
+	});
+});
+
+describe("title.torrentsLive", () => {
+	const input = {
+		id: "tmdb:films:27205",
+		query: "Inception",
+		language: "en-US",
+	};
+
+	test("passes every snapshot on, checking releases against the Title", async () => {
+		const asked: unknown[] = [];
+		const title = createTitleModule(
+			deps({
+				searchTorrentsLive: async function* (query, control) {
+					asked.push(query, control.retryFailed);
+					yield {
+						sources: [{ source: "rutor", status: "searching" }],
+						results: [],
+					};
+					yield {
+						sources: [{ source: "rutor", status: "done", found: 2 }],
+						results: [
+							candidate({ torrentId: "rutor:1" }),
+							candidate({ torrentId: "rutor:2", title: "Other Film 1999" }),
+						],
+					};
+				},
+			}),
+		);
+
+		const snapshots = await Array.fromAsync(
+			title.torrentsLive(input, { retryFailed: true }),
+		);
+
+		expect(asked).toEqual(["Inception", true]);
+		expect(snapshots.map((s) => s.sources[0]?.status)).toEqual([
+			"searching",
+			"done",
+		]);
+		expect(snapshots[1]?.results.map((r) => [r.torrentId, r.matches])).toEqual([
+			["rutor:1", true],
+			["rutor:2", false],
+		]);
+	});
+
+	test("still streams when TMDB is down: every release matches", async () => {
+		const title = createTitleModule(
+			deps({
+				fetchTmdbMeta: async () => {
+					throw new Error("offline");
+				},
+				searchTorrentsLive: async function* () {
+					yield { sources: [], results: [candidate({ title: "Whatever" })] };
+				},
+			}),
+		);
+
+		const [snapshot] = await Array.fromAsync(title.torrentsLive(input));
+
+		expect(snapshot?.results[0]?.matches).toBe(true);
 	});
 });
 

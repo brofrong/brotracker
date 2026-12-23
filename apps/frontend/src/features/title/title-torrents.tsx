@@ -2,7 +2,6 @@
 
 import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Badge } from "@astryxdesign/core/Badge";
-import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -34,6 +33,7 @@ import {
 	type SearchBy,
 	searchNameFor,
 	splitByMatch,
+	transfersByTorrentId,
 } from "#/features/title/torrent-search";
 import { useLocale } from "#/shared/i18n/locale-provider";
 import {
@@ -44,7 +44,16 @@ import {
 } from "#/shared/lib/format";
 import { transferStateLabelKey } from "#/shared/lib/transfer-status";
 import { trpc } from "#/shared/lib/trpc";
+import {
+	subscribeToTitleTorrents,
+	type TitleTorrentHit,
+} from "#/shared/lib/trpc-subscription";
+import {
+	type TrackerSearch,
+	useTrackerSearch,
+} from "#/shared/lib/use-tracker-search";
 import { TorrentFileButton } from "#/shared/ui/torrent-file-button";
+import { TrackerSearchStatus } from "#/shared/ui/tracker-search-status";
 import { TrackerSourceBadge } from "#/shared/ui/tracker-source-badge";
 
 function badgeVariant(
@@ -64,29 +73,6 @@ function badgeVariant(
 	}
 }
 
-type TitleTorrentItem = {
-	torrentId: string;
-	topicUrl: string;
-	title: string;
-	size: number;
-	seeds: number;
-	leeches: number;
-	qualityScore: number;
-	badges: Array<"4K" | "1080p" | "720p" | "SD" | "HDR">;
-	source: "local" | "tracker";
-	torrentFileUrl: string;
-	forumId: string;
-	matches: boolean;
-	transfer: {
-		hash: string;
-		progress: number;
-		stateKind: string;
-		stateLabel: string;
-		downloadSpeed: number;
-		etaSeconds: number | null;
-	} | null;
-};
-
 export function TitleTorrentsList({
 	titleId,
 	titleName,
@@ -104,7 +90,7 @@ export function TitleTorrentsList({
 }) {
 	const { t } = useTranslation("title");
 	const { t: tTransfers } = useTranslation("transfers");
-	const { bcp47 } = useLocale();
+	const { bcp47, locale } = useLocale();
 	const { isMobile } = useAppShellMobile();
 	const toast = useToast();
 	const queryClient = useQueryClient();
@@ -154,25 +140,40 @@ export function TitleTorrentsList({
 		});
 	}, [seasonCount, t]);
 
-	const torrentsQuery = useQuery({
-		...trpc.title.torrents.queryOptions({
-			id: titleId,
-			query: searchQuery || undefined,
-		}),
+	const { listRef, ...search } = useTrackerSearch<TitleTorrentHit>({
+		searchKey: searchQuery
+			? JSON.stringify([titleId, searchQuery, locale])
+			: null,
+		subscribe: ({ retryFailed }, handlers) =>
+			subscribeToTitleTorrents(
+				{ id: titleId, query: searchQuery, locale, retryFailed },
+				handlers,
+			),
+	});
+
+	// Fails while the engine is down; the releases are then shown without it.
+	const transfersQuery = useQuery({
+		...trpc.engine.list.queryOptions(),
 		enabled: searchQuery.length > 0,
 		refetchOnWindowFocus: false,
 		refetchInterval: (query) => {
-			const items = query.state.data?.items ?? [];
-			return items.some((item) => item.transfer != null) ? 5_000 : false;
+			const transfers = transfersByTorrentId(query.state.data ?? []);
+			return search.items.some((item) => transfers.has(item.torrentId))
+				? 5_000
+				: false;
 		},
 	});
+	const transfers = useMemo(
+		() => transfersByTorrentId(transfersQuery.data ?? []),
+		[transfersQuery.data],
+	);
 
 	const addMutation = useMutation({
 		...trpc.title.add.mutationOptions(),
 		onSuccess: async () => {
 			toast({ body: t("torrents.added") });
 			await queryClient.invalidateQueries({
-				queryKey: trpc.title.torrents.pathKey(),
+				queryKey: trpc.engine.list.pathKey(),
 			});
 			await queryClient.invalidateQueries({
 				queryKey: trpc.title.get.queryKey({ id: titleId }),
@@ -204,7 +205,7 @@ export function TitleTorrentsList({
 		setSearchQuery(next);
 	};
 
-	const onAdd = (item: TitleTorrentItem) => {
+	const onAdd = (item: TitleTorrentHit) => {
 		const kind = facet ?? detectTorrentMediaType(item.torrentId, item.forumId);
 		if (!kind) {
 			toast({
@@ -275,34 +276,15 @@ export function TitleTorrentsList({
 		);
 	}
 
-	if (torrentsQuery.isLoading) {
-		return (
-			<VStack gap={3} width="100%">
-				{controls}
-				<Skeleton height={48} width="100%" />
-				<Skeleton height={48} width="100%" />
-			</VStack>
-		);
-	}
+	const { matched, others } = splitByMatch(search.items);
+	// Others are folded away, so only new matches need a place of their own.
+	const settled = matched.filter(
+		(item) => !search.freshIds.has(item.torrentId),
+	);
+	const fresh = matched.filter((item) => search.freshIds.has(item.torrentId));
 
-	if (torrentsQuery.isError) {
-		return (
-			<VStack gap={3} width="100%">
-				{controls}
-				<EmptyState
-					description={torrentsQuery.error.message}
-					title={t("torrents.loadFailed")}
-				/>
-			</VStack>
-		);
-	}
-
-	const result = torrentsQuery.data;
-	const items = result?.items ?? [];
-	const { matched, others } = splitByMatch(items);
-
-	const renderRow = (item: TitleTorrentItem) => {
-		const transfer = item.transfer;
+	const renderRow = (item: TitleTorrentHit) => {
+		const transfer = transfers.get(item.torrentId) ?? null;
 		const progressPct = transfer ? Math.round(transfer.progress * 100) : 0;
 		const done = transfer != null && transfer.progress >= 0.999;
 
@@ -408,30 +390,19 @@ export function TitleTorrentsList({
 	return (
 		<VStack gap={3} width="100%">
 			{controls}
-
-			{result?.status === "degraded" ? (
-				<Banner
-					container="section"
-					description={t("torrents.degradedDescription")}
-					status="warning"
-					title={t("torrents.degradedTitle")}
-				/>
-			) : null}
-
-			{!result || result.status === "empty" || items.length === 0 ? (
-				<EmptyState
-					description={t("torrents.emptyDescription")}
-					title={t("torrents.emptyTitle")}
-				/>
+			<TrackerSearchStatus freshCount={fresh.length} search={search} />
+			{search.items.length === 0 ? (
+				<NoTorrents phase={search.phase} sources={search.sources} />
 			) : (
-				<VStack gap={3} width="100%">
+				<VStack ref={listRef} gap={3} width="100%">
+					{settled.length > 0 ? (
+						<List density="compact" hasDividers>
+							{settled.map(renderRow)}
+						</List>
+					) : null}
 					{matched.length === 0 ? (
 						<Text type="supporting">{t("torrents.noExactMatches")}</Text>
-					) : (
-						<List density="compact" hasDividers>
-							{matched.map(renderRow)}
-						</List>
-					)}
+					) : null}
 					{others.length > 0 ? (
 						<Collapsible
 							defaultIsOpen={false}
@@ -446,8 +417,59 @@ export function TitleTorrentsList({
 							</List>
 						</Collapsible>
 					) : null}
+					{fresh.length > 0 ? (
+						<VStack gap={1} width="100%">
+							<Heading level={3}>{t("torrents.freshHeading")}</Heading>
+							<Text type="supporting">{t("torrents.freshHint")}</Text>
+							<List density="compact" hasDividers>
+								{fresh.map(renderRow)}
+							</List>
+						</VStack>
+					) : null}
 				</VStack>
 			)}
 		</VStack>
+	);
+}
+
+/** Nothing to list: still searching, or why there is nothing. */
+function NoTorrents({
+	phase,
+	sources,
+}: Pick<TrackerSearch<unknown>, "phase" | "sources">) {
+	const { t } = useTranslation("title");
+
+	if (phase === "error") {
+		return null;
+	}
+	if (phase !== "done") {
+		return (
+			<VStack gap={3} width="100%">
+				<Skeleton height={48} width="100%" />
+				<Skeleton height={48} width="100%" />
+			</VStack>
+		);
+	}
+	if (sources.length === 0) {
+		return (
+			<EmptyState
+				description={t("torrents.noTrackersDescription")}
+				title={t("torrents.emptyTitle")}
+			/>
+		);
+	}
+	if (sources.every((source) => source.status === "failed")) {
+		return (
+			<EmptyState
+				description={t("torrents.allFailedDescription")}
+				title={t("torrents.allFailedTitle")}
+			/>
+		);
+	}
+	return (
+		<EmptyState
+			description={t("torrents.emptyDescription")}
+			title={t("torrents.emptyTitle")}
+		/>
 	);
 }

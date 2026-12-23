@@ -72,6 +72,7 @@ function createWatchDeps(overrides: Partial<TitleDeps> = {}) {
 			local: [],
 			trackerError: "unavailable",
 		}),
+		async *searchTorrentsLive() {},
 		listTopicTorrents: async () => [],
 		addFromTracker: async () => {},
 		loadWatchByTopicUrl: async (topicUrl) => store.get(topicUrl) ?? null,
@@ -753,6 +754,34 @@ describe("title.get watch for films", () => {
 		});
 
 		const title = await module.get({ id: "tmdb:films:7" });
+
+		expect(title.watch).toBeNull();
+		expect(searched).toBe(0);
+	});
+});
+
+describe("title.get for a series without a watch", () => {
+	test("does not search the trackers when no engine torrent waits for a Title", async () => {
+		let searched = 0;
+		const { module } = createWatchDeps({
+			listTopicTorrents: async () => [
+				{
+					hash: "abc",
+					progress: 1,
+					stateKind: "seeding",
+					stateLabel: "Раздача",
+					downloadSpeed: 0,
+					etaSeconds: null,
+					topicId: "rutracker:55",
+				},
+			],
+			searchTorrents: async () => {
+				searched += 1;
+				return { status: "degraded", local: [], trackerError: "unavailable" };
+			},
+		});
+
+		const title = await module.get({ id: "tmdb:tv:1" });
 
 		expect(title.watch).toBeNull();
 		expect(searched).toBe(0);
