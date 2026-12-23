@@ -78,6 +78,7 @@ function deps(overrides: Partial<TitleDeps> = {}): TitleDeps {
 			local: [],
 			trackerError: "unavailable",
 		}),
+		async *searchTorrentsLive() {},
 		listTopicTorrents: async () => [],
 		addFromTracker: async () => {},
 		loadWatchByTopicUrl: async () => null,

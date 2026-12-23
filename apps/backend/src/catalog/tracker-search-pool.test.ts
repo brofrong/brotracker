@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { createSearchPool, withDeadline } from "./tracker-search-pool";
+import {
+	createSearchPool,
+	rejectAfter,
+	withDeadline,
+} from "./tracker-search-pool";
 
 describe("withDeadline", () => {
 	test("returns the value when it settles in time", async () => {
@@ -60,5 +64,55 @@ describe("createSearchPool", () => {
 		now = 200;
 		expect(await pool.run("q", task)).toBe(2);
 		expect(await pool.run("other", task)).toBe(3);
+	});
+
+	test("a caller can accept older results, depending on what they are", async () => {
+		let now = 0;
+		const pool = createSearchPool<number>({
+			ttlMs: 100,
+			retainMs: 1000,
+			now: () => now,
+		});
+		let calls = 0;
+		const task = async () => {
+			calls += 1;
+			return calls;
+		};
+		const firstAnswerLasts = (value: number) => (value === 1 ? 1000 : 0);
+
+		await pool.run("q", task);
+		now = 500;
+		expect(await pool.run("q", task, firstAnswerLasts)).toBe(1);
+		expect(await pool.run("q", task)).toBe(2);
+		expect(await pool.run("q", task, firstAnswerLasts)).toBe(3);
+	});
+
+	test("joins a running search even when nothing finished may be reused", async () => {
+		const pool = createSearchPool<number>({ ttlMs: 100, now: () => 0 });
+		let calls = 0;
+		const task = async () => {
+			calls += 1;
+			await Bun.sleep(5);
+			return calls;
+		};
+
+		await Promise.all([
+			pool.run("q", task, () => 0),
+			pool.run("q", task, () => 0),
+		]);
+
+		expect(calls).toBe(1);
+	});
+});
+
+describe("rejectAfter", () => {
+	test("gives up on a promise that never settles", async () => {
+		await expect(rejectAfter(new Promise(() => {}), 10)).rejects.toThrow(
+			/timed out/,
+		);
+	});
+
+	test("passes the value through", async () => {
+		expect(await rejectAfter(Promise.resolve(3), 10)).toBe(3);
 	});
 });

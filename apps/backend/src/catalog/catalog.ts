@@ -74,25 +74,55 @@ export type CatalogDeps = {
 	enqueueCoverFetch: (torrentIds: string[]) => void;
 };
 
+/** Cached rows with their cover URL. */
+export function toCatalogResults(
+	local: LocalCatalogHit[],
+	publicUrl: CatalogDeps["publicUrl"],
+): CatalogSearchResult[] {
+	return local.map((hit) => ({
+		torrentId: hit.torrentId,
+		title: hit.title,
+		category: hit.category,
+		forumId: hit.forumId,
+		authorId: hit.authorId,
+		size: hit.size,
+		seeds: hit.seeds,
+		leeches: hit.leeches,
+		downloads: hit.downloads,
+		date: hit.date,
+		torrentFileUrl: hit.torrentFileUrl,
+		topicUrl: hit.topicUrl,
+		hdr: hit.hdr,
+		resolution: hit.resolution,
+		imageUrl: hit.imageKey ? publicUrl(hit.imageKey) : null,
+	}));
+}
+
+export type StoreTrackerResultsDeps = Pick<
+	CatalogDeps,
+	"upsertFromTracker" | "loadImageKeys" | "publicUrl" | "enqueueCoverFetch"
+>;
+
+/** Cache tracker results, attach known covers and queue the missing ones. */
+export async function storeTrackerResults(
+	deps: StoreTrackerResultsDeps,
+	results: SearchResult[],
+): Promise<CatalogSearchResult[]> {
+	await deps.upsertFromTracker(results);
+
+	const ids = results.map((r) => r.torrentId);
+	const imageKeyById = await deps.loadImageKeys(ids);
+	deps.enqueueCoverFetch(ids.filter((id) => !imageKeyById.get(id)));
+
+	return results.map((r) => {
+		const key = imageKeyById.get(r.torrentId) ?? null;
+		return { ...r, imageUrl: key ? deps.publicUrl(key) : null };
+	});
+}
+
 export function createCatalog(deps: CatalogDeps) {
 	const mapLocal = (local: LocalCatalogHit[]): CatalogSearchResult[] =>
-		local.map((hit) => ({
-			torrentId: hit.torrentId,
-			title: hit.title,
-			category: hit.category,
-			forumId: hit.forumId,
-			authorId: hit.authorId,
-			size: hit.size,
-			seeds: hit.seeds,
-			leeches: hit.leeches,
-			downloads: hit.downloads,
-			date: hit.date,
-			torrentFileUrl: hit.torrentFileUrl,
-			topicUrl: hit.topicUrl,
-			hdr: hit.hdr,
-			resolution: hit.resolution,
-			imageUrl: hit.imageKey ? deps.publicUrl(hit.imageKey) : null,
-		}));
+		toCatalogResults(local, deps.publicUrl);
 
 	const search = async (query: string): Promise<CatalogSearchResponse> => {
 		const local = await deps.searchLocal(deps.normalizeTitle(query));
@@ -136,25 +166,11 @@ export function createCatalog(deps: CatalogDeps) {
 			throw new TrackerSearchError(outcome.error, outcome.failures);
 		}
 
-		await deps.upsertFromTracker(outcome.results);
-
-		const ids = outcome.results.map((r) => r.torrentId);
-		const imageKeyById = await deps.loadImageKeys(ids);
-
 		const pending = outcome.pending ?? [];
 		const results: CatalogSearchResult[] = [
-			...outcome.results.map((r) => {
-				const key = imageKeyById.get(r.torrentId) ?? null;
-				return {
-					...r,
-					imageUrl: key ? deps.publicUrl(key) : null,
-				};
-			}),
+			...(await storeTrackerResults(deps, outcome.results)),
 			...(await pendingLocalHits(query, pending, outcome.results)),
 		].sort(compareTorrentQuality);
-
-		const missingCoverIds = ids.filter((id) => !imageKeyById.get(id));
-		deps.enqueueCoverFetch(missingCoverIds);
 
 		return {
 			results,

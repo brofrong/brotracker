@@ -8,6 +8,7 @@ import {
 	SEARCH_BY_STORAGE_KEY,
 	searchNameFor,
 	splitByMatch,
+	transfersByTorrentId,
 } from "./torrent-search";
 
 describe("hasDistinctNames", () => {
@@ -196,5 +197,19 @@ describe("saveSearchBy", () => {
 		const storage = fakeStorage();
 		saveSearchBy(storage, "locale");
 		expect(storage.store.get(SEARCH_BY_STORAGE_KEY)).toBe("locale");
+	});
+});
+
+describe("transfersByTorrentId", () => {
+	it("finds the transfer of a release by its topic, legacy bare ids included", () => {
+		const transfers = transfersByTorrentId([
+			{ hash: "a", topicId: "rutor:1" },
+			{ hash: "b", topicId: "55" },
+			{ hash: "c", topicId: null },
+		]);
+
+		expect(transfers.get("rutor:1")?.hash).toBe("a");
+		expect(transfers.get("rutracker:55")?.hash).toBe("b");
+		expect(transfers.size).toBe(2);
 	});
 });

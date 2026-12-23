@@ -80,6 +80,25 @@ export const torrentRouter = router({
 			});
 		}),
 
+	/**
+	 * Search all enabled trackers, answering as each one finishes. Every event is
+	 * a full snapshot; the stream ends once no tracker is searching.
+	 */
+	searchLive: protectedProcedure
+		.input(
+			z.object({
+				search: z.string().trim().min(1),
+				options: searchOptionsSchema,
+				retryFailed: z.boolean().default(false),
+			}),
+		)
+		.subscription(({ input, signal }) =>
+			catalog.searchLive(input.search, input.options, {
+				signal,
+				retryFailed: input.retryFailed,
+			}),
+		),
+
 	/** The `.torrent` file itself, base64-encoded, for saving on the user's computer. */
 	downloadFile: protectedProcedure
 		.input(z.object({ torrentFileUrl: z.string().url() }))

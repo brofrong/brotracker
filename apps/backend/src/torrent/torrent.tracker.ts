@@ -123,8 +123,15 @@ export function getTracker(
 ): Promise<TrackerInterface> {
 	let promise = trackerPromises.get(source);
 	if (!promise) {
-		promise = createTrackerForSource(source);
-		trackerPromises.set(source, promise);
+		const created = createTrackerForSource(source);
+		promise = created;
+		trackerPromises.set(source, created);
+		// A failed attempt (no settings yet, database hiccup) must not stick.
+		created.catch(() => {
+			if (trackerPromises.get(source) === created) {
+				trackerPromises.delete(source);
+			}
+		});
 	}
 	return promise;
 }

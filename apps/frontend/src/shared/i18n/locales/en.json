@@ -82,6 +82,38 @@
 			"auth": "The tracker rejected the login. Check the login and password.",
 			"http": "The tracker returned an error response. Try again later.",
 			"unknown": "Unexpected tracker error."
+		},
+		"trackerSearch": {
+			"searching_one": "Searching {{count}} tracker",
+			"searching_other": "Searching {{count}} trackers",
+			"connecting": "Starting the tracker search",
+			"reconnecting": "Lost connection to the server, reconnecting",
+			"done_zero": "Nothing found",
+			"done_one": "Found {{count}} torrent",
+			"done_other": "Found {{count}} torrents",
+			"allFailed": "No tracker responded",
+			"noTrackers": "No trackers enabled",
+			"broken": "The search was interrupted",
+			"found_one": "{{count}} torrent",
+			"found_other": "{{count}} torrents",
+			"nothingFound": "found nothing",
+			"sourceSearching": "searching…",
+			"sourceWaiting": "waiting for connection…",
+			"failed": {
+				"timeout": "timed out",
+				"unreachable": "unreachable",
+				"proxy": "proxy not working",
+				"solver": "Cloudflare not solved",
+				"cloudflare": "blocked by Cloudflare",
+				"auth": "rejected the login",
+				"http": "returned an error",
+				"unknown": "error"
+			},
+			"whyFailed": "{{tracker}}: {{reason}}. Details",
+			"closeDetails": "Close",
+			"retry": "Retry",
+			"showFresh_one": "Show {{count}} new",
+			"showFresh_other": "Show {{count}} new"
 		}
 	},
 	"nav": {
@@ -417,9 +449,6 @@
 			"queryPlaceholder": "Search query",
 			"noQueryTitle": "No query",
 			"noQueryDescription": "Enter a query to find torrents.",
-			"loadFailed": "Failed to load torrents",
-			"degradedTitle": "Torrents from cache",
-			"degradedDescription": "Showing local cache. The tracker is temporarily unavailable.",
 			"emptyTitle": "No torrents yet",
 			"emptyDescription": "When candidates appear on the tracker or in local cache, they will show up here.",
 			"progressAria": "Progress {{title}}",
@@ -430,7 +459,12 @@
 			"added": "Torrent added to the torrent engine",
 			"addFailed": "Failed to add torrent",
 			"kindDetectFailed": "Could not determine type (movie/TV series)",
-			"seasonQuery": "{{name}} season {{season}}"
+			"seasonQuery": "{{name}} season {{season}}",
+			"freshHeading": "Just found",
+			"freshHint": "Added at the end so the list doesn't move under your hand",
+			"allFailedTitle": "Couldn't load torrents",
+			"allFailedDescription": "The trackers didn't respond and the local cache has nothing similar.",
+			"noTrackersDescription": "Enable at least one tracker in settings to search for torrents."
 		},
 		"watch": {
 			"heading": "Follow",

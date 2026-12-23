@@ -10,6 +10,10 @@ Self-hosted torrent search and download helper: search enabled torrent trackers 
 The local-first search surface over cached torrents, with live tracker refresh when needed.
 _Avoid_: Search service, torrent search module (when meaning the orchestration layer)
 
+**Live search**:
+A Catalog search that reports each enabled tracker separately (searching, found N, failed and why) and delivers its Torrents as soon as it answers. Ends when no tracker is searching.
+_Avoid_: Streaming search, refresh (the older one-shot search that waits for every tracker)
+
 **Torrent** (cached row):
 A persisted tracker hit (topic, title text, size, seeds, quality signals) stored for local search and covers.
 _Avoid_: Download, transfer (those are engine runtime state)

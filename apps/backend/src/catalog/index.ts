@@ -24,10 +24,22 @@ import {
 } from "../torrent/tracker-error";
 import { logger } from "../utils/logger";
 import { createCatalog } from "./catalog";
-import { createSearchPool, withDeadline } from "./tracker-search-pool";
+import { createLiveSearch } from "./live-search";
+import {
+	createSearchPool,
+	rejectAfter,
+	withDeadline,
+} from "./tracker-search-pool";
 
 /** How long a finished tracker search answers the same query (UI polling). */
 const SEARCH_REUSE_MS = 30_000;
+/** Reopening a page within this time shows the last answer, not a new search. */
+const LIVE_SEARCH_REUSE_MS = 5 * 60_000;
+/**
+ * A tracker that has to solve Cloudflare (up to 135s) and log in is slow but
+ * alive; past this it counts as failed, so nothing waits for it forever.
+ */
+const SEARCH_LIMIT_MS = 180_000;
 
 type TrackerAttempt =
 	| { source: TrackerSource; ok: true; page: SearchPage }
@@ -35,27 +47,59 @@ type TrackerAttempt =
 
 const searchPool = createSearchPool<TrackerAttempt>({
 	ttlMs: SEARCH_REUSE_MS,
+	retainMs: LIVE_SEARCH_REUSE_MS,
 	now: Date.now,
 });
+
+async function askTracker(
+	source: TrackerSource,
+	query: string,
+	options: Partial<SearchOptions>,
+): Promise<SearchPage> {
+	const tracker = await getTracker(source);
+	const page = await tracker.search(query, options);
+	if (page.isErr()) {
+		throw page.error;
+	}
+	return page.value;
+}
 
 function searchOneTracker(
 	source: TrackerSource,
 	query: string,
 	options: Partial<SearchOptions>,
+	ttlFor?: (attempt: TrackerAttempt) => number,
 ): Promise<TrackerAttempt> {
 	const key = JSON.stringify([source, query, options]);
-	return searchPool.run(key, async () => {
-		try {
-			const tracker = await getTracker(source);
-			const page = await tracker.search(query, options);
-			if (page.isErr()) {
-				throw page.error;
+	return searchPool.run(
+		key,
+		async () => {
+			try {
+				const page = await rejectAfter(
+					askTracker(source, query, options),
+					SEARCH_LIMIT_MS,
+				);
+				return { source, ok: true, page };
+			} catch (reason) {
+				return { source, ok: false, reason };
 			}
-			return { source, ok: true, page: page.value };
-		} catch (reason) {
-			return { source, ok: false, reason };
-		}
-	});
+		},
+		ttlFor,
+	);
+}
+
+function toTrackerFailure(
+	source: TrackerSource,
+	reason: unknown,
+	query: string,
+): TrackerFailure {
+	const message = errorMessage(reason);
+	const code = classifyTrackerError(message);
+	logger.error(
+		{ source, code, err: message, query },
+		"torrent search: tracker failed",
+	);
+	return { source, code, message };
 }
 
 async function loadImageKeys(
@@ -80,16 +124,20 @@ async function loadImageKeys(
 	return map;
 }
 
-export const catalog = createCatalog({
+const cache = {
 	normalizeTitle,
 	searchLocal,
-	listRecent,
 	upsertFromTracker,
 	loadImageKeys,
 	publicUrl,
-	enqueueCoverFetch: (ids) => {
+	enqueueCoverFetch: (ids: string[]) => {
 		void enqueueCoverFetch(ids);
 	},
+};
+
+const searchCatalog = createCatalog({
+	...cache,
+	listRecent,
 	searchTracker: async (query, options, control) => {
 		const sources = await listEnabledTrackers();
 		if (sources.length === 0) {
@@ -139,14 +187,10 @@ export const catalog = createCatalog({
 			}
 
 			const { source, reason } = attempt;
-			const message = errorMessage(reason);
-			const code = classifyTrackerError(message);
-			failures.push({ source, code, message });
-			firstError ??= reason instanceof Error ? reason : new Error(message);
-			logger.error(
-				{ source, code, err: message, query },
-				"torrent search: tracker failed",
-			);
+			const failure = toTrackerFailure(source, reason, query);
+			failures.push(failure);
+			firstError ??=
+				reason instanceof Error ? reason : new Error(failure.message);
 		}
 
 		if (firstError && failures.length === sources.length) {
@@ -163,8 +207,31 @@ export const catalog = createCatalog({
 	},
 });
 
+const searchLive = createLiveSearch({
+	...cache,
+	listTrackers: listEnabledTrackers,
+	searchTracker: async (source, query, options, { retryFailed }) => {
+		const attempt = await searchOneTracker(source, query, options, (last) => {
+			if (last.ok) {
+				return LIVE_SEARCH_REUSE_MS;
+			}
+			return retryFailed ? 0 : SEARCH_REUSE_MS;
+		});
+		return attempt.ok
+			? { ok: true, results: attempt.page.results }
+			: { ok: false, failure: toTrackerFailure(source, attempt.reason, query) };
+	},
+});
+
+export const catalog = { ...searchCatalog, searchLive };
+
 export type {
 	CatalogRefreshResponse,
 	CatalogSearchResponse,
 	CatalogSearchResult,
 } from "./catalog";
+export type {
+	LiveSearchControl,
+	LiveSearchSnapshot,
+	TrackerSearchState,
+} from "./live-search";

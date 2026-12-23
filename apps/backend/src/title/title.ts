@@ -1,5 +1,6 @@
 import { parseReleaseTitle } from "@brotracker/rutracker-ts/tracker/release-title";
 
+import type { LiveSearchControl, LiveSearchSnapshot } from "../catalog";
 import { scoreTorrentQuality } from "../torrent/quality-score";
 import { type MatchTarget, releaseMatchesTitle } from "./release-match";
 import type {
@@ -9,15 +10,20 @@ import type {
 	TitleMeta,
 	TitleMetaStatus,
 	TitleRef,
-	TitleTorrent,
 	TitleTorrentBadge,
 	TitleTorrentCandidate,
+	TitleTorrentHit,
 	TitleTorrentsResult,
 	TitleTransferCard,
 	TitleWatchView,
 	TmdbMeta,
+	TopicLiveTorrent,
 } from "./title.types";
-import { extractTopicId, findTransferForTopic } from "./topic-tag";
+import {
+	extractTopicId,
+	findTransferForTopic,
+	topicUrlFromId,
+} from "./topic-tag";
 import type { CheckResult, TitleWatchRecord } from "./watch/check-topic-now";
 import { parseEpisodeProgress } from "./watch/episode-progress";
 import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
@@ -141,12 +147,10 @@ function badgesFor(candidate: TitleTorrentCandidate): TitleTorrentBadge[] {
 	return badges;
 }
 
-function toTitleTorrent(
+function toTitleTorrentHit(
 	candidate: TitleTorrentCandidate,
-	source: "local" | "tracker",
-	transfer: TitleTorrent["transfer"],
-	matches: boolean,
-): TitleTorrent {
+	target: MatchTarget | null,
+): TitleTorrentHit {
 	return {
 		torrentId: candidate.torrentId,
 		topicUrl: candidate.topicUrl,
@@ -161,26 +165,27 @@ function toTitleTorrent(
 			resolution: candidate.resolution,
 		}),
 		badges: badgesFor(candidate),
-		source,
 		torrentFileUrl: candidate.torrentFileUrl,
 		forumId: candidate.forumId,
-		transfer,
-		matches,
+		matches:
+			target === null ||
+			releaseMatchesTitle(parseReleaseTitle(candidate.title), target),
 	};
 }
 
-function matchTargetFromTitle(title: Title): MatchTarget | null {
-	const names = [
-		title.meta.name,
-		title.meta.originalName,
-		...title.meta.alternativeNames,
-	].filter((name): name is string => Boolean(name?.trim()));
+function matchTargetFrom(
+	kind: TitleKind | null,
+	meta: Pick<TitleMeta, "name" | "originalName" | "alternativeNames" | "year">,
+): MatchTarget | null {
+	const names = [meta.name, meta.originalName, ...meta.alternativeNames].filter(
+		(name): name is string => Boolean(name?.trim()),
+	);
 	if (names.length === 0) {
 		return null;
 	}
 	return {
-		kind: title.facet ?? "films",
-		year: title.meta.year,
+		kind: kind ?? "films",
+		year: meta.year,
 		names,
 	};
 }
@@ -354,14 +359,31 @@ export function createTitleModule(deps: TitleDeps) {
 		}
 	}
 
+	/** Whether some engine torrent is watched for no Title yet. */
+	async function hasUnlinkedWatch(live: TopicLiveTorrent[]): Promise<boolean> {
+		const watches = await Promise.all(
+			live.flatMap(({ topicId }) =>
+				topicId === null
+					? []
+					: [deps.loadWatchByTopicUrl(topicUrlFromId(topicId))],
+			),
+		);
+		return watches.some(
+			(watch) => watch?.titleId === null && watch.watch !== "off",
+		);
+	}
+
 	async function linkAutoWatchToTitle(
 		titleId: string,
 		query: string,
 	): Promise<TitleWatchRecord | null> {
-		const [search, live] = await Promise.all([
-			deps.searchTorrents(query),
-			deps.listTopicTorrents(),
-		]);
+		const live = await deps.listTopicTorrents();
+		// The search waits for every tracker and `get` holds the whole page, so
+		// ask only when there is something to link.
+		if (!(await hasUnlinkedWatch(live))) {
+			return null;
+		}
+		const search = await deps.searchTorrents(query);
 		const candidates = search.status === "ok" ? search.tracker : search.local;
 
 		for (const candidate of candidates) {
@@ -595,21 +617,56 @@ export function createTitleModule(deps: TitleDeps) {
 				return { status: "empty", items: [] };
 			}
 
-			const target = matchTargetFromTitle(title);
+			const target = matchTargetFrom(title.facet, title.meta);
 
 			const items = candidates
 				.map((candidate) => {
 					const topicId =
 						extractTopicId(candidate.topicUrl) ?? candidate.torrentId;
-					const transfer = findTransferForTopic(topicId, live);
-					const matches =
-						target === null ||
-						releaseMatchesTitle(parseReleaseTitle(candidate.title), target);
-					return toTitleTorrent(candidate, source, transfer, matches);
+					return {
+						...toTitleTorrentHit(candidate, target),
+						source,
+						transfer: findTransferForTopic(topicId, live),
+					};
 				})
 				.sort((a, b) => b.qualityScore - a.qualityScore);
 
 			return { status, items };
+		},
+
+		/**
+		 * Live tracker search for a Title. Reads only the TMDB names it matches
+		 * releases by: `get` may itself wait for the trackers.
+		 */
+		async *torrentsLive(
+			input: { id: string; query: string; language: string },
+			control: LiveSearchControl = {},
+		): AsyncGenerator<LiveSearchSnapshot<TitleTorrentHit>> {
+			const parsed = parseTitleId(input.id);
+			const targetPromise =
+				parsed?.type === "tmdb"
+					? deps
+							.fetchTmdbMeta(parsed.kind, parsed.tmdbId, input.language)
+							.then((outcome) =>
+								outcome.status === "ok"
+									? matchTargetFrom(parsed.kind, outcome.meta)
+									: null,
+							)
+							.catch(() => null)
+					: Promise.resolve(null);
+
+			for await (const snapshot of deps.searchTorrentsLive(
+				input.query,
+				control,
+			)) {
+				const target = await targetPromise;
+				yield {
+					sources: snapshot.sources,
+					results: snapshot.results.map((candidate) =>
+						toTitleTorrentHit(candidate, target),
+					),
+				};
+			}
 		},
 
 		async add(input: {

@@ -1,3 +1,4 @@
+import type { LiveSearchControl, LiveSearchSnapshot } from "../catalog";
 import type { EngineStateKind } from "../engine/engine.types";
 import type {
 	RecordWatchEvent,
@@ -234,6 +235,9 @@ export type TitleTorrentsResult = {
 	items: TitleTorrent[];
 };
 
+/** A release found by a live search; the UI adds the transfer from the engine list. */
+export type TitleTorrentHit = Omit<TitleTorrent, "transfer" | "source">;
+
 export type TitleTorrentsSearch =
 	| {
 			status: "ok";
@@ -265,6 +269,11 @@ export type TitleDeps = {
 	) => Promise<FetchTmdbMetaOutcome>;
 	getRatings: (ctx: RatingsContext) => Promise<TitleRating[]>;
 	searchTorrents: (query: string) => Promise<TitleTorrentsSearch>;
+	/** Same search, answering tracker by tracker. */
+	searchTorrentsLive: (
+		query: string,
+		control: LiveSearchControl,
+	) => AsyncIterable<LiveSearchSnapshot<TitleTorrentCandidate>>;
 	listTopicTorrents: () => Promise<TopicLiveTorrent[]>;
 	addFromTracker: (
 		torrentFileUrl: string,
