@@ -371,24 +371,20 @@
 			"loadFailed": "Не удалось загрузить",
 			"metaDegradedTitle": "Метаданные недоступны",
 			"metaDegradedDescription": "TMDB временно недоступен. Карточка открыта, метаданные появятся позже.",
-			"metaEmptyTitle": "Пустая карточка",
-			"metaEmptyDescription": "У этой карточки ещё нет привязки к TMDB.",
+			"metaEmptyTitle": "Нет данных TMDB",
+			"metaEmptyDescription": "Это раздача с трекера без привязки к TMDB. Найдите фильм или сериал в каталоге, чтобы увидеть описание, актёров и связи.",
 			"openPosterAria": "Открыть постер: {{title}}",
 			"film": "Фильм",
 			"series": "Сериал",
-			"originalName": "Оригинальное",
 			"alsoKnownAs": "Также известен как",
 			"showMore": "Ещё",
 			"showLess": "Свернуть",
 			"seasonsCount": "Сезонов: {{count}}",
 			"episodeProgressUnknown": "Прогресс серий неизвестен",
 			"episodeProgress": "Серии: {{have}} из {{total}}",
-			"crewHeading": "Съёмочная группа",
-			"crewLine": "{{job}}: {{names}}",
 			"ratingWithVotes": "{{source}} · {{count}} {{votesWord}}",
 			"castHeading": "Актёры",
 			"castCarouselAria": "Актёры",
-			"openPersonAria": "Открыть фильмографию: {{name}}",
 			"similarHeading": "Похожие",
 			"similarCarouselAria": "Похожие тайтлы",
 			"crewJobs": {
@@ -402,7 +398,9 @@
 				"tmdb": "TMDB",
 				"imdb": "IMDb",
 				"kinopoisk": "Кинопоиск"
-			}
+			},
+			"toTorrents": "К раздачам",
+			"findInCatalog": "Найти в каталоге"
 		},
 		"torrents": {
 			"heading": "Раздачи",
@@ -456,16 +454,61 @@
 				"hdr": "HDR",
 				"voice": "с озвучкой"
 			}
+		},
+		"facts": {
+			"released": "Премьера",
+			"firstAired": "Премьера",
+			"country": "Страна",
+			"network": "Канал"
+		},
+		"status": {
+			"Ended": "завершён",
+			"Canceled": "закрыт",
+			"Returning Series": "выходит",
+			"In Production": "в производстве",
+			"Planned": "запланирован",
+			"Pilot": "пилот"
+		},
+		"seasons": {
+			"heading": "Сезоны",
+			"specials": "Спецматериалы",
+			"episodes_one": "{{count}} серия",
+			"episodes_few": "{{count}} серии",
+			"episodes_many": "{{count}} серий",
+			"episodes_other": "{{count}} серии",
+			"held": "{{have}} из {{total}}",
+			"heldCount": "скачано {{have}} из {{total}}"
+		},
+		"library": {
+			"downloaded": "Скачано",
+			"downloading": "Качается"
+		},
+		"related": {
+			"heading": "Связи",
+			"viewLabel": "Вид связей",
+			"viewGraph": "Граф",
+			"viewList": "Список",
+			"franchise": "Франшиза",
+			"seasons": "Сезоны",
+			"people": "Общие актёры и авторы",
+			"recommendations": "Похожие",
+			"part": "Часть {{n}}",
+			"current": "{{meta}} · вы здесь",
+			"with": "общие: {{names}}",
+			"roles": {
+				"director": "Режиссёр",
+				"creator": "Создатель",
+				"actor": "Актёр"
+			},
+			"showMore": "Ещё {{count}}",
+			"showLess": "Свернуть",
+			"loadFailed": "Не удалось загрузить франшизу и общих актёров.",
+			"retry": "Повторить"
 		}
 	},
 	"person": {
 		"loadFailed": "Не удалось загрузить",
-		"biographyHeading": "Биография",
-		"born": "Родился: {{date}}",
-		"bornDied": "{{born}} — {{died}}",
-		"placeOfBirth": "Место рождения: {{place}}",
 		"filmographyHeading": "Фильмография",
-		"filmographyCarouselAria": "Фильмография",
 		"filmographyEmptyTitle": "Нет известных работ",
 		"filmographyEmptyDescription": "У этого человека пока нет тайтлов, связанных с TMDB.",
 		"departments": {
@@ -481,6 +524,64 @@
 			"Crew": "Съёмочная группа",
 			"Costume & Make-Up": "Костюмы и грим",
 			"Lighting": "Освещение"
+		},
+		"age_one": "{{count}} год",
+		"age_few": "{{count}} года",
+		"age_many": "{{count}} лет",
+		"age_other": "{{count}} года",
+		"factBorn": "Дата рождения",
+		"factDied": "Дата смерти",
+		"factPlace": "Место рождения",
+		"stats": {
+			"films_one": "{{count}} фильм",
+			"films_few": "{{count}} фильма",
+			"films_many": "{{count}} фильмов",
+			"films_other": "{{count}} фильма",
+			"tv_one": "{{count}} сериал",
+			"tv_few": "{{count}} сериала",
+			"tv_many": "{{count}} сериалов",
+			"tv_other": "{{count}} сериала",
+			"library": "{{count}} в библиотеке"
+		},
+		"showMore": "Ещё",
+		"showLess": "Свернуть",
+		"filters": {
+			"kind": "Тип",
+			"kinds": {
+				"all": "Все",
+				"films": "Фильмы",
+				"tv": "Сериалы"
+			},
+			"role": "Роль",
+			"roles": {
+				"all": "Все роли",
+				"cast": "Актёр",
+				"crew": "За кадром"
+			},
+			"sort": "Сортировка",
+			"sorts": {
+				"known": "Сначала известные",
+				"new": "Сначала новые",
+				"old": "Сначала старые",
+				"rating": "По рейтингу"
+			},
+			"library": "Только скачанные",
+			"guests": "Ток-шоу и в роли себя ({{count}})",
+			"emptyTitle": "Ничего не подходит",
+			"emptyDescription": "Смягчите фильтры, чтобы увидеть остальные работы.",
+			"reset": "Сбросить фильтры",
+			"showMore": "Показать ещё {{count}}"
+		},
+		"jobs": {
+			"Director": "Режиссёр",
+			"Creator": "Создатель",
+			"Writer": "Сценарист",
+			"Screenplay": "Сценарист",
+			"Producer": "Продюсер",
+			"Executive Producer": "Исполнительный продюсер",
+			"Director of Photography": "Оператор",
+			"Original Music Composer": "Композитор",
+			"Editor": "Монтажёр"
 		}
 	},
 	"transfers": {

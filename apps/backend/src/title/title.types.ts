@@ -57,7 +57,6 @@ export type TitleSeason = {
 	poster: string | null;
 	year: number | null;
 	episodes: number | null;
-	overview: string | null;
 };
 
 export type TitleSimilarItem = {

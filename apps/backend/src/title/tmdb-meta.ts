@@ -79,7 +79,6 @@ type TmdbTvSeason = {
 	name?: string;
 	poster_path?: string | null;
 	episode_count?: number;
-	overview?: string;
 };
 
 type TmdbTvDetails = {
@@ -279,7 +278,6 @@ export function parseSeasonList(
 								season.episode_count != null && season.episode_count > 0
 									? season.episode_count
 									: null,
-							overview: season.overview?.trim() || null,
 						},
 					],
 		)

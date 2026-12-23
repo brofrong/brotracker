@@ -202,7 +202,6 @@ describe("parseSeasonList", () => {
 				air_date: "2009-03-08",
 				episode_count: 13,
 				poster_path: "/s2.jpg",
-				overview: " Второй ",
 			},
 			{ season_number: 1, name: "Сезон 1", air_date: null, episode_count: 0 },
 			{ name: "no number" },
@@ -215,13 +214,11 @@ describe("parseSeasonList", () => {
 			poster: null,
 			year: null,
 			episodes: null,
-			overview: null,
 		});
 		expect(result[1]).toMatchObject({
 			year: 2009,
 			episodes: 13,
 			poster: "https://image.tmdb.org/t/p/w500/s2.jpg",
-			overview: "Второй",
 		});
 	});
 });

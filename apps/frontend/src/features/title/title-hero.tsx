@@ -8,6 +8,12 @@ import { Button } from "@astryxdesign/core/Button";
 import { Center } from "@astryxdesign/core/Center";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
+import { Link } from "@astryxdesign/core/Link";
+import {
+	MetadataList,
+	MetadataListItem,
+} from "@astryxdesign/core/MetadataList";
+import { Section } from "@astryxdesign/core/Section";
 import {
 	SegmentedControl,
 	SegmentedControlItem,
@@ -15,23 +21,28 @@ import {
 import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
+import { MediaTheme } from "@astryxdesign/core/theme";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ImageOff, Star } from "lucide-react";
+import { Download, ImageOff, Star } from "lucide-react";
 import { type SVGProps, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AppLocale } from "#/shared/i18n/locale";
 import { useLocale } from "#/shared/i18n/locale-provider";
 import type { Translate } from "#/shared/i18n/translate";
+import type { LibraryStatus } from "#/shared/lib/title-library";
 import { trpc } from "#/shared/lib/trpc";
+import { personHref } from "#/shared/ui/app-links";
+import { LibraryBadge } from "#/shared/ui/library-badge";
 
 import { WaitButton } from "./wait-button";
 import { showsWatchPanel, type TitleWatchState } from "./wait-state";
 
 const MOBILE_POSTER_WIDTH = 96;
-const DESKTOP_POSTER_WIDTH = 208;
-const OVERVIEW_CLAMP_LINES = 3;
+const DESKTOP_POSTER_WIDTH = 256;
+const OVERVIEW_CLAMP_LINES = 4;
+const OVERVIEW_MAX_WIDTH = 760;
 
 function formatRuntime(minutes: number, t: Translate): string {
 	if (minutes < 60) {
@@ -190,6 +201,7 @@ function TitleWatchPanel({
 		},
 	});
 
+	const progressLabel = episodeProgressLabel(watch, t);
 	const segmentValue =
 		watch?.watch === "paused"
 			? "paused"
@@ -199,7 +211,16 @@ function TitleWatchPanel({
 
 	return (
 		<VStack gap={2} width="100%">
-			<Heading level={2}>{t("watch.heading")}</Heading>
+			<HStack gap={3} vAlign="center" wrap="wrap">
+				<Heading level={2}>{t("watch.heading")}</Heading>
+				<HStack gap={1} vAlign="center">
+					<StatusDot
+						label={progressLabel}
+						variant={episodeProgressVariant(watch)}
+					/>
+					<Text type="supporting">{progressLabel}</Text>
+				</HStack>
+			</HStack>
 			<HStack gap={3} vAlign="center" wrap="wrap">
 				{segmentValue === "off" ? (
 					<Button
@@ -262,6 +283,8 @@ function TitleWatchPanel({
 	);
 }
 
+type CrewMember = { id?: number; name: string; job: string };
+
 export type TitleHeroProps = {
 	titleId: string;
 	titleName: string;
@@ -271,272 +294,468 @@ export type TitleHeroProps = {
 		backdrop: string | null;
 		overview: string | null;
 		year: number | null;
+		lastAirYear: number | null;
 		genres: string[];
 		runtimeMinutes: number | null;
 		status: string | null;
 		seasons: number | null;
 		originalName: string | null;
 		alternativeNames: string[];
+		crew: CrewMember[];
+		facts?: {
+			tagline: string | null;
+			countries: string[];
+			networks: string[];
+			releaseDate: string | null;
+			episodes: number | null;
+		};
 	};
-	crewGroups: Array<{ job: string; names: string[] }>;
 	ratings: Array<{
 		source: string;
 		status: string;
 		value?: number;
 		voteCount?: number | null;
 	}>;
-	hasRatings: boolean;
 	watch: TitleWatchView | null;
+	/** Whether the Title is already in the downloads. */
+	libraryStatus: LibraryStatus | undefined;
+	/** The tracker release behind a Title without TMDB metadata. */
+	release: { title: string; topicUrl: string | null } | null;
 	/** «Жду» is offered only for TMDB titles with full metadata (see canWaitFor). */
 	canWait: boolean;
 	onOpenPoster: () => void;
+	onOpenTorrents: () => void;
 };
+
+/** "2008–2013" for a finished series, "1989 – …" for a running one. */
+function yearsLabel(
+	facet: "films" | "tv" | null,
+	meta: TitleHeroProps["meta"],
+): string | null {
+	if (meta.year === null) {
+		return null;
+	}
+	if (facet !== "tv") {
+		return String(meta.year);
+	}
+	const isFinished = meta.status === "Ended" || meta.status === "Canceled";
+	if (!isFinished) {
+		return `${meta.year} – …`;
+	}
+	return meta.lastAirYear !== null && meta.lastAirYear !== meta.year
+		? `${meta.year}–${meta.lastAirYear}`
+		: String(meta.year);
+}
+
+function countryNames(codes: string[], bcp47: string): string {
+	const names = new Intl.DisplayNames([bcp47], { type: "region" });
+	return codes
+		.map((code) => {
+			try {
+				return names.of(code) ?? code;
+			} catch {
+				return code;
+			}
+		})
+		.join(", ");
+}
+
+function CrewLinks({ members }: { members: CrewMember[] }) {
+	return members.map((member, index) => (
+		<Text key={`${member.id ?? ""}${member.name}`} type="inherit">
+			{index > 0 ? ", " : ""}
+			{member.id != null ? (
+				<Link color="primary" hasUnderline href={personHref(member.id)}>
+					{member.name}
+				</Link>
+			) : (
+				member.name
+			)}
+		</Text>
+	));
+}
+
+function TitleFactsList({
+	facet,
+	meta,
+}: Pick<TitleHeroProps, "facet" | "meta">) {
+	const { t } = useTranslation("title");
+	const { bcp47 } = useLocale();
+	const { isMobile } = useAppShellMobile();
+	const { facts } = meta;
+
+	const crew = new Map<string, CrewMember[]>();
+	for (const member of meta.crew) {
+		const job = t(`detail.crewJobs.${member.job}`, {
+			defaultValue: member.job,
+		});
+		const members = crew.get(job) ?? [];
+		if (!members.some((known) => known.name === member.name)) {
+			members.push(member);
+		}
+		crew.set(job, members);
+	}
+
+	const plain: Array<[string, string | null]> = [
+		[
+			t(facet === "tv" ? "facts.firstAired" : "facts.released"),
+			facts?.releaseDate
+				? new Date(`${facts.releaseDate}T00:00:00`).toLocaleDateString(bcp47, {
+						day: "numeric",
+						month: "long",
+						year: "numeric",
+					})
+				: null,
+		],
+		[
+			t("facts.country"),
+			facts && facts.countries.length > 0
+				? countryNames(facts.countries, bcp47)
+				: null,
+		],
+		[t("facts.network"), facts?.networks.join(", ") || null],
+		[t("detail.alsoKnownAs"), meta.alternativeNames.join(" · ") || null],
+	];
+	const filled = plain.filter((fact): fact is [string, string] => !!fact[1]);
+	if (crew.size === 0 && filled.length === 0) {
+		return null;
+	}
+
+	return (
+		<MetadataList
+			columns={isMobile ? "single" : "multi"}
+			label={{ position: isMobile ? "start" : "top" }}
+		>
+			{[
+				...[...crew.entries()].map(([job, members]) => (
+					<MetadataListItem key={job} label={job}>
+						<Text>
+							<CrewLinks members={members} />
+						</Text>
+					</MetadataListItem>
+				)),
+				...filled.map(([label, value]) => (
+					<MetadataListItem key={label} label={label}>
+						{value}
+					</MetadataListItem>
+				)),
+			]}
+		</MetadataList>
+	);
+}
+
+function TitleRatings({ ratings }: Pick<TitleHeroProps, "ratings">) {
+	const { t } = useTranslation("title");
+	const { t: tCommon } = useTranslation("common");
+	const { locale, bcp47 } = useLocale();
+
+	return ratings.map((rating) => {
+		if (rating.status !== "ok" || rating.value == null) {
+			return null;
+		}
+		const source = t(`detail.ratingSources.${rating.source}`, {
+			defaultValue: rating.source,
+		});
+		return (
+			<HStack key={rating.source} gap={2} vAlign="center">
+				<HStack gap={1} vAlign="center">
+					<Icon
+						color={ratingColor(rating.value)}
+						icon={FilledStarIcon}
+						size="sm"
+					/>
+					<Text
+						className={ratingTextClass(rating.value)}
+						hasTabularNumbers
+						size="2xl"
+						weight="bold"
+					>
+						{rating.value.toFixed(1)}
+					</Text>
+				</HStack>
+				<Text type="supporting">
+					{rating.voteCount != null
+						? t("detail.ratingWithVotes", {
+								source,
+								count: rating.voteCount.toLocaleString(bcp47),
+								votesWord: votesWord(rating.voteCount, locale, tCommon),
+							})
+						: source}
+				</Text>
+			</HStack>
+		);
+	});
+}
+
+function Overview({ text }: { text: string }) {
+	const { t } = useTranslation("title");
+	const { isMobile } = useAppShellMobile();
+	const [isExpanded, setIsExpanded] = useState(false);
+	const isLong = text.length > (isMobile ? 180 : 420);
+
+	return (
+		<VStack gap={1} hAlign="start" maxWidth={OVERVIEW_MAX_WIDTH}>
+			<Text
+				hasTruncateTooltip={false}
+				maxLines={isLong && !isExpanded ? OVERVIEW_CLAMP_LINES : 0}
+				type="body"
+			>
+				{text}
+			</Text>
+			{isLong ? (
+				<Button
+					aria-expanded={isExpanded}
+					label={isExpanded ? t("detail.showLess") : t("detail.showMore")}
+					onClick={() => setIsExpanded((expanded) => !expanded)}
+					size="sm"
+					variant="ghost"
+				/>
+			) : null}
+		</VStack>
+	);
+}
 
 export function TitleHero({
 	titleId,
 	titleName,
 	facet,
 	meta,
-	crewGroups,
 	ratings,
-	hasRatings,
 	watch,
+	libraryStatus,
+	release,
 	canWait,
 	onOpenPoster,
+	onOpenTorrents,
 }: TitleHeroProps) {
 	const { t } = useTranslation("title");
 	const { t: tCommon } = useTranslation("common");
-	const { locale, bcp47 } = useLocale();
 	const { isMobile } = useAppShellMobile();
-	const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
-	const progressLabel = episodeProgressLabel(watch, t);
 
 	const showOriginalName =
 		meta.originalName != null &&
 		meta.originalName.trim().length > 0 &&
 		meta.originalName.toLowerCase() !== titleName.toLowerCase();
-	const showAlsoKnownAs = meta.alternativeNames.length > 0;
 
-	const poster = (width: number) => (
-		<VStack className="shrink-0" width={width}>
+	const posterImage = (
+		<AspectRatio
+			className="overflow-hidden rounded-lg bg-muted shadow-lg"
+			fit="cover"
+			ratio={2 / 3}
+		>
+			{meta.poster ? (
+				<img alt={titleName} src={meta.poster} />
+			) : (
+				<Center height="100%" width="100%">
+					<Icon color="secondary" icon={ImageOff} size="lg" />
+				</Center>
+			)}
+		</AspectRatio>
+	);
+	const poster = (
+		<VStack
+			className="shrink-0"
+			width={isMobile ? MOBILE_POSTER_WIDTH : DESKTOP_POSTER_WIDTH}
+		>
 			{meta.poster ? (
 				<VStack
 					aria-label={t("detail.openPosterAria", { title: titleName })}
 					as="button"
-					className="cursor-pointer"
+					className="cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-accent"
 					onClick={onOpenPoster}
 					width="100%"
 				>
-					<AspectRatio
-						className="overflow-hidden rounded-lg shadow-md"
-						fit="cover"
-						ratio={2 / 3}
-					>
-						<img alt={titleName} src={meta.poster} />
-					</AspectRatio>
+					{posterImage}
 				</VStack>
 			) : (
-				<AspectRatio
-					className="overflow-hidden rounded-lg shadow-md"
-					fit="cover"
-					ratio={2 / 3}
-				>
-					<Center height="100%" width="100%">
-						<ImageOff aria-hidden size={48} strokeWidth={1.5} />
-					</Center>
-				</AspectRatio>
+				posterImage
 			)}
 		</VStack>
 	);
 
-	const badges = (
-		<HStack gap={2} vAlign="center" wrap="wrap">
-			{facet ? (
-				<Badge
-					label={facet === "films" ? t("detail.film") : t("detail.series")}
-					variant="teal"
+	const keyFacts = [
+		yearsLabel(facet, meta),
+		facet === "films" && meta.runtimeMinutes != null
+			? formatRuntime(meta.runtimeMinutes, tCommon)
+			: null,
+		facet === "tv" && meta.seasons != null
+			? t("detail.seasonsCount", { count: meta.seasons })
+			: null,
+		facet === "tv" && meta.facts?.episodes != null
+			? t("seasons.episodes", { count: meta.facts.episodes })
+			: null,
+		facet === "tv" && meta.status
+			? t(`status.${meta.status}`, { defaultValue: meta.status })
+			: null,
+	].filter((fact) => fact !== null);
+
+	const heading = (
+		<VStack gap={1}>
+			<Heading
+				level={1}
+				textWrap="balance"
+				type={isMobile ? undefined : "display-2"}
+			>
+				{titleName}
+			</Heading>
+			{showOriginalName ? (
+				<Text color="secondary" type={isMobile ? "body" : "large"}>
+					{meta.originalName}
+				</Text>
+			) : null}
+		</VStack>
+	);
+
+	const summary = (
+		<VStack gap={2}>
+			<HStack gap={2} vAlign="center" wrap="wrap">
+				{facet ? (
+					<Badge
+						label={facet === "films" ? t("detail.film") : t("detail.series")}
+						variant="teal"
+					/>
+				) : null}
+				{libraryStatus ? <LibraryBadge status={libraryStatus} /> : null}
+				{keyFacts.length > 0 ? (
+					<Text hasTabularNumbers>{keyFacts.join(" · ")}</Text>
+				) : null}
+			</HStack>
+			{meta.genres.length > 0 ? (
+				<Text type="supporting">{meta.genres.join(" · ")}</Text>
+			) : null}
+		</VStack>
+	);
+
+	const actions = (
+		<HStack gap={2} vAlign="start" wrap="wrap">
+			{canWait ? (
+				<WaitButton isFullWidth={isMobile} titleId={titleId} watch={watch} />
+			) : null}
+			<Button
+				icon={<Icon icon={Download} size="sm" />}
+				label={t("detail.toTorrents")}
+				onClick={onOpenTorrents}
+				variant="secondary"
+				width={isMobile ? "100%" : undefined}
+			/>
+			{release?.topicUrl ? (
+				<Button
+					href={release.topicUrl}
+					icon={<Icon icon="externalLink" size="sm" />}
+					label={t("torrents.onTracker")}
+					rel="noopener noreferrer"
+					target="_blank"
+					variant="secondary"
 				/>
 			) : null}
-			{meta.year != null ? <Text type="supporting">{meta.year}</Text> : null}
-			{facet === "films" && meta.runtimeMinutes != null ? (
-				<Text type="supporting">
-					{formatRuntime(meta.runtimeMinutes, tCommon)}
-				</Text>
-			) : null}
-			{facet === "tv" && meta.status ? (
-				<Text type="supporting">{meta.status}</Text>
-			) : null}
-			{facet === "tv" && meta.seasons != null ? (
-				<Text type="supporting">
-					{t("detail.seasonsCount", { count: meta.seasons })}
-				</Text>
-			) : null}
-			{facet === "tv" ? (
-				<HStack gap={1} vAlign="center">
-					<StatusDot
-						label={progressLabel}
-						variant={episodeProgressVariant(watch)}
-					/>
-					<Text type="supporting">{progressLabel}</Text>
-				</HStack>
+			{release && meta.year !== null ? (
+				<Button
+					href={`/title?q=${encodeURIComponent(titleName)}`}
+					icon={<Icon icon="search" size="sm" />}
+					label={t("detail.findInCatalog")}
+					variant="secondary"
+				/>
 			) : null}
 		</HStack>
 	);
 
-	const namesBlock =
-		showOriginalName || showAlsoKnownAs ? (
-			<VStack gap={0.5}>
-				{showOriginalName ? (
-					<Text type="supporting">
-						{t("detail.originalName")}: {meta.originalName}
-					</Text>
-				) : null}
-				{showAlsoKnownAs ? (
-					<Text type="supporting">
-						{t("detail.alsoKnownAs")}: {meta.alternativeNames.join(" · ")}
-					</Text>
-				) : null}
-			</VStack>
-		) : null;
-
-	const genresText =
-		meta.genres.length > 0 ? (
-			<Text type="supporting">{meta.genres.join(" · ")}</Text>
-		) : null;
-
-	const crewBlock =
-		crewGroups.length > 0 ? (
-			<VStack gap={1}>
-				<Text type="supporting">{t("detail.crewHeading")}</Text>
-				{crewGroups.map((group) => (
-					<Text key={group.job} type="body">
-						<Text color="secondary" type="inherit">
-							{group.job}:{" "}
-						</Text>
-						{group.names.join(", ")}
-					</Text>
-				))}
-			</VStack>
-		) : null;
-
-	const ratingsBlock = hasRatings ? (
-		<HStack gap={5} wrap="wrap">
-			{ratings.map((rating) =>
-				rating.status === "ok" && rating.value != null ? (
-					<VStack gap={0.5} key={rating.source}>
-						<HStack gap={1} vAlign="center">
-							<Icon
-								color={ratingColor(rating.value)}
-								icon={FilledStarIcon}
-								size="sm"
-							/>
-							<Text
-								className={ratingTextClass(rating.value)}
-								hasTabularNumbers
-								size="2xl"
-								weight="bold"
-							>
-								{rating.value.toFixed(1)}
-							</Text>
-						</HStack>
-						<Text type="supporting">
-							{rating.voteCount != null
-								? t("detail.ratingWithVotes", {
-										source: t(`detail.ratingSources.${rating.source}`, {
-											defaultValue: rating.source,
-										}),
-										count: rating.voteCount.toLocaleString(bcp47),
-										votesWord: votesWord(rating.voteCount, locale, tCommon),
-									})
-								: t(`detail.ratingSources.${rating.source}`, {
-										defaultValue: rating.source,
-									})}
-						</Text>
-					</VStack>
-				) : null,
-			)}
-		</HStack>
-	) : null;
-
-	const watchBlock = showsWatchPanel(facet, watch) ? (
-		<TitleWatchPanel titleId={titleId} watch={watch} />
-	) : null;
-
-	const waitBlock = canWait ? (
-		<WaitButton isFullWidth={isMobile} titleId={titleId} watch={watch} />
-	) : null;
-
-	if (isMobile) {
-		return (
-			<VStack gap={3} width="100%">
-				<HStack gap={3} vAlign="end" wrap="nowrap" width="100%">
-					{poster(MOBILE_POSTER_WIDTH)}
-					<StackItem className="min-w-0" size="fill">
-						<VStack gap={1}>
-							<Heading level={1}>{titleName}</Heading>
-							{badges}
-							{genresText}
-						</VStack>
-					</StackItem>
+	const details = (
+		<>
+			{ratings.some((rating) => rating.status === "ok") ? (
+				<HStack gap={5} vAlign="center" wrap="wrap">
+					<TitleRatings ratings={ratings} />
 				</HStack>
+			) : null}
+			{actions}
+			{meta.facts?.tagline ? (
+				<Text color="secondary" type="large">
+					{meta.facts.tagline}
+				</Text>
+			) : null}
+			{meta.overview ? <Overview text={meta.overview} /> : null}
+			{release ? (
+				<Text color="secondary" wordBreak="break-word">
+					{release.title}
+				</Text>
+			) : null}
+			<TitleFactsList facet={facet} meta={meta} />
+			{showsWatchPanel(facet, watch) ? (
+				<TitleWatchPanel titleId={titleId} watch={watch} />
+			) : null}
+		</>
+	);
 
-				{namesBlock}
+	const content = isMobile ? (
+		<VStack
+			className={meta.backdrop ? "relative pt-32" : "relative"}
+			gap={4}
+			padding={4}
+			width="100%"
+		>
+			<HStack gap={3} vAlign="end" width="100%" wrap="nowrap">
+				{poster}
+				<StackItem className="min-w-0" size="fill">
+					{heading}
+				</StackItem>
+			</HStack>
+			{summary}
+			{details}
+		</VStack>
+	) : (
+		<HStack
+			className="relative"
+			gap={6}
+			padding={6}
+			vAlign="start"
+			width="100%"
+			wrap="nowrap"
+		>
+			{poster}
+			<StackItem className="min-w-0" size="fill">
+				<VStack gap={4} width="100%">
+					{heading}
+					{summary}
+					{details}
+				</VStack>
+			</StackItem>
+		</HStack>
+	);
 
-				{waitBlock}
-
-				{ratingsBlock}
-
-				{meta.overview ? (
-					<VStack gap={1}>
-						<Text
-							maxLines={isOverviewExpanded ? 0 : OVERVIEW_CLAMP_LINES}
-							type="body"
-						>
-							{meta.overview}
-						</Text>
-						<Button
-							aria-expanded={isOverviewExpanded}
-							label={
-								isOverviewExpanded ? t("detail.showLess") : t("detail.showMore")
-							}
-							onClick={() => setIsOverviewExpanded((expanded) => !expanded)}
-							size="sm"
-							variant="ghost"
-						/>
-					</VStack>
-				) : null}
-
-				{crewBlock}
-
-				{watchBlock}
-			</VStack>
+	if (!meta.backdrop) {
+		return (
+			<Section className="overflow-hidden rounded-xl" padding={0}>
+				{content}
+			</Section>
 		);
 	}
 
 	return (
-		<HStack gap={6} vAlign="center" wrap="nowrap" width="100%">
-			{poster(DESKTOP_POSTER_WIDTH)}
-
-			<StackItem className="min-w-0" size="fill">
-				<VStack gap={3} width="100%">
-					<VStack gap={1}>
-						<Heading level={1}>{titleName}</Heading>
-						{badges}
-						{namesBlock}
-						{genresText}
-					</VStack>
-
-					{waitBlock}
-
-					{meta.overview ? <Text type="body">{meta.overview}</Text> : null}
-
-					{crewBlock}
-
-					{ratingsBlock}
-
-					{watchBlock}
-				</VStack>
-			</StackItem>
-		</HStack>
+		<MediaTheme mode="dark">
+			<Section
+				className="relative isolate overflow-hidden rounded-xl bg-body text-primary"
+				padding={0}
+			>
+				<img
+					alt=""
+					className={`absolute inset-x-0 top-0 w-full object-cover ${
+						isMobile ? "h-72 object-center" : "h-full object-top"
+					}`}
+					src={meta.backdrop}
+				/>
+				<VStack
+					aria-hidden
+					className={`absolute inset-x-0 top-0 bg-linear-to-t from-body ${
+						isMobile ? "h-72 via-body/50 to-transparent" : "h-full to-body/30"
+					}`}
+				/>
+				{isMobile ? null : (
+					<VStack
+						aria-hidden
+						className="absolute inset-0 bg-linear-to-r from-body via-body/80 to-transparent"
+					/>
+				)}
+				{content}
+			</Section>
+		</MediaTheme>
 	);
 }

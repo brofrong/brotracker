@@ -371,24 +371,20 @@
 			"loadFailed": "Failed to load",
 			"metaDegradedTitle": "Metadata unavailable",
 			"metaDegradedDescription": "TMDB is temporarily unavailable. The card is open; metadata will appear later.",
-			"metaEmptyTitle": "Empty card",
-			"metaEmptyDescription": "This card is not linked to TMDB yet.",
+			"metaEmptyTitle": "No TMDB data",
+			"metaEmptyDescription": "This is a tracker release that is not linked to TMDB. Find the film or series in the catalog to see its description, cast and connections.",
 			"openPosterAria": "Open poster: {{title}}",
 			"film": "Movie",
 			"series": "TV series",
-			"originalName": "Original title",
 			"alsoKnownAs": "Also known as",
 			"showMore": "More",
 			"showLess": "Less",
 			"seasonsCount": "Seasons: {{count}}",
 			"episodeProgressUnknown": "Episode progress unknown",
 			"episodeProgress": "Episodes: {{have}} of {{total}}",
-			"crewHeading": "Crew",
-			"crewLine": "{{job}}: {{names}}",
 			"ratingWithVotes": "{{source}} · {{count}} {{votesWord}}",
 			"castHeading": "Cast",
 			"castCarouselAria": "Cast",
-			"openPersonAria": "Open filmography: {{name}}",
 			"similarHeading": "Similar",
 			"similarCarouselAria": "Similar titles",
 			"crewJobs": {
@@ -402,7 +398,9 @@
 				"tmdb": "TMDB",
 				"imdb": "IMDb",
 				"kinopoisk": "Kinopoisk"
-			}
+			},
+			"toTorrents": "To releases",
+			"findInCatalog": "Find in catalog"
 		},
 		"torrents": {
 			"heading": "Torrents",
@@ -456,16 +454,59 @@
 				"hdr": "HDR",
 				"voice": "Russian voice"
 			}
+		},
+		"facts": {
+			"released": "Released",
+			"firstAired": "First aired",
+			"country": "Country",
+			"network": "Network"
+		},
+		"status": {
+			"Ended": "ended",
+			"Canceled": "canceled",
+			"Returning Series": "returning",
+			"In Production": "in production",
+			"Planned": "planned",
+			"Pilot": "pilot"
+		},
+		"seasons": {
+			"heading": "Seasons",
+			"specials": "Specials",
+			"episodes_one": "{{count}} episode",
+			"episodes_other": "{{count}} episodes",
+			"held": "{{have}} of {{total}}",
+			"heldCount": "{{have}} of {{total}} downloaded"
+		},
+		"library": {
+			"downloaded": "Downloaded",
+			"downloading": "Downloading"
+		},
+		"related": {
+			"heading": "Connections",
+			"viewLabel": "Connections view",
+			"viewGraph": "Graph",
+			"viewList": "List",
+			"franchise": "Franchise",
+			"seasons": "Seasons",
+			"people": "Shared cast and authors",
+			"recommendations": "Similar",
+			"part": "Part {{n}}",
+			"current": "{{meta}} · you are here",
+			"with": "shared: {{names}}",
+			"roles": {
+				"director": "Director",
+				"creator": "Creator",
+				"actor": "Actor"
+			},
+			"showMore": "{{count}} more",
+			"showLess": "Show less",
+			"loadFailed": "Could not load the franchise and shared cast.",
+			"retry": "Retry"
 		}
 	},
 	"person": {
 		"loadFailed": "Failed to load",
-		"biographyHeading": "Biography",
-		"born": "Born: {{date}}",
-		"bornDied": "{{born}} — {{died}}",
-		"placeOfBirth": "Place of birth: {{place}}",
 		"filmographyHeading": "Filmography",
-		"filmographyCarouselAria": "Filmography",
 		"filmographyEmptyTitle": "No known works",
 		"filmographyEmptyDescription": "This person has no titles linked to TMDB yet.",
 		"departments": {
@@ -481,6 +522,58 @@
 			"Crew": "Crew",
 			"Costume & Make-Up": "Costume & Make-Up",
 			"Lighting": "Lighting"
+		},
+		"age_one": "{{count}} year old",
+		"age_other": "{{count}} years old",
+		"factBorn": "Born",
+		"factDied": "Died",
+		"factPlace": "Place of birth",
+		"stats": {
+			"films_one": "{{count}} film",
+			"films_other": "{{count}} films",
+			"tv_one": "{{count}} series",
+			"tv_other": "{{count}} series",
+			"library": "{{count}} in library"
+		},
+		"showMore": "More",
+		"showLess": "Show less",
+		"filters": {
+			"kind": "Type",
+			"kinds": {
+				"all": "All",
+				"films": "Films",
+				"tv": "Series"
+			},
+			"role": "Role",
+			"roles": {
+				"all": "All roles",
+				"cast": "Cast",
+				"crew": "Crew"
+			},
+			"sort": "Sort",
+			"sorts": {
+				"known": "Best known first",
+				"new": "Newest first",
+				"old": "Oldest first",
+				"rating": "By rating"
+			},
+			"library": "Downloaded only",
+			"guests": "Talk shows and as themselves ({{count}})",
+			"emptyTitle": "Nothing matches",
+			"emptyDescription": "Loosen the filters to see the rest.",
+			"reset": "Reset filters",
+			"showMore": "Show {{count}} more"
+		},
+		"jobs": {
+			"Director": "Director",
+			"Creator": "Creator",
+			"Writer": "Writer",
+			"Screenplay": "Writer",
+			"Producer": "Producer",
+			"Executive Producer": "Executive producer",
+			"Director of Photography": "Cinematographer",
+			"Original Music Composer": "Composer",
+			"Editor": "Editor"
 		}
 	},
 	"transfers": {
