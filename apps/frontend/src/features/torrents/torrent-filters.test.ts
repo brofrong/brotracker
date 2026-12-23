@@ -21,7 +21,6 @@ function torrent(patch: Partial<FilterableTorrent> = {}): FilterableTorrent {
 		name: "Some.Movie",
 		stateKind: "downloading",
 		folderPresetId: null,
-		tracker: null,
 		...patch,
 	};
 }
@@ -30,7 +29,6 @@ const NO_FILTERS: TorrentFilters = {
 	bucket: "all",
 	search: "",
 	presetId: null,
-	tracker: null,
 };
 
 describe("bucketOf", () => {
@@ -90,24 +88,14 @@ describe("applyFilters", () => {
 	const manual = torrent({ name: "Manual", folderPresetId: "films" });
 	const rutracker = torrent({
 		name: "Ru",
-		tracker: "rutracker",
 		stateKind: "seeding",
 		folderPresetId: "tv",
 	});
-	const kinozal = torrent({ name: "Kino", tracker: "kinozal" });
+	const kinozal = torrent({ name: "Kino" });
 	const list = [manual, rutracker, kinozal];
 
 	test("returns everything without filters", () => {
 		expect(applyFilters(list, NO_FILTERS)).toEqual(list);
-	});
-
-	test('tracker "manual" matches torrents without a tracker', () => {
-		expect(applyFilters(list, { ...NO_FILTERS, tracker: "manual" })).toEqual([
-			manual,
-		]);
-		expect(applyFilters(list, { ...NO_FILTERS, tracker: "kinozal" })).toEqual([
-			kinozal,
-		]);
 	});
 
 	test("filters by bucket, preset and search together", () => {

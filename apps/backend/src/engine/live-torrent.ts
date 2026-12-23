@@ -1,22 +1,6 @@
-import { parseTorrentId } from "@brotracker/rutracker-ts/tracker/torrent-id";
-
 import { deriveStateKind, mibpsToBytes, STATE_LABELS } from "./engine-state";
 import type { LiveTorrent, TorrentMeta } from "./engine.types";
 import type { RqbitTorrentDetails } from "./rqbit.types";
-
-/** The tracker a topic link points at; `null` without a link or for trackers the UI has no badge for. */
-function trackerOf(topicId: string | null): LiveTorrent["tracker"] {
-	if (topicId === null) {
-		return null;
-	}
-	try {
-		const { source } = parseTorrentId(topicId);
-		return source === "rutor" ? null : source;
-	} catch {
-		// An unparseable id must not break the whole list.
-		return null;
-	}
-}
 
 /**
  * Maps a rqbit torrent (details + stats) to our API's `LiveTorrent` shape.
@@ -58,6 +42,5 @@ export function toLiveTorrent(
 		topicId: meta?.topicId ?? null,
 		error: stats?.error ?? null,
 		folderPresetId: meta?.folderPresetId ?? null,
-		tracker: trackerOf(meta?.topicId ?? null),
 	};
 }

@@ -20,13 +20,13 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 	);
 }
 
-/** Order, folder and tracker of the phone's list: what the table keeps in its header. */
+/** Order and folder of the phone's list: what the table keeps in its header. */
 export function PhoneFiltersSheet({
 	isOpen,
 	onOpenChange,
 	sort,
 	onSortChange,
-	filters,
+	presetChips,
 	resultCount,
 	onReset,
 }: {
@@ -35,7 +35,7 @@ export function PhoneFiltersSheet({
 	sort: TorrentSort;
 	onSortChange: (sort: TorrentSort) => void;
 	/** Chip rows shared with the detailed view. */
-	filters: { label: string; chips: ReactNode }[];
+	presetChips: ReactNode;
 	/** Torrents left in the list with these filters. */
 	resultCount: number;
 	onReset: () => void;
@@ -63,11 +63,7 @@ export function PhoneFiltersSheet({
 						value={sort}
 					/>
 				</Group>
-				{filters.map(({ label, chips }) => (
-					<Group key={label} label={label}>
-						{chips}
-					</Group>
-				))}
+				<Group label={t("filters.presetLabel")}>{presetChips}</Group>
 				<HStack gap={2} width="100%" wrap="nowrap">
 					<Button label={t("phone.reset")} onClick={onReset} variant="ghost" />
 					<StackItem size="fill">

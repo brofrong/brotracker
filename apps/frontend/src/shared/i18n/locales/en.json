@@ -345,7 +345,7 @@
 		},
 		"sectionHints": {
 			"profile": "Account and sign out",
-			"appearance": "Theme and language",
+			"appearance": "Theme, color and language",
 			"trackers": "Where to search for releases",
 			"metadata": "Descriptions and posters from TMDB",
 			"downloads": "Folders and speed",
@@ -946,14 +946,7 @@
 		"filters": {
 			"label": "Filter by status",
 			"presetLabel": "Filter by folder",
-			"allPresets": "All folders",
-			"trackerLabel": "Filter by tracker",
-			"trackers": {
-				"all": "All",
-				"rutracker": "RuTracker",
-				"kinozal": "Kinozal",
-				"manual": "Manual"
-			}
+			"allPresets": "All folders"
 		},
 		"summary": {
 			"count_one": "{{count}} torrent",

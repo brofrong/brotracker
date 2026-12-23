@@ -53,6 +53,23 @@ export function traffic(
 		: { downloadedBytes, uploadedBytes };
 }
 
+/**
+ * Traffic along a run of readings. After a counter reset only the step across it
+ * is lost, not the whole period.
+ */
+function trafficAcross(readings: Counters[]): Counters | null {
+	const steps = readings
+		.slice(1)
+		.map((reading, index) => traffic(readings[index], reading))
+		.filter((step) => step !== null);
+	return steps.length > 0
+		? steps.reduce((sum, step) => ({
+				downloadedBytes: sum.downloadedBytes + step.downloadedBytes,
+				uploadedBytes: sum.uploadedBytes + step.uploadedBytes,
+			}))
+		: null;
+}
+
 function toSpeedRange(totals: SpeedTotals | undefined): SpeedRange | null {
 	if (
 		!totals ||
@@ -223,8 +240,7 @@ export function createStats(deps: StatsDeps) {
 				);
 				const first = inside[0];
 				const last = inside.at(-1);
-				const moved =
-					first !== last ? traffic(first?.counters, last?.counters) : null;
+				const moved = trafficAcross(inside.map(({ counters }) => counters));
 				const speed = speeds.get(range.start);
 				return {
 					...range,
@@ -240,10 +256,7 @@ export function createStats(deps: StatsDeps) {
 				};
 			});
 
-			const total =
-				known.length > 1
-					? traffic(known[0]?.counters, known.at(-1)?.counters)
-					: null;
+			const total = trafficAcross(known.map(({ counters }) => counters));
 			const assigned = buckets.reduce<Counters>(
 				(sum, bucket) => ({
 					downloadedBytes: sum.downloadedBytes + (bucket.downloadedBytes ?? 0),

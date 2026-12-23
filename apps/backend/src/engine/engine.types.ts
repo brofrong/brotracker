@@ -35,7 +35,6 @@ export type LiveTorrent = {
 	topicId: string | null;
 	error: string | null;
 	folderPresetId: string | null;
-	tracker: "rutracker" | "kinozal" | null;
 };
 
 /** Thrown when the rqbit engine process cannot be reached at all (down, not started, connection refused). */

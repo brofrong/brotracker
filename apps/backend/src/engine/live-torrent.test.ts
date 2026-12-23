@@ -222,7 +222,7 @@ describe("toLiveTorrent", () => {
 		expect(live.stateKind).toBe("error");
 	});
 
-	test("exposes downloaded bytes, the folder preset and the tracker", () => {
+	test("exposes downloaded bytes and the folder preset", () => {
 		const ctx = { nowMs: NOW_MS, zeroSpeedSinceMs: null };
 		const linked = toLiveTorrent(
 			detailsFixture(),
@@ -233,8 +233,6 @@ describe("toLiveTorrent", () => {
 
 		expect(linked.downloadedBytes).toBe(500);
 		expect(linked.folderPresetId).toBe("films");
-		expect(linked.tracker).toBe("rutracker");
 		expect(bare.folderPresetId).toBeNull();
-		expect(bare.tracker).toBeNull();
 	});
 });

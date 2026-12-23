@@ -400,7 +400,7 @@ export const glassTheme = {
     },
     "progress-bar-fill": {
       "variant:accent": {
-        "backgroundColor": "light-dark(#516074, #b6c8e1)"
+        "backgroundColor": "var(--color-accent)"
       },
       "variant:success": {
         "backgroundColor": "var(--color-success)"
@@ -420,7 +420,7 @@ export const glassTheme = {
     },
     "progress-bar-mark": {
       "placement:fill+variant:accent": {
-        "backgroundColor": "light-dark(#ffffff, var(--color-on-light))"
+        "backgroundColor": "var(--color-on-accent)"
       },
       "placement:fill+variant:success": {
         "backgroundColor": "var(--color-on-success)"
@@ -774,6 +774,13 @@ export const glassTheme = {
         "borderColor": "var(--glass-edge)",
         "boxShadow": "var(--glass-shine), var(--shadow-high)",
         "backgroundColor": "var(--glass-overlay)"
+      }
+    },
+    "overlay-scrim": {
+      "position:bottom": {
+        "backgroundColor": "transparent",
+        "backgroundImage": "linear-gradient(to top, color-mix(in srgb, #08080d 88%, transparent), color-mix(in srgb, #08080d 62%, transparent) 45%, transparent)",
+        "paddingTop": "var(--spacing-8)"
       }
     }
   },

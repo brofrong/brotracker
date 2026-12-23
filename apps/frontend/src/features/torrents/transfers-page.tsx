@@ -15,7 +15,7 @@ import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Clapperboard, Link2, Trash2 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLocale } from "#/shared/i18n/locale-provider";
@@ -68,9 +68,6 @@ import { loadView, saveView, type TorrentsView } from "./view-preference";
 /** `dragover` repeats while a drag is over the page; this long without one ends it. */
 const DRAG_IDLE_MS = 600;
 
-const TRACKER_CHIPS = ["all", "rutracker", "kinozal", "manual"] as const;
-type TrackerChip = (typeof TRACKER_CHIPS)[number];
-
 /** `window.localStorage`, or null where even reading the property is forbidden. */
 function browserStorage(): Storage | null {
 	try {
@@ -117,7 +114,6 @@ export function TransfersPage() {
 	const [bucketFilter, setBucketFilter] = useState<StatusBucket>("all");
 	// Kept across view switches, applied only where their chips are shown.
 	const [presetFilter, setPresetFilter] = useState("");
-	const [trackerFilter, setTrackerFilter] = useState<TrackerChip>("all");
 	const [columns, setColumns] = useState<ColumnId[]>(() =>
 		loadColumns(browserStorage()),
 	);
@@ -272,16 +268,13 @@ export function TransfersPage() {
 
 	const isDetailed = view === "detailed";
 	const presetId = hasAllFilters && presetFilter ? presetFilter : null;
-	const tracker =
-		hasAllFilters && trackerFilter !== "all" ? trackerFilter : null;
 	const filters = useMemo(
 		(): TorrentFilters => ({
 			bucket: bucketFilter,
 			search,
 			presetId,
-			tracker,
 		}),
-		[bucketFilter, search, presetId, tracker],
+		[bucketFilter, search, presetId],
 	);
 	/** Everything but the status filter: what the status chips count. */
 	const scoped = useMemo(
@@ -414,47 +407,24 @@ export function TransfersPage() {
 		setColumns(applyColumns(browserStorage(), next));
 	};
 	const isFiltered =
-		search.trim().length > 0 ||
-		bucketFilter !== "all" ||
-		presetId !== null ||
-		tracker !== null;
+		search.trim().length > 0 || bucketFilter !== "all" || presetId !== null;
 	const isHidden = isLoading || error !== null;
 
-	const filterRows = [
-		{
-			label: t("filters.presetLabel"),
-			chips: (
-				<FilterChips
-					label={t("filters.presetLabel")}
-					onChange={setPresetFilter}
-					options={[
-						{ value: "", label: t("filters.allPresets") },
-						...(downloadsQuery.data?.presets ?? []).map((preset) => ({
-							value: preset.id,
-							label: preset.name,
-						})),
-					]}
-					resetValue=""
-					value={presetFilter}
-				/>
-			),
-		},
-		{
-			label: t("filters.trackerLabel"),
-			chips: (
-				<FilterChips
-					label={t("filters.trackerLabel")}
-					onChange={setTrackerFilter}
-					options={TRACKER_CHIPS.map((item) => ({
-						value: item,
-						label: t(`filters.trackers.${item}`),
-					}))}
-					resetValue="all"
-					value={trackerFilter}
-				/>
-			),
-		},
-	];
+	const presetChips = (
+		<FilterChips
+			label={t("filters.presetLabel")}
+			onChange={setPresetFilter}
+			options={[
+				{ value: "", label: t("filters.allPresets") },
+				...(downloadsQuery.data?.presets ?? []).map((preset) => ({
+					value: preset.id,
+					label: preset.name,
+				})),
+			]}
+			resetValue=""
+			value={presetFilter}
+		/>
+	);
 
 	const stopSelecting = () => {
 		setIsSelecting(false);
@@ -512,11 +482,7 @@ export function TransfersPage() {
 	const phoneToolbar = (
 		<PhoneToolbar
 			filterCount={
-				[
-					phoneSort !== DEFAULT_SORT,
-					presetId !== null,
-					tracker !== null,
-				].filter(Boolean).length
+				[phoneSort !== DEFAULT_SORT, presetId !== null].filter(Boolean).length
 			}
 			onAdd={() => openAdd(null)}
 			onOpenFilters={() => setIsFiltersOpen(true)}
@@ -527,7 +493,7 @@ export function TransfersPage() {
 		/>
 	);
 	const toolbar = (
-		<LayoutHeader hasDivider padding={3}>
+		<LayoutHeader padding={3}>
 			<VStack gap={3}>
 				<PageHeader
 					downloadSpeed={totals.downloadSpeed}
@@ -545,9 +511,7 @@ export function TransfersPage() {
 							counts={bucketCounts}
 							onBucketChange={setBucketFilter}
 						/>
-						{filterRows.map(({ label, chips }) => (
-							<Fragment key={label}>{chips}</Fragment>
-						))}
+						{presetChips}
 						<ColumnPicker columns={columns} onChange={handleColumnsChange} />
 					</HStack>
 				) : null}
@@ -654,13 +618,12 @@ export function TransfersPage() {
 			/>
 			{isMobile ? (
 				<PhoneFiltersSheet
-					filters={filterRows}
+					presetChips={presetChips}
 					isOpen={isFiltersOpen}
 					onOpenChange={setIsFiltersOpen}
 					onReset={() => {
 						setPhoneSort(DEFAULT_SORT);
 						setPresetFilter("");
-						setTrackerFilter("all");
 					}}
 					onSortChange={setPhoneSort}
 					resultCount={visible.length}

@@ -2,6 +2,7 @@
 
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -344,15 +345,17 @@ function ReleaseTable({
 	];
 
 	return (
-		<Table
-			columns={columns}
-			data={releases}
-			density="balanced"
-			hasHover
-			idKey="torrentId"
-			plugins={{ sort: sortPlugin }}
-			textOverflow="wrap"
-		/>
+		<Card className="overflow-hidden" padding={0} width="100%">
+			<Table
+				columns={columns}
+				data={releases}
+				density="balanced"
+				hasHover
+				idKey="torrentId"
+				plugins={{ sort: sortPlugin }}
+				textOverflow="wrap"
+			/>
+		</Card>
 	);
 }
 

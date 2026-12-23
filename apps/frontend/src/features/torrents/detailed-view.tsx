@@ -1,11 +1,13 @@
 "use client";
 
 import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Link } from "@astryxdesign/core/Link";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { HStack } from "@astryxdesign/core/Stack";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import {
 	pixel,
@@ -28,6 +30,7 @@ import {
 	type ComponentPropsWithoutRef,
 	type Dispatch,
 	forwardRef,
+	type ReactNode,
 	type SetStateAction,
 	useEffect,
 	useLayoutEffect,
@@ -50,7 +53,6 @@ import {
 	transferStateLabelKey,
 } from "#/shared/lib/transfer-status";
 import type { LiveTransfer } from "#/shared/lib/trpc-subscription";
-import { TransferProgressBar } from "#/shared/ui/transfer-progress-bar";
 
 import type { LinkTitleTarget } from "./link-title-dialog";
 import { type ColumnId, visibleSelection } from "./torrent-filters";
@@ -120,10 +122,10 @@ const COLUMN_WIDTHS = {
 	name: proportional(1),
 	state: pixel(132),
 	progress: pixel(150),
-	size: pixel(96),
-	downloadSpeed: pixel(104),
-	uploadSpeed: pixel(104),
-	eta: pixel(72),
+	size: pixel(108),
+	downloadSpeed: pixel(112),
+	uploadSpeed: pixel(112),
+	eta: pixel(80),
 	addedOn: pixel(148),
 	savePath: pixel(160),
 	actions: pixel(80),
@@ -200,15 +202,50 @@ function TransferProgressCell({
 	progress: number;
 }) {
 	const pct = Math.min(100, Math.max(0, progress * 100));
-	const isComplete = pct >= 100;
 
 	return (
-		<TransferProgressBar
-			label={name}
-			value={pct}
-			valueLabel={formatProgress(progress)}
-			variant={isComplete ? "success" : "accent"}
-		/>
+		<HStack gap={2} vAlign="center" width="100%" wrap="nowrap">
+			<StackItem size="fill">
+				<ProgressBar
+					isLabelHidden
+					label={name}
+					value={pct}
+					variant={pct >= 100 ? "success" : "accent"}
+				/>
+			</StackItem>
+			<Text
+				className="w-12 shrink-0 text-end"
+				color="secondary"
+				hasTabularNumbers
+				type="supporting"
+			>
+				{formatProgress(progress)}
+			</Text>
+		</HStack>
+	);
+}
+
+/** Nothing moving reads as a dash: a column of "0 B/s" hides the live ones. */
+function SpeedCell({ speed }: { speed: number }) {
+	return (
+		<Text
+			color={speed > 0 ? "primary" : "secondary"}
+			hasTabularNumbers
+			type="body"
+		>
+			{speed > 0 ? formatSpeed(speed) : "—"}
+		</Text>
+	);
+}
+
+/** The glass sheet the table lies on, like the cards of every other page. */
+function TableCard({ children }: { children: ReactNode }) {
+	return (
+		<VStack paddingBlockEnd={3} paddingInline={3} width="100%">
+			<Card className="overflow-hidden" padding={0} width="100%">
+				{children}
+			</Card>
+		</VStack>
 	);
 }
 
@@ -349,14 +386,16 @@ export function TransfersTableSkeleton({
 	}, [t, visibleColumns]);
 
 	return (
-		<Table
-			columns={columns}
-			data={data}
-			density="compact"
-			dividers="grid"
-			idKey="id"
-			textOverflow="truncate"
-		/>
+		<TableCard>
+			<Table
+				columns={columns}
+				data={data}
+				density="balanced"
+				dividers="rows"
+				idKey="id"
+				textOverflow="truncate"
+			/>
+		</TableCard>
 	);
 }
 
@@ -482,7 +521,7 @@ export function DetailedView({
 
 	const renderSortIcon = (key: SortKey) => {
 		if (sortKey !== key) {
-			return <Icon color="tertiary" icon="arrowsUpDown" size="sm" />;
+			return null;
 		}
 
 		return sortDirection === "asc" ? (
@@ -680,6 +719,8 @@ export function DetailedView({
 	const buildColumns = (): TableColumn<TransferRow>[] => {
 		const sortableHeader = (key: SortKey) => (
 			<Button
+				// The label lines up with the values, not the button's edge.
+				className="-mx-3"
 				endContent={renderSortIcon(key)}
 				label={sortLabels[key]}
 				onClick={() => toggleSort(key)}
@@ -759,30 +800,14 @@ export function DetailedView({
 				header: sortableHeader("downloadSpeed"),
 				width: COLUMN_WIDTHS.downloadSpeed,
 				align: "end",
-				renderCell: (item) => (
-					<Text
-						color={item.downloadSpeed > 0 ? "primary" : "secondary"}
-						hasTabularNumbers
-						type="body"
-					>
-						{formatSpeed(item.downloadSpeed)}
-					</Text>
-				),
+				renderCell: (item) => <SpeedCell speed={item.downloadSpeed} />,
 			},
 			{
 				key: "uploadSpeed",
 				header: sortableHeader("uploadSpeed"),
 				width: COLUMN_WIDTHS.uploadSpeed,
 				align: "end",
-				renderCell: (item) => (
-					<Text
-						color={item.uploadSpeed > 0 ? "primary" : "secondary"}
-						hasTabularNumbers
-						type="body"
-					>
-						{formatSpeed(item.uploadSpeed)}
-					</Text>
-				),
+				renderCell: (item) => <SpeedCell speed={item.uploadSpeed} />,
 			},
 			{
 				key: "eta",
@@ -887,16 +912,18 @@ export function DetailedView({
 	}
 
 	return (
-		<Table
-			columns={columns}
-			data={rows}
-			density="compact"
-			dividers="grid"
-			hasHover
-			idKey="id"
-			plugins={{ selection, columnResize, rowContextMenu, rowClick }}
-			ref={setTableElement}
-			textOverflow="truncate"
-		/>
+		<TableCard>
+			<Table
+				columns={columns}
+				data={rows}
+				density="balanced"
+				dividers="rows"
+				hasHover
+				idKey="id"
+				plugins={{ selection, columnResize, rowContextMenu, rowClick }}
+				ref={setTableElement}
+				textOverflow="truncate"
+			/>
+		</TableCard>
 	);
 }

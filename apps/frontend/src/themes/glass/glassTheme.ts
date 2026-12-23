@@ -214,6 +214,25 @@ export const glassTheme = defineTheme({
 		"hover-card": { base: OVERLAY },
 		"context-menu": { base: OVERLAY },
 
+		// Stone paints it a fixed blue; progress follows the chosen accent.
+		"progress-bar-fill": {
+			"variant:accent": { backgroundColor: "var(--color-accent)" },
+		},
+		"progress-bar-mark": {
+			"placement:fill+variant:accent": {
+				backgroundColor: "var(--color-on-accent)",
+			},
+		},
+
+		// Fades into the poster: a flat strip would cut the picture with a hard edge.
+		"overlay-scrim": {
+			"position:bottom": {
+				backgroundColor: "transparent",
+				backgroundImage: `linear-gradient(to top, ${fade("#08080d", 0.88)}, ${fade("#08080d", 0.62)} 45%, transparent)`,
+				paddingTop: "var(--spacing-8)",
+			},
+		},
+
 		button: {
 			// The tint moves away from the label color, so contrast only grows.
 			"variant:primary": {

@@ -94,6 +94,29 @@ describe("traffic report", () => {
 		expect(report.unassigned).toEqual(counters(0, 0));
 	});
 
+	test("a counter reset loses its own day, not the whole period", async () => {
+		const { stats } = createDeps({
+			"2026-12-20": counters(100, 10),
+			"2026-12-21": counters(150, 40),
+			"2026-12-22": counters(5, 1),
+			"2026-12-23": counters(25, 11),
+			"2026-12-24": counters(30, 11),
+		});
+		const report = await stats.traffic({
+			from: "2026-12-20",
+			to: null,
+			timezone: MOSCOW,
+		});
+		expect(report.buckets.map((b) => b.downloadedBytes)).toEqual([
+			50,
+			null,
+			20,
+			5,
+		]);
+		expect(report.totals).toEqual({ ...counters(75, 40), ratio: 40 / 75 });
+		expect(report.unassigned).toEqual(counters(0, 0));
+	});
+
 	test("days without a reading stay unknown, and their traffic is reported apart", async () => {
 		const { stats } = createDeps({
 			"2026-12-20": counters(0, 0),

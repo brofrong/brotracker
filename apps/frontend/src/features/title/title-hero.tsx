@@ -620,36 +620,38 @@ export function TitleHero({
 	);
 
 	const actions = (
-		<HStack gap={2} vAlign="start" wrap="wrap">
+		<VStack gap={3} width="100%">
 			{canWait ? (
 				<WaitButton isFullWidth={isMobile} titleId={titleId} watch={watch} />
 			) : null}
-			<Button
-				icon={<Icon icon={Download} size="sm" />}
-				label={t("detail.toTorrents")}
-				onClick={onOpenTorrents}
-				variant="secondary"
-				width={isMobile ? "100%" : undefined}
-			/>
-			{release?.topicUrl ? (
+			<HStack gap={2} vAlign="start" wrap="wrap">
 				<Button
-					href={release.topicUrl}
-					icon={<Icon icon="externalLink" size="sm" />}
-					label={t("torrents.onTracker")}
-					rel="noopener noreferrer"
-					target="_blank"
+					icon={<Icon icon={Download} size="sm" />}
+					label={t("detail.toTorrents")}
+					onClick={onOpenTorrents}
 					variant="secondary"
+					width={isMobile ? "100%" : undefined}
 				/>
-			) : null}
-			{release && meta.year !== null ? (
-				<Button
-					href={`/title?q=${encodeURIComponent(titleName)}`}
-					icon={<Icon icon="search" size="sm" />}
-					label={t("detail.findInCatalog")}
-					variant="secondary"
-				/>
-			) : null}
-		</HStack>
+				{release?.topicUrl ? (
+					<Button
+						href={release.topicUrl}
+						icon={<Icon icon="externalLink" size="sm" />}
+						label={t("torrents.onTracker")}
+						rel="noopener noreferrer"
+						target="_blank"
+						variant="secondary"
+					/>
+				) : null}
+				{release && meta.year !== null ? (
+					<Button
+						href={`/title?q=${encodeURIComponent(titleName)}`}
+						icon={<Icon icon="search" size="sm" />}
+						label={t("detail.findInCatalog")}
+						variant="secondary"
+					/>
+				) : null}
+			</HStack>
+		</VStack>
 	);
 
 	const details = (

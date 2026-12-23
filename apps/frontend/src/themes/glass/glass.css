@@ -499,7 +499,7 @@
   }
 
   .astryx-progress-bar-fill[data-variant="accent"] {
-    background-color: light-dark(#516074, #b6c8e1);
+    background-color: var(--color-accent);
   }
 
   .astryx-progress-bar-fill[data-variant="success"] {
@@ -523,7 +523,7 @@
   }
 
   .astryx-progress-bar-mark[data-placement="fill"][data-variant="accent"] {
-    background-color: light-dark(#ffffff, var(--color-on-light));
+    background-color: var(--color-on-accent);
   }
 
   .astryx-progress-bar-mark[data-placement="fill"][data-variant="success"] {
@@ -888,6 +888,12 @@
     border-color: var(--glass-edge);
     box-shadow: var(--glass-shine), var(--shadow-high);
     background-color: var(--glass-overlay);
+  }
+
+  .astryx-overlay-scrim[data-position="bottom"] {
+    background-color: transparent;
+    background-image: linear-gradient(to top, color-mix(in srgb, #08080d 88%, transparent), color-mix(in srgb, #08080d 62%, transparent) 45%, transparent);
+    padding-top: var(--spacing-8);
   }
 
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }

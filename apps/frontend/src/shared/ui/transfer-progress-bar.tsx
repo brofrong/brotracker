@@ -9,12 +9,14 @@ interface TransferProgressBarProps {
 }
 
 /**
- * Stone's --color-on-success is for muted badge/banner surfaces, not solid
- * success fills (in dark both are light green → unreadable). Use the same
- * luminance flip as --color-on-accent: light text on dark fills (light mode),
- * dark text on light fills (dark mode).
+ * --color-on-success is for muted badge/banner surfaces, not solid success
+ * fills (in dark both are light green → unreadable), so success flips by hand:
+ * light text on the dark fill (light mode), dark text on the light one.
  */
-const ON_FILL = "light-dark(var(--color-on-dark), var(--color-on-light))";
+const onFillToken: Record<ProgressVariant, string> = {
+	accent: "var(--color-on-accent)",
+	success: "light-dark(var(--color-on-dark), var(--color-on-light))",
+};
 
 const fillToken: Record<ProgressVariant, string> = {
 	accent: "var(--color-accent)",
@@ -60,12 +62,12 @@ export function TransferProgressBar({
 			>
 				{valueLabel}
 			</span>
-			{/* Fill: on-dark in light mode, on-light in dark — opposite of fill luminance. */}
+			{/* Fill: the accent is the user's choice, so its text color comes with it. */}
 			<span
 				aria-hidden
 				className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-semibold tabular-nums"
 				style={{
-					color: ON_FILL,
+					color: onFillToken[variant],
 					clipPath: `inset(0 ${unfilled}% 0 0)`,
 				}}
 			>

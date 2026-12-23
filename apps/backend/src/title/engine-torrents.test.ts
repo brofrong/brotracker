@@ -28,7 +28,6 @@ function liveTorrent(overrides: Partial<LiveTorrent> = {}): LiveTorrent {
 		topicId: "rutracker:123",
 		error: null,
 		folderPresetId: null,
-		tracker: "rutracker",
 		...overrides,
 	};
 }

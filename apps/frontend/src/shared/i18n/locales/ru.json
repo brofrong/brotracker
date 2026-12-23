@@ -353,7 +353,7 @@
 		},
 		"sectionHints": {
 			"profile": "Аккаунт и выход",
-			"appearance": "Тема и язык",
+			"appearance": "Тема, цвет и язык",
 			"trackers": "Где искать раздачи",
 			"metadata": "Описания и постеры из TMDB",
 			"downloads": "Папки и скорость",
@@ -968,14 +968,7 @@
 		"filters": {
 			"label": "Фильтр по статусу",
 			"presetLabel": "Фильтр по папке",
-			"allPresets": "Все папки",
-			"trackerLabel": "Фильтр по трекеру",
-			"trackers": {
-				"all": "Все",
-				"rutracker": "RuTracker",
-				"kinozal": "Kinozal",
-				"manual": "Вручную"
-			}
+			"allPresets": "Все папки"
 		},
 		"summary": {
 			"count_one": "{{count}} торрент",

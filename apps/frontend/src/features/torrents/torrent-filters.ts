@@ -9,7 +9,7 @@ export type StatusBucket = "all" | TransferBucket;
 
 export type FilterableTorrent = Pick<
 	LiveTransfer,
-	"name" | "stateKind" | "folderPresetId" | "tracker"
+	"name" | "stateKind" | "folderPresetId"
 >;
 
 export interface TorrentFilters {
@@ -17,8 +17,6 @@ export interface TorrentFilters {
 	search: string;
 	/** `null` means any folder preset. */
 	presetId: string | null;
-	/** `null` means any; "manual" means added without a tracker. */
-	tracker: "rutracker" | "kinozal" | "manual" | null;
 }
 
 export function bucketOf(
@@ -54,13 +52,12 @@ export function matchesSearch(
 
 export function applyFilters<T extends FilterableTorrent>(
 	torrents: readonly T[],
-	{ bucket, search, presetId, tracker }: TorrentFilters,
+	{ bucket, search, presetId }: TorrentFilters,
 ): T[] {
 	return torrents.filter(
 		(torrent) =>
 			(bucket === "all" || bucketOf(torrent) === bucket) &&
 			(presetId === null || torrent.folderPresetId === presetId) &&
-			(tracker === null || (torrent.tracker ?? "manual") === tracker) &&
 			matchesSearch(torrent, search),
 	);
 }
