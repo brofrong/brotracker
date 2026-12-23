@@ -120,25 +120,13 @@ const emptyMeta = (): TitleMeta => ({
 	lastAirYear: null,
 });
 
-function metaFromTmdb(meta: TmdbMeta): TitleMeta {
-	return {
-		poster: meta.poster,
-		backdrop: meta.backdrop,
-		name: meta.name,
-		year: meta.year,
-		overview: meta.overview,
-		genres: meta.genres,
-		cast: meta.cast,
-		crew: meta.crew,
-		similar: meta.similar,
-		runtimeMinutes: meta.runtimeMinutes,
-		status: meta.status,
-		seasons: meta.seasons,
-		originalName: meta.originalName,
-		alternativeNames: meta.alternativeNames,
-		seasonAirYears: meta.seasonAirYears,
-		lastAirYear: meta.lastAirYear,
-	};
+function metaFromTmdb({
+	kind: _kind,
+	voteAverage: _voteAverage,
+	voteCount: _voteCount,
+	...meta
+}: TmdbMeta): TitleMeta {
+	return meta;
 }
 
 /** What a release name alone tells about its Title: names and year, no artwork. */

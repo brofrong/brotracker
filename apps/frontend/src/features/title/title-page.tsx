@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { countHeldSeasons } from "#/features/title/held-seasons";
 import { TitleRelated } from "#/features/title/related/title-related";
 import { TitleCast } from "#/features/title/title-cast";
 import { TitleHero } from "#/features/title/title-hero";
@@ -103,7 +104,7 @@ export function TitlePage({ id }: { id: string }) {
 				<VStack gap={8} width="100%">
 					{metaStatus === "degraded" ? (
 						<Banner
-							container="section"
+							container="card"
 							description={t("detail.metaDegradedDescription")}
 							status="warning"
 							title={t("detail.metaDegradedTitle")}
@@ -113,6 +114,7 @@ export function TitlePage({ id }: { id: string }) {
 					<TitleHero
 						canWait={canWaitFor({ titleId: id, facet, metaStatus })}
 						facet={facet}
+						heldSeasons={countHeldSeasons(seasons, library[id])}
 						libraryStatus={library[id]?.status}
 						meta={meta}
 						onOpenPoster={() => setIsPosterOpen(true)}
@@ -126,7 +128,7 @@ export function TitlePage({ id }: { id: string }) {
 
 					{metaStatus === "empty" ? (
 						<Banner
-							container="section"
+							container="card"
 							description={t("detail.metaEmptyDescription")}
 							status="info"
 							title={t("detail.metaEmptyTitle")}

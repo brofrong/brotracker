@@ -5,7 +5,6 @@ import { AspectRatio } from "@astryxdesign/core/AspectRatio";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Center } from "@astryxdesign/core/Center";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
@@ -24,7 +23,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { MediaTheme } from "@astryxdesign/core/theme";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, ImageOff, Star } from "lucide-react";
+import { Download, Star } from "lucide-react";
 import { type SVGProps, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -319,6 +318,8 @@ export type TitleHeroProps = {
 	watch: TitleWatchView | null;
 	/** Whether the Title is already in the downloads. */
 	libraryStatus: LibraryStatus | undefined;
+	/** tv: finished seasons out of all, so two of five don't read as "Downloaded". */
+	heldSeasons: { have: number; total: number };
 	/** The tracker release behind a Title without TMDB metadata. */
 	release: { title: string; topicUrl: string | null } | null;
 	/** «Жду» is offered only for TMDB titles with full metadata (see canWaitFor). */
@@ -470,7 +471,10 @@ function TitleRatings({ ratings }: Pick<TitleHeroProps, "ratings">) {
 						size="2xl"
 						weight="bold"
 					>
-						{rating.value.toFixed(1)}
+						{rating.value.toLocaleString(bcp47, {
+							minimumFractionDigits: 1,
+							maximumFractionDigits: 1,
+						})}
 					</Text>
 				</HStack>
 				<Text type="supporting">
@@ -523,6 +527,7 @@ export function TitleHero({
 	ratings,
 	watch,
 	libraryStatus,
+	heldSeasons,
 	release,
 	canWait,
 	onOpenPoster,
@@ -537,41 +542,24 @@ export function TitleHero({
 		meta.originalName.trim().length > 0 &&
 		meta.originalName.toLowerCase() !== titleName.toLowerCase();
 
-	const posterImage = (
-		<AspectRatio
-			className="overflow-hidden rounded-lg bg-muted shadow-lg"
-			fit="cover"
-			ratio={2 / 3}
-		>
-			{meta.poster ? (
-				<img alt={titleName} src={meta.poster} />
-			) : (
-				<Center height="100%" width="100%">
-					<Icon color="secondary" icon={ImageOff} size="lg" />
-				</Center>
-			)}
-		</AspectRatio>
-	);
-	const poster = (
+	/** Without a picture the space goes to the text: an empty frame says nothing. */
+	const poster = meta.poster ? (
 		<VStack
-			className="shrink-0"
+			aria-label={t("detail.openPosterAria", { title: titleName })}
+			as="button"
+			className="shrink-0 cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-accent"
+			onClick={onOpenPoster}
 			width={isMobile ? MOBILE_POSTER_WIDTH : DESKTOP_POSTER_WIDTH}
 		>
-			{meta.poster ? (
-				<VStack
-					aria-label={t("detail.openPosterAria", { title: titleName })}
-					as="button"
-					className="cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-accent"
-					onClick={onOpenPoster}
-					width="100%"
-				>
-					{posterImage}
-				</VStack>
-			) : (
-				posterImage
-			)}
+			<AspectRatio
+				className="overflow-hidden rounded-lg bg-muted shadow-lg"
+				fit="cover"
+				ratio={2 / 3}
+			>
+				<img alt={titleName} src={meta.poster} />
+			</AspectRatio>
 		</VStack>
-	);
+	) : null;
 
 	const keyFacts = [
 		yearsLabel(facet, meta),
@@ -615,7 +603,18 @@ export function TitleHero({
 						variant="teal"
 					/>
 				) : null}
-				{libraryStatus ? <LibraryBadge status={libraryStatus} /> : null}
+				{libraryStatus ? (
+					<LibraryBadge
+						label={
+							libraryStatus === "downloaded" &&
+							heldSeasons.have > 0 &&
+							heldSeasons.have < heldSeasons.total
+								? t("library.seasons", heldSeasons)
+								: undefined
+						}
+						status={libraryStatus}
+					/>
+				) : null}
 				{keyFacts.length > 0 ? (
 					<Text hasTabularNumbers>{keyFacts.join(" · ")}</Text>
 				) : null}

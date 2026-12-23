@@ -7,7 +7,7 @@
 export const NODE_WIDTH = 224;
 export const NODE_HEIGHT = 84;
 export const HUB_WIDTH = 124;
-export const HUB_HEIGHT = 84;
+export const HUB_HEIGHT = 104;
 export const CENTER_WIDTH = 160;
 export const CENTER_HEIGHT = 304;
 export const MORE_HEIGHT = 32;
@@ -19,6 +19,11 @@ export const CENTER_ID = "center";
 
 const NODE_GAP = 12;
 const CLUSTER_GAP = 36;
+/**
+ * A relation unfolded past this height grows downwards only, so the poster and
+ * the other relations stay on the first screen instead of drifting away.
+ */
+const MAX_CENTERED_HEIGHT = 960;
 
 export type GraphSide = "left" | "right";
 
@@ -97,9 +102,11 @@ export function layoutGraph(
 		sideHeight(sides.right),
 	);
 
+	const axis = Math.min(height, MAX_CENTERED_HEIGHT) / 2;
+
 	const center: Box = {
 		x: (width - CENTER_WIDTH) / 2,
-		y: (height - CENTER_HEIGHT) / 2,
+		y: axis - CENTER_HEIGHT / 2,
 		width: CENTER_WIDTH,
 		height: CENTER_HEIGHT,
 	};
@@ -121,7 +128,7 @@ export function layoutGraph(
 	};
 
 	for (const side of ["left", "right"] as const) {
-		let top = (height - sideHeight(sides[side])) / 2;
+		let top = Math.max(0, axis - sideHeight(sides[side]) / 2);
 		const hubCount = sides[side].reduce((n, c) => n + c.hubs.length, 0);
 		let hubIndex = 0;
 
@@ -151,10 +158,15 @@ export function layoutGraph(
 
 			// Hubs share the height of their works evenly.
 			const slot = Math.max(itemsHeight, total) / cluster.hubs.length;
+			const isUnfolded =
+				cluster.hubs.length === 1 && slot > MAX_CENTERED_HEIGHT;
 			cluster.hubs.forEach((hubId, index) => {
+				const hubMiddle = isUnfolded
+					? MAX_CENTERED_HEIGHT / 2
+					: slot * (index + 0.5);
 				const hub: Box = {
 					x: columns[side].hub,
-					y: top + slot * (index + 0.5) - HUB_HEIGHT / 2,
+					y: top + hubMiddle - HUB_HEIGHT / 2,
 					width: HUB_WIDTH,
 					height: HUB_HEIGHT,
 				};

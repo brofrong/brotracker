@@ -11,9 +11,11 @@ import { tmdbImageAt } from "#/shared/lib/tmdb-image";
 import { LibraryBadge } from "#/shared/ui/library-badge";
 import { MediaTile } from "#/shared/ui/media-tile";
 
+import { countHeldSeasons } from "./held-seasons";
 import type { SeasonItem } from "./related/related-model";
 
 const TILE_WIDTH = 144;
+const LONG_NAME_LENGTH = 15;
 
 export function useSeasonLabels() {
 	const { t } = useTranslation("title");
@@ -57,32 +59,28 @@ export function TitleSeasons({
 }) {
 	const { t } = useTranslation("title");
 	const labels = useSeasonLabels();
-	const regular = seasons.filter((season) => season.number > 0);
-	const heldCount = regular.filter(
-		(season) => library?.seasons[season.number]?.status === "downloaded",
-	).length;
+	const held = countHeldSeasons(seasons, library);
+	/** Named seasons take two lines, "Season 1" doesn't. */
+	const hasLongName = seasons.some(
+		(season) => labels.name(season).length > LONG_NAME_LENGTH,
+	);
 
 	return (
 		<VStack gap={3} width="100%">
 			<HStack gap={3} vAlign="end" wrap="wrap">
 				<Heading level={2}>{t("seasons.heading")}</Heading>
-				{heldCount > 0 ? (
-					<Text type="supporting">
-						{t("seasons.heldCount", {
-							have: heldCount,
-							total: regular.length,
-						})}
-					</Text>
+				{held.have > 0 ? (
+					<Text type="supporting">{t("seasons.heldCount", held)}</Text>
 				) : null}
 			</HStack>
 			<Carousel gap={3} hasSnap label={t("seasons.heading")}>
 				{seasons.map((season) => {
-					const held = library?.seasons[season.number];
+					const heldSeason = library?.seasons[season.number];
 					return (
 						<MediaTile
 							key={season.number}
-							badge={held ? <SeasonBadge held={held} /> : null}
-							hasEvenCaption
+							badge={heldSeason ? <SeasonBadge held={heldSeason} /> : null}
+							hasEvenCaption={hasLongName}
 							kind="tv"
 							image={tmdbImageAt(season.poster, "w342")}
 							meta={labels.meta(season)}

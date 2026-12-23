@@ -16,6 +16,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useLocale } from "#/shared/i18n/locale-provider";
 import type { LibraryEntry } from "#/shared/lib/title-library";
 import { titleHref } from "#/shared/ui/app-links";
 import { LibraryBadge } from "#/shared/ui/library-badge";
@@ -50,6 +51,7 @@ export function PersonFilmography({
 	onFiltersChange: (filters: FilmographyFilters) => void;
 }) {
 	const { t } = useTranslation("person");
+	const { bcp47 } = useLocale();
 	const { isMobile } = useAppShellMobile();
 	const [limit, setLimit] = useState(PAGE_SIZE);
 
@@ -168,7 +170,7 @@ export function PersonFilmography({
 								meta={[
 									credit.year,
 									credit.rating !== null
-										? `★ ${credit.rating.toFixed(1)}`
+										? `★ ${credit.rating.toLocaleString(bcp47, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
 										: null,
 								]
 									.filter((part) => part !== null)

@@ -190,10 +190,22 @@ function PersonHub({ person }: { person: RelatedPerson }) {
 					src={person.profileUrl ?? undefined}
 					tooltip={false}
 				/>
-				<Text display="block" justify="center" maxLines={1} type="label">
+				<Text
+					className="w-full"
+					display="block"
+					justify="center"
+					maxLines={2}
+					type="label"
+				>
 					{person.name}
 				</Text>
-				<Text display="block" justify="center" maxLines={1} type="supporting">
+				<Text
+					className="w-full"
+					display="block"
+					justify="center"
+					maxLines={1}
+					type="supporting"
+				>
 					{t(`related.roles.${person.role}`)}
 				</Text>
 			</VStack>
@@ -217,7 +229,13 @@ function RelationHub({
 			vAlign="center"
 		>
 			<Icon color="inherit" icon={HUB_ICON[kind]} size="md" />
-			<Text display="block" justify="center" maxLines={3} type="label">
+			<Text
+				className="w-full"
+				display="block"
+				justify="center"
+				maxLines={3}
+				type="label"
+			>
 				{label}
 			</Text>
 		</VStack>

@@ -80,6 +80,16 @@ describe("layoutGraph", () => {
 		},
 	);
 
+	test("unfolding one side grows downwards and leaves the rest in place", () => {
+		const rest = cluster("people", "right", 6, people);
+		const [some, all] = [15, 38].map((count) =>
+			layoutGraph(1148, [cluster("seasons", "left", count), rest]),
+		);
+		for (const id of [CENTER_ID, "seasons-hub", "p1", "people-0"]) {
+			expect(all?.boxes[id]).toEqual(some?.boxes[id]);
+		}
+	});
+
 	test("connects the center to every hub and hubs to their works", () => {
 		const layout = layoutGraph(1100, [
 			{

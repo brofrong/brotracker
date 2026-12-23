@@ -535,7 +535,8 @@
 		},
 		"library": {
 			"downloaded": "Downloaded",
-			"downloading": "Downloading"
+			"downloading": "Downloading",
+			"seasons": "{{have}} of {{total}} seasons"
 		},
 		"related": {
 			"heading": "Connections",
@@ -613,7 +614,7 @@
 				"old": "Oldest first",
 				"rating": "By rating"
 			},
-			"library": "Downloaded only",
+			"library": "In library",
 			"guests": "Talk shows and as themselves ({{count}})",
 			"emptyTitle": "Nothing matches",
 			"emptyDescription": "Loosen the filters to see the rest.",

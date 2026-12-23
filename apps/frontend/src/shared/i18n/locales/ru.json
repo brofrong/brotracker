@@ -489,9 +489,9 @@
 			"seasonQuery": "{{name}} сезон {{season}}"
 		},
 		"watch": {
-			"heading": "Follow",
+			"heading": "Новые серии",
 			"follow": "Следить",
-			"statusLabel": "Статус follow",
+			"statusLabel": "Статус слежения",
 			"tracking": "Слежу",
 			"paused": "Пауза",
 			"checkNow": "Проверить обновление",
@@ -539,7 +539,8 @@
 		},
 		"library": {
 			"downloaded": "Скачано",
-			"downloading": "Качается"
+			"downloading": "Качается",
+			"seasons": "Сезонов скачано: {{have}} из {{total}}"
 		},
 		"related": {
 			"heading": "Связи",
@@ -623,7 +624,7 @@
 				"old": "Сначала старые",
 				"rating": "По рейтингу"
 			},
-			"library": "Только скачанные",
+			"library": "Есть в библиотеке",
 			"guests": "Ток-шоу и в роли себя ({{count}})",
 			"emptyTitle": "Ничего не подходит",
 			"emptyDescription": "Смягчите фильтры, чтобы увидеть остальные работы.",

@@ -340,6 +340,9 @@ describe("title.get", () => {
 	});
 
 	test("tv tmdb id uses tv facet and fetch kind", async () => {
+		const seasonList = [
+			{ number: 1, name: "Сезон 1", year: 2011, episodes: 10, poster: null },
+		];
 		const title = createTitleModule(
 			deps({
 				fetchTmdbMeta: async (kind: TitleKind, tmdbId: number) => {
@@ -351,6 +354,7 @@ describe("title.get", () => {
 							kind: "tv",
 							name: "Game of Thrones",
 							year: 2011,
+							seasonList,
 						}),
 					};
 				},
@@ -361,6 +365,7 @@ describe("title.get", () => {
 
 		expect(result.facet).toBe("tv");
 		expect(result.meta.name).toBe("Game of Thrones");
+		expect(result.meta.seasonList).toEqual(seasonList);
 		expect(result.metaStatus).toBe("ok");
 	});
 });
