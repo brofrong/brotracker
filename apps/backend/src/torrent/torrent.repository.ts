@@ -1,5 +1,5 @@
 import type { SearchResult } from "@brotracker/rutracker-ts/tracker/tracker-interface";
-import { desc, sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 
 import { db } from "../db/db";
 import { torrents } from "../db/torrent/torrent.schema";
@@ -92,30 +92,40 @@ export async function searchLocal(
 		.map((item) => item.result);
 }
 
-export async function listRecent(limit: number): Promise<LocalCatalogHit[]> {
-	const rows = await db
-		.select()
-		.from(torrents)
-		.orderBy(desc(torrents.registeredAt))
-		.limit(limit);
+/** So one search with hundreds of hits doesn't fill the whole list. */
+const RECENT_PER_SEARCH = 4;
 
-	return rows.map((row) => ({
-		torrentId: row.torrentId,
-		title: row.title,
-		category: row.category,
-		forumId: row.forumId,
-		authorId: row.authorId,
-		size: row.size,
-		seeds: row.seeds,
-		leeches: row.leeches,
-		downloads: row.downloads,
-		date: row.registeredAt,
-		torrentFileUrl: row.torrentFileUrl,
-		topicUrl: row.topicUrl,
-		hdr: row.hdr,
-		resolution: row.resolution,
-		imageKey: row.imageKey,
-	}));
+/**
+ * The best-seeded hits of the latest tracker searches. Rows one tracker
+ * returned for one search were stored together and share `last_seen_at`.
+ */
+export async function listRecent(limit: number): Promise<LocalCatalogHit[]> {
+	const rows = await db.execute<TorrentRow>(sql`
+		SELECT * FROM (
+			SELECT *, row_number() OVER (
+				PARTITION BY last_seen_at ORDER BY seeds DESC, torrent_id
+			) AS place
+			FROM torrents
+		) AS ranked
+		WHERE place <= ${RECENT_PER_SEARCH}
+		ORDER BY last_seen_at DESC, place
+		LIMIT ${limit}
+	`);
+	return rows.map(mapRow);
+}
+
+/** Cover object keys: `null` = no cover, absent = torrent isn't cached. */
+export async function loadImageKeys(
+	torrentIds: string[],
+): Promise<Map<string, string | null>> {
+	if (torrentIds.length === 0) {
+		return new Map();
+	}
+	const rows = await db
+		.select({ torrentId: torrents.torrentId, imageKey: torrents.imageKey })
+		.from(torrents)
+		.where(inArray(torrents.torrentId, torrentIds));
+	return new Map(rows.map((row) => [row.torrentId, row.imageKey]));
 }
 
 export async function upsertFromTracker(

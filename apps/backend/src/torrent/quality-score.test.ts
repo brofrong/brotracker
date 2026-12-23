@@ -50,6 +50,16 @@ describe("scoreTorrentQuality", () => {
 		const large = scoreTorrentQuality(base({ size: 16e9 }));
 		expect(small).toBeGreaterThan(large);
 	});
+
+	test("size says nothing about a release that is not video", () => {
+		const popular = scoreTorrentQuality(
+			base({ resolution: null, hdr: null, seeds: 1551, size: 4e9 }),
+		);
+		const tiny = scoreTorrentQuality(
+			base({ resolution: null, hdr: null, seeds: 34, size: 46e6 }),
+		);
+		expect(popular).toBeGreaterThan(tiny);
+	});
 });
 
 describe("compareTorrentQuality", () => {

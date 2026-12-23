@@ -24,11 +24,7 @@ const hit = (overrides: Partial<SearchResult> = {}): SearchResult => ({
 
 function unusedTrackerDeps(): Pick<
 	CatalogDeps,
-	| "listRecent"
-	| "searchTracker"
-	| "upsertFromTracker"
-	| "loadImageKeys"
-	| "enqueueCoverFetch"
+	"listRecent" | "searchTracker" | "upsertFromTracker" | "loadImageKeys"
 > {
 	return {
 		listRecent: async () => {
@@ -41,9 +37,6 @@ function unusedTrackerDeps(): Pick<
 			throw new Error("upsert should not run for local search");
 		},
 		loadImageKeys: async () => new Map(),
-		enqueueCoverFetch: () => {
-			throw new Error("cover enqueue should not run for local search");
-		},
 	};
 }
 
@@ -114,9 +107,8 @@ describe("catalog.search", () => {
 });
 
 describe("catalog.searchRefresh", () => {
-	test("upserts, enriches covers, enqueues only missing covers", async () => {
+	test("upserts and attaches known covers", async () => {
 		const upserted: string[] = [];
-		const enqueued: string[][] = [];
 
 		const catalog = createCatalog({
 			normalizeTitle: (q) => q,
@@ -144,19 +136,14 @@ describe("catalog.searchRefresh", () => {
 					["11", null],
 				]),
 			publicUrl: (key) => `https://app.test/media/${key}`,
-			enqueueCoverFetch: (ids) => {
-				enqueued.push(ids);
-			},
 		});
 
 		const response = await catalog.searchRefresh("film", {});
 
 		expect(upserted).toEqual(["10", "11"]);
-		expect(enqueued).toEqual([["11"]]);
 		expect(response).toEqual({
 			totalResults: 2,
 			trackerFailures: [],
-			pendingSources: [],
 			results: [
 				{
 					...hit({ torrentId: "10" }),
@@ -208,7 +195,6 @@ describe("catalog.searchRefresh", () => {
 			upsertFromTracker: async () => {},
 			loadImageKeys: async () => new Map(),
 			publicUrl: (key) => key,
-			enqueueCoverFetch: () => {},
 		});
 
 		const response = await catalog.searchRefresh("Andor", {});
@@ -229,9 +215,6 @@ describe("catalog.searchRefresh", () => {
 			},
 			loadImageKeys: async () => new Map(),
 			publicUrl: (key) => key,
-			enqueueCoverFetch: () => {
-				throw new Error("should not enqueue when unavailable");
-			},
 		});
 
 		await expect(catalog.searchRefresh("film", {})).rejects.toThrow(/tracker/i);
@@ -256,9 +239,6 @@ describe("catalog.searchRefresh", () => {
 			},
 			loadImageKeys: async () => new Map(),
 			publicUrl: (key) => key,
-			enqueueCoverFetch: () => {
-				throw new Error("should not enqueue on error");
-			},
 		});
 
 		await expect(catalog.searchRefresh("film", {})).rejects.toThrow("timeout");
@@ -290,7 +270,6 @@ describe("catalog.searchRefresh", () => {
 			upsertFromTracker: async () => {},
 			loadImageKeys: async () => new Map(),
 			publicUrl: (key) => key,
-			enqueueCoverFetch: () => {},
 		});
 
 		const response = await catalog.searchRefresh("film", {});
@@ -325,7 +304,6 @@ describe("catalog.searchRefresh", () => {
 			upsertFromTracker: async () => {},
 			loadImageKeys: async () => new Map(),
 			publicUrl: (key) => key,
-			enqueueCoverFetch: () => {},
 		});
 
 		const response = await catalog.searchRefresh("film", {});
@@ -358,7 +336,6 @@ describe("catalog.searchRefresh", () => {
 			upsertFromTracker: async () => {},
 			loadImageKeys: async () => new Map(),
 			publicUrl: (key) => key,
-			enqueueCoverFetch: () => {},
 		});
 
 		const error = await catalog.searchRefresh("film", {}).catch((e) => e);
@@ -366,96 +343,5 @@ describe("catalog.searchRefresh", () => {
 		expect(error).toBeInstanceOf(TrackerSearchError);
 		expect(error.message).toBe("CF solver failed");
 		expect(error.failures).toEqual(failures);
-	});
-});
-
-describe("catalog.searchRefreshOrLocal", () => {
-	test("falls back to local hits with failures when every tracker fails", async () => {
-		const failures = [
-			{
-				source: "rutracker" as const,
-				code: "timeout" as const,
-				message: "timeout",
-			},
-		];
-		const catalog = createCatalog({
-			normalizeTitle: (q) => q,
-			searchLocal: async () => [
-				{ ...hit({ torrentId: "cached" }), imageKey: null },
-			],
-			listRecent: async () => [],
-			searchTracker: async () => ({
-				status: "error",
-				error: new Error("timeout"),
-				failures,
-			}),
-			upsertFromTracker: async () => {},
-			loadImageKeys: async () => new Map(),
-			publicUrl: (key) => key,
-			enqueueCoverFetch: () => {},
-		});
-
-		const response = await catalog.searchRefreshOrLocal("film", {});
-
-		expect(response.results.map((r) => r.torrentId)).toEqual(["cached"]);
-		expect(response.trackerFailures).toEqual(failures);
-	});
-
-	test("still throws when no tracker is enabled", async () => {
-		const catalog = createCatalog({
-			normalizeTitle: (q) => q,
-			searchLocal: async () => [],
-			listRecent: async () => [],
-			searchTracker: async () => ({ status: "unavailable" }),
-			upsertFromTracker: async () => {},
-			loadImageKeys: async () => new Map(),
-			publicUrl: (key) => key,
-			enqueueCoverFetch: () => {},
-		});
-
-		await expect(catalog.searchRefreshOrLocal("film", {})).rejects.toThrow(
-			/tracker/i,
-		);
-	});
-});
-
-describe("catalog.searchRefresh with trackers past the deadline", () => {
-	test("keeps cached hits of pending trackers and reports them", async () => {
-		let control: unknown;
-		const catalog = createCatalog({
-			normalizeTitle: (q) => q,
-			searchLocal: async () => [
-				{ ...hit({ torrentId: "kinozal:5", seeds: 1 }), imageKey: null },
-				{ ...hit({ torrentId: "rutracker:old" }), imageKey: null },
-			],
-			listRecent: async () => [],
-			searchTracker: async (_query, _options, c) => {
-				control = c;
-				return {
-					status: "ok",
-					results: [hit({ torrentId: "rutracker:1", seeds: 50 })],
-					totalResults: 1,
-					failures: [],
-					pending: ["kinozal"],
-				};
-			},
-			upsertFromTracker: async () => {},
-			loadImageKeys: async () => new Map(),
-			publicUrl: (key) => key,
-			enqueueCoverFetch: () => {},
-		});
-
-		const response = await catalog.searchRefresh(
-			"film",
-			{},
-			{ deadlineMs: 8000 },
-		);
-
-		expect(control).toEqual({ deadlineMs: 8000 });
-		expect(response.pendingSources).toEqual(["kinozal"]);
-		expect(response.results.map((r) => r.torrentId)).toEqual([
-			"rutracker:1",
-			"kinozal:5",
-		]);
 	});
 });

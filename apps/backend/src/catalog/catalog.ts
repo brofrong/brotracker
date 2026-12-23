@@ -1,7 +1,3 @@
-import {
-	parseTorrentId,
-	type TrackerSource,
-} from "@brotracker/rutracker-ts/tracker/torrent-id";
 import type {
 	SearchOptions,
 	SearchResult,
@@ -25,16 +21,6 @@ export type CatalogSearchResponse = {
 export type CatalogRefreshResponse = CatalogSearchResponse & {
 	/** Trackers that failed during this refresh (others may still have answered). */
 	trackerFailures: TrackerFailure[];
-	/**
-	 * Trackers still searching after the deadline; their cached local hits are
-	 * included meanwhile. Repeat the refresh to pick up their answer.
-	 */
-	pendingSources: TrackerSource[];
-};
-
-export type TrackerSearchControl = {
-	/** Stop waiting for slow trackers after this long and report them as pending. */
-	deadlineMs?: number;
 };
 
 export type TrackerSearchOutcome =
@@ -43,7 +29,6 @@ export type TrackerSearchOutcome =
 			results: SearchResult[];
 			totalResults: number | null;
 			failures: TrackerFailure[];
-			pending?: TrackerSource[];
 	  }
 	| { status: "unavailable" }
 	| { status: "error"; error: Error; failures: TrackerFailure[] };
@@ -66,12 +51,10 @@ export type CatalogDeps = {
 	searchTracker: (
 		query: string,
 		options: Partial<SearchOptions>,
-		control?: TrackerSearchControl,
 	) => Promise<TrackerSearchOutcome>;
 	upsertFromTracker: (results: SearchResult[]) => Promise<void>;
 	loadImageKeys: (torrentIds: string[]) => Promise<Map<string, string | null>>;
 	publicUrl: (key: string) => string;
-	enqueueCoverFetch: (torrentIds: string[]) => void;
 };
 
 /** Cached rows with their cover URL. */
@@ -100,19 +83,19 @@ export function toCatalogResults(
 
 export type StoreTrackerResultsDeps = Pick<
 	CatalogDeps,
-	"upsertFromTracker" | "loadImageKeys" | "publicUrl" | "enqueueCoverFetch"
+	"upsertFromTracker" | "loadImageKeys" | "publicUrl"
 >;
 
-/** Cache tracker results, attach known covers and queue the missing ones. */
+/** Cache tracker results and attach known covers (`torrent.covers` gets the rest). */
 export async function storeTrackerResults(
 	deps: StoreTrackerResultsDeps,
 	results: SearchResult[],
 ): Promise<CatalogSearchResult[]> {
 	await deps.upsertFromTracker(results);
 
-	const ids = results.map((r) => r.torrentId);
-	const imageKeyById = await deps.loadImageKeys(ids);
-	deps.enqueueCoverFetch(ids.filter((id) => !imageKeyById.get(id)));
+	const imageKeyById = await deps.loadImageKeys(
+		results.map((r) => r.torrentId),
+	);
 
 	return results.map((r) => {
 		const key = imageKeyById.get(r.torrentId) ?? null;
@@ -132,33 +115,12 @@ export function createCatalog(deps: CatalogDeps) {
 		};
 	};
 
-	/** Local hits of trackers that have not answered yet, minus fresh results. */
-	const pendingLocalHits = async (
-		query: string,
-		pending: TrackerSource[],
-		fresh: SearchResult[],
-	): Promise<CatalogSearchResult[]> => {
-		if (pending.length === 0) {
-			return [];
-		}
-		const sources = new Set(pending);
-		const freshIds = new Set(fresh.map((r) => r.torrentId));
-		const local = await deps.searchLocal(deps.normalizeTitle(query));
-		return mapLocal(
-			local.filter(
-				(hit) =>
-					!freshIds.has(hit.torrentId) &&
-					sources.has(parseTorrentId(hit.torrentId).source),
-			),
-		);
-	};
-
+	/** Waits for every tracker; throws when none of them answered. */
 	const searchRefresh = async (
 		query: string,
 		options: Partial<SearchOptions>,
-		control?: TrackerSearchControl,
 	): Promise<CatalogRefreshResponse> => {
-		const outcome = await deps.searchTracker(query, options, control);
+		const outcome = await deps.searchTracker(query, options);
 		if (outcome.status === "unavailable") {
 			throw new Error("Tracker unavailable");
 		}
@@ -166,17 +128,11 @@ export function createCatalog(deps: CatalogDeps) {
 			throw new TrackerSearchError(outcome.error, outcome.failures);
 		}
 
-		const pending = outcome.pending ?? [];
-		const results: CatalogSearchResult[] = [
-			...(await storeTrackerResults(deps, outcome.results)),
-			...(await pendingLocalHits(query, pending, outcome.results)),
-		].sort(compareTorrentQuality);
-
+		const results = await storeTrackerResults(deps, outcome.results);
 		return {
-			results,
+			results: results.sort(compareTorrentQuality),
 			totalResults: outcome.totalResults,
 			trackerFailures: outcome.failures,
-			pendingSources: pending,
 		};
 	};
 
@@ -192,30 +148,6 @@ export function createCatalog(deps: CatalogDeps) {
 		},
 
 		searchRefresh,
-
-		/**
-		 * Refresh from trackers; when every tracker fails, serve cached local hits
-		 * and report why instead of failing the whole search.
-		 */
-		searchRefreshOrLocal: async (
-			query: string,
-			options: Partial<SearchOptions>,
-			control?: TrackerSearchControl,
-		): Promise<CatalogRefreshResponse> => {
-			try {
-				return await searchRefresh(query, options, control);
-			} catch (error) {
-				if (!(error instanceof TrackerSearchError)) {
-					throw error;
-				}
-				const local = await search(query);
-				return {
-					...local,
-					trackerFailures: error.failures,
-					pendingSources: [],
-				};
-			}
-		},
 	};
 }
 

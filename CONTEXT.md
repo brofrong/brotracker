@@ -18,6 +18,10 @@ _Avoid_: Streaming search, refresh (the older one-shot search that waits for eve
 A persisted tracker hit (topic, title text, size, seeds, quality signals) stored for local search and covers.
 _Avoid_: Download, transfer (those are engine runtime state)
 
+**Cover**:
+The picture of a release, taken from its Topic page and kept in our own storage. Fetched when the release is on screen, not when it is found.
+_Avoid_: Poster (the Title's picture from TMDB)
+
 **Topic**:
 A tracker-side torrent listing identified by topic URL / namespaced torrent id (`rutracker:…` / `kinozal:…`).
 _Avoid_: Thread, post

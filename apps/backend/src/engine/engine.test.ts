@@ -316,6 +316,34 @@ describe("createEngine", () => {
 			expect(repo.metaRows.get(HASH)?.topicId).toBe("topic-1");
 		});
 
+		test("adds into the folder the user picked; an unknown one is refused", async () => {
+			const { engine, client, repo } = createTestEngine({
+				client: createFakeClient({ previewDetails: detailsFixture() }),
+			});
+			const source = {
+				kind: "magnet" as const,
+				uri: `magnet:?xt=urn:btih:${HASH}`,
+			};
+
+			await expect(
+				engine.addTorrent({
+					source,
+					target: { presetId: "gone" },
+					topicId: null,
+				}),
+			).rejects.toThrow(RangeError);
+			expect(repo.metaRows.has(HASH)).toBe(false);
+
+			await engine.addTorrent({
+				source,
+				target: { presetId: "series" },
+				topicId: null,
+			});
+			expect(client.addCalls.at(-1)?.opts.outputFolder).toBe(
+				"/downloads/series/Show S01",
+			);
+		});
+
 		test("does not pause when paused is not set", async () => {
 			const { engine, client } = createTestEngine({
 				client: createFakeClient({ previewDetails: detailsFixture() }),

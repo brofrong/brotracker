@@ -102,7 +102,10 @@ export type ManualAddInput = {
 
 export type AddTorrentInput = {
 	source: TorrentSource;
-	target: { presetKind: PresetKind } | { outputFolder: string }; // outputFolder is absolute, used by watch replace
+	target:
+		| { presetKind: PresetKind }
+		| { presetId: string }
+		| { outputFolder: string }; // outputFolder is absolute, used by watch replace
 	topicId: string | null;
 	onlyFiles?: number[];
 	paused?: boolean;

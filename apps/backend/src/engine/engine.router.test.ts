@@ -140,7 +140,7 @@ describe("engineRouter", () => {
 				},
 			}).add({
 				torrentFileUrl: "https://rutracker.org/forum/dl.php?t=1",
-				mediaType: "tv",
+				presetId: "series",
 			}),
 		).rejects.toMatchObject({
 			code: "PRECONDITION_FAILED",
@@ -148,24 +148,37 @@ describe("engineRouter", () => {
 		});
 	});
 
-	test("add passes topicId through to addFromTracker", async () => {
+	test("add maps an unknown folder to BAD_REQUEST", async () => {
+		await expect(
+			callerFor(fakeEngine(), {
+				addFromTracker: async () => {
+					throw new RangeError("unknown preset: gone");
+				},
+			}).add({
+				torrentFileUrl: "https://rutracker.org/forum/dl.php?t=1",
+				presetId: "gone",
+			}),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	});
+
+	test("add passes the folder and topicId to addFromTracker", async () => {
 		const calls: unknown[] = [];
 		const engine = fakeEngine();
 
 		await callerFor(engine, {
-			addFromTracker: async (url, kind, topicId) => {
-				calls.push({ url, kind, topicId });
+			addFromTracker: async (url, target, topicId) => {
+				calls.push({ url, target, topicId });
 			},
 		}).add({
 			torrentFileUrl: "https://rutracker.org/forum/dl.php?t=1",
-			mediaType: "tv",
+			presetId: "games",
 			topicId: "topic-7",
 		});
 
 		expect(calls).toEqual([
 			{
 				url: "https://rutracker.org/forum/dl.php?t=1",
-				kind: "tv",
+				target: { presetId: "games" },
 				topicId: "topic-7",
 			},
 		]);
@@ -176,12 +189,12 @@ describe("engineRouter", () => {
 		const engine = fakeEngine();
 
 		await callerFor(engine, {
-			addFromTracker: async (_url, _kind, topicId) => {
+			addFromTracker: async (_url, _target, topicId) => {
 				calls.push(topicId);
 			},
 		}).add({
 			torrentFileUrl: "https://rutracker.org/forum/dl.php?t=1",
-			mediaType: "films",
+			presetId: "films",
 		});
 
 		expect(calls).toEqual([null]);

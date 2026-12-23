@@ -1,37 +1,20 @@
-export type DeadlineResult<T> = { done: true; value: T } | { done: false };
-
-/** Resolve with the value if it settles within `ms`, otherwise report it as still running. */
-export async function withDeadline<T>(
-	promise: Promise<T>,
-	ms: number | undefined,
-): Promise<DeadlineResult<T>> {
-	if (ms === undefined) {
-		return { done: true, value: await promise };
-	}
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const deadline = new Promise<DeadlineResult<T>>((resolve) => {
-		timer = setTimeout(() => resolve({ done: false }), ms);
-	});
-	try {
-		return await Promise.race([
-			promise.then((value): DeadlineResult<T> => ({ done: true, value })),
-			deadline,
-		]);
-	} finally {
-		clearTimeout(timer);
-	}
-}
-
 /** Settle with the promise, or reject once it has been running for `ms`. */
 export async function rejectAfter<T>(
 	promise: Promise<T>,
 	ms: number,
 ): Promise<T> {
-	const result = await withDeadline(promise, ms);
-	if (!result.done) {
-		throw new Error(`Tracker search timed out after ${ms / 1000}s`);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const deadline = new Promise<never>((_resolve, reject) => {
+		timer = setTimeout(
+			() => reject(new Error(`Tracker search timed out after ${ms / 1000}s`)),
+			ms,
+		);
+	});
+	try {
+		return await Promise.race([promise, deadline]);
+	} finally {
+		clearTimeout(timer);
 	}
-	return result.value;
 }
 
 export type SearchPoolDeps = {
@@ -49,8 +32,7 @@ type PoolEntry<T> = {
 
 /**
  * Shares tracker searches by key: a repeated request joins the running search
- * (e.g. the UI polling a tracker that missed the deadline) or reuses its
- * result for `ttlMs` once it has finished. `task` must not reject.
+ * or reuses its result for `ttlMs` once it has finished. `task` must not reject.
  */
 export function createSearchPool<T>(deps: SearchPoolDeps) {
 	const retainMs = Math.max(deps.retainMs ?? 0, deps.ttlMs);

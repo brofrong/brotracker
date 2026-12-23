@@ -34,8 +34,15 @@ export function scoreHdr(hdr: QualityInput["hdr"]): number {
 	return hdr === "HDR" ? 35 : 0;
 }
 
-/** Smaller file is slightly better when other factors match. */
-export function scoreSize(sizeBytes: number): number {
+/**
+ * Smaller file is slightly better when other factors match. Only for video:
+ * a small game or program is not a better one, just a different one.
+ */
+export function scoreSize(
+	sizeBytes: number,
+	resolution: QualityInput["resolution"],
+): number {
+	if (!resolution) return 0;
 	const safe = Math.max(1, sizeBytes);
 	return -10 * Math.log10(safe / GB);
 }
@@ -45,7 +52,7 @@ export function scoreTorrentQuality(input: QualityInput): number {
 		scoreSeeds(input.seeds) +
 		scoreResolution(input.resolution) +
 		scoreHdr(input.hdr) +
-		scoreSize(input.size)
+		scoreSize(input.size, input.resolution)
 	);
 }
 
