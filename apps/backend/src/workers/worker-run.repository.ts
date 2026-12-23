@@ -5,6 +5,7 @@ import {
 	type WorkerLogLine,
 	workerRuns,
 } from "../db/workers/worker-run.schema";
+import { readStoredLog } from "./stored-log";
 import type { WorkerRunRecord, WorkerRunStore } from "./workers.types";
 
 function fromRow(row: typeof workerRuns.$inferSelect): WorkerRunRecord {
@@ -17,7 +18,7 @@ function fromRow(row: typeof workerRuns.$inferSelect): WorkerRunRecord {
 		finishedAt: row.finishedAt,
 		summary: row.summary,
 		error: row.error,
-		log: row.log ?? [],
+		log: readStoredLog(row.log),
 	};
 }
 

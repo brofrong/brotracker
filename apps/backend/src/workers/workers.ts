@@ -43,12 +43,17 @@ export function createWorkers(deps: WorkersDeps) {
 			deps.store.listByWorker(definition.id, 1),
 		]);
 		const lastRun = recent[0] ?? null;
+		const nextRunAt =
+			(await definition.nextRunAt?.({
+				lastStartedAt: lastRun?.startedAt ?? null,
+			})) ?? null;
 		return {
 			id: definition.id,
 			name: definition.name,
 			description: definition.description,
 			status: running ? "running" : "idle",
 			lastRun,
+			nextRunAt,
 		};
 	}
 

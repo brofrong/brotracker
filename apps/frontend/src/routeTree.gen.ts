@@ -16,7 +16,6 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as TorrentsRouteImport } from './routes/torrents'
 import { Route as WatchlistRouteImport } from './routes/watchlist'
-import { Route as WorkersRouteImport } from './routes/workers'
 import { Route as PersonIdRouteImport } from './routes/person.$id'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsDownloadsRouteImport } from './routes/settings.downloads'
@@ -26,9 +25,12 @@ import { Route as SettingsTrackersRouteImport } from './routes/settings.trackers
 import { Route as SettingsWatchlistRouteImport } from './routes/settings.watchlist'
 import { Route as TitleIndexRouteImport } from './routes/title.index'
 import { Route as TitleIdRouteImport } from './routes/title.$id'
+import { Route as WorkersIndexRouteImport } from './routes/workers.index'
 import { Route as WorkersIdRouteImport } from './routes/workers.$id'
 import { Route as SettingsTrackersIndexRouteImport } from './routes/settings.trackers.index'
 import { Route as SettingsTrackersTrackerRouteImport } from './routes/settings.trackers.$tracker'
+import { Route as SettingsWorkersIndexRouteImport } from './routes/settings.workers.index'
+import { Route as SettingsWorkersIdRouteImport } from './routes/settings.workers.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -63,11 +65,6 @@ const TorrentsRoute = TorrentsRouteImport.update({
 const WatchlistRoute = WatchlistRouteImport.update({
   id: '/watchlist',
   path: '/watchlist',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const WorkersRoute = WorkersRouteImport.update({
-  id: '/workers',
-  path: '/workers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PersonIdRoute = PersonIdRouteImport.update({
@@ -115,10 +112,15 @@ const TitleIdRoute = TitleIdRouteImport.update({
   path: '/title/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkersIndexRoute = WorkersIndexRouteImport.update({
+  id: '/workers/',
+  path: '/workers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkersIdRoute = WorkersIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => WorkersRoute,
+  id: '/workers/$id',
+  path: '/workers/$id',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsTrackersIndexRoute = SettingsTrackersIndexRouteImport.update({
   id: '/',
@@ -130,6 +132,16 @@ const SettingsTrackersTrackerRoute = SettingsTrackersTrackerRouteImport.update({
   path: '/$tracker',
   getParentRoute: () => SettingsTrackersRoute,
 } as any)
+const SettingsWorkersIndexRoute = SettingsWorkersIndexRouteImport.update({
+  id: '/workers/',
+  path: '/workers/',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsWorkersIdRoute = SettingsWorkersIdRouteImport.update({
+  id: '/workers/$id',
+  path: '/workers/$id',
+  getParentRoute: () => SettingsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -139,7 +151,6 @@ export interface FileRoutesByFullPath {
   '/stats': typeof StatsRoute
   '/torrents': typeof TorrentsRoute
   '/watchlist': typeof WatchlistRoute
-  '/workers': typeof WorkersRouteWithChildren
   '/person/$id': typeof PersonIdRoute
   '/settings/downloads': typeof SettingsDownloadsRoute
   '/settings/metadata': typeof SettingsMetadataRoute
@@ -150,8 +161,11 @@ export interface FileRoutesByFullPath {
   '/workers/$id': typeof WorkersIdRoute
   '/settings/': typeof SettingsIndexRoute
   '/title/': typeof TitleIndexRoute
+  '/workers/': typeof WorkersIndexRoute
   '/settings/trackers/$tracker': typeof SettingsTrackersTrackerRoute
+  '/settings/workers/$id': typeof SettingsWorkersIdRoute
   '/settings/trackers/': typeof SettingsTrackersIndexRoute
+  '/settings/workers/': typeof SettingsWorkersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -160,7 +174,6 @@ export interface FileRoutesByTo {
   '/stats': typeof StatsRoute
   '/torrents': typeof TorrentsRoute
   '/watchlist': typeof WatchlistRoute
-  '/workers': typeof WorkersRouteWithChildren
   '/person/$id': typeof PersonIdRoute
   '/settings/downloads': typeof SettingsDownloadsRoute
   '/settings/metadata': typeof SettingsMetadataRoute
@@ -170,8 +183,11 @@ export interface FileRoutesByTo {
   '/workers/$id': typeof WorkersIdRoute
   '/settings': typeof SettingsIndexRoute
   '/title': typeof TitleIndexRoute
+  '/workers': typeof WorkersIndexRoute
   '/settings/trackers/$tracker': typeof SettingsTrackersTrackerRoute
+  '/settings/workers/$id': typeof SettingsWorkersIdRoute
   '/settings/trackers': typeof SettingsTrackersIndexRoute
+  '/settings/workers': typeof SettingsWorkersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -182,7 +198,6 @@ export interface FileRoutesById {
   '/stats': typeof StatsRoute
   '/torrents': typeof TorrentsRoute
   '/watchlist': typeof WatchlistRoute
-  '/workers': typeof WorkersRouteWithChildren
   '/person/$id': typeof PersonIdRoute
   '/settings/downloads': typeof SettingsDownloadsRoute
   '/settings/metadata': typeof SettingsMetadataRoute
@@ -193,8 +208,11 @@ export interface FileRoutesById {
   '/workers/$id': typeof WorkersIdRoute
   '/settings/': typeof SettingsIndexRoute
   '/title/': typeof TitleIndexRoute
+  '/workers/': typeof WorkersIndexRoute
   '/settings/trackers/$tracker': typeof SettingsTrackersTrackerRoute
+  '/settings/workers/$id': typeof SettingsWorkersIdRoute
   '/settings/trackers/': typeof SettingsTrackersIndexRoute
+  '/settings/workers/': typeof SettingsWorkersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -206,7 +224,6 @@ export interface FileRouteTypes {
     | '/stats'
     | '/torrents'
     | '/watchlist'
-    | '/workers'
     | '/person/$id'
     | '/settings/downloads'
     | '/settings/metadata'
@@ -217,8 +234,11 @@ export interface FileRouteTypes {
     | '/workers/$id'
     | '/settings/'
     | '/title/'
+    | '/workers/'
     | '/settings/trackers/$tracker'
+    | '/settings/workers/$id'
     | '/settings/trackers/'
+    | '/settings/workers/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -227,7 +247,6 @@ export interface FileRouteTypes {
     | '/stats'
     | '/torrents'
     | '/watchlist'
-    | '/workers'
     | '/person/$id'
     | '/settings/downloads'
     | '/settings/metadata'
@@ -237,8 +256,11 @@ export interface FileRouteTypes {
     | '/workers/$id'
     | '/settings'
     | '/title'
+    | '/workers'
     | '/settings/trackers/$tracker'
+    | '/settings/workers/$id'
     | '/settings/trackers'
+    | '/settings/workers'
   id:
     | '__root__'
     | '/'
@@ -248,7 +270,6 @@ export interface FileRouteTypes {
     | '/stats'
     | '/torrents'
     | '/watchlist'
-    | '/workers'
     | '/person/$id'
     | '/settings/downloads'
     | '/settings/metadata'
@@ -259,8 +280,11 @@ export interface FileRouteTypes {
     | '/workers/$id'
     | '/settings/'
     | '/title/'
+    | '/workers/'
     | '/settings/trackers/$tracker'
+    | '/settings/workers/$id'
     | '/settings/trackers/'
+    | '/settings/workers/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -271,10 +295,11 @@ export interface RootRouteChildren {
   StatsRoute: typeof StatsRoute
   TorrentsRoute: typeof TorrentsRoute
   WatchlistRoute: typeof WatchlistRoute
-  WorkersRoute: typeof WorkersRouteWithChildren
   PersonIdRoute: typeof PersonIdRoute
   TitleIdRoute: typeof TitleIdRoute
+  WorkersIdRoute: typeof WorkersIdRoute
   TitleIndexRoute: typeof TitleIndexRoute
+  WorkersIndexRoute: typeof WorkersIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -326,13 +351,6 @@ declare module '@tanstack/react-router' {
       path: '/watchlist'
       fullPath: '/watchlist'
       preLoaderRoute: typeof WatchlistRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/workers': {
-      id: '/workers'
-      path: '/workers'
-      fullPath: '/workers'
-      preLoaderRoute: typeof WorkersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/person/$id': {
@@ -398,12 +416,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TitleIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workers/': {
+      id: '/workers/'
+      path: '/workers'
+      fullPath: '/workers/'
+      preLoaderRoute: typeof WorkersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/workers/$id': {
       id: '/workers/$id'
-      path: '/$id'
+      path: '/workers/$id'
       fullPath: '/workers/$id'
       preLoaderRoute: typeof WorkersIdRouteImport
-      parentRoute: typeof WorkersRoute
+      parentRoute: typeof rootRouteImport
     }
     '/settings/trackers/': {
       id: '/settings/trackers/'
@@ -418,6 +443,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/trackers/$tracker'
       preLoaderRoute: typeof SettingsTrackersTrackerRouteImport
       parentRoute: typeof SettingsTrackersRoute
+    }
+    '/settings/workers/': {
+      id: '/settings/workers/'
+      path: '/workers'
+      fullPath: '/settings/workers/'
+      preLoaderRoute: typeof SettingsWorkersIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/workers/$id': {
+      id: '/settings/workers/$id'
+      path: '/workers/$id'
+      fullPath: '/settings/workers/$id'
+      preLoaderRoute: typeof SettingsWorkersIdRouteImport
+      parentRoute: typeof SettingsRoute
     }
   }
 }
@@ -442,6 +481,8 @@ interface SettingsRouteChildren {
   SettingsTrackersRoute: typeof SettingsTrackersRouteWithChildren
   SettingsWatchlistRoute: typeof SettingsWatchlistRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  SettingsWorkersIdRoute: typeof SettingsWorkersIdRoute
+  SettingsWorkersIndexRoute: typeof SettingsWorkersIndexRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
@@ -451,22 +492,13 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsTrackersRoute: SettingsTrackersRouteWithChildren,
   SettingsWatchlistRoute: SettingsWatchlistRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  SettingsWorkersIdRoute: SettingsWorkersIdRoute,
+  SettingsWorkersIndexRoute: SettingsWorkersIndexRoute,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
   SettingsRouteChildren,
 )
-
-interface WorkersRouteChildren {
-  WorkersIdRoute: typeof WorkersIdRoute
-}
-
-const WorkersRouteChildren: WorkersRouteChildren = {
-  WorkersIdRoute: WorkersIdRoute,
-}
-
-const WorkersRouteWithChildren =
-  WorkersRoute._addFileChildren(WorkersRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -476,10 +508,11 @@ const rootRouteChildren: RootRouteChildren = {
   StatsRoute: StatsRoute,
   TorrentsRoute: TorrentsRoute,
   WatchlistRoute: WatchlistRoute,
-  WorkersRoute: WorkersRouteWithChildren,
   PersonIdRoute: PersonIdRoute,
   TitleIdRoute: TitleIdRoute,
+  WorkersIdRoute: WorkersIdRoute,
   TitleIndexRoute: TitleIndexRoute,
+  WorkersIndexRoute: WorkersIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
