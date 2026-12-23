@@ -260,38 +260,69 @@
 	},
 	"home": {
 		"title": "Главная",
-		"transferStats": {
-			"loading": "Загрузка статистики",
-			"loadFailed": "Не удалось загрузить статистику",
-			"emptyTitle": "Нет данных о передаче",
-			"emptyDescription": "Статистика появится после первой передачи данных.",
-			"heading": "Статистика передачи",
+		"spotlight": {
+			"eyebrow": "В тренде · №{{place}}",
+			"open": "Открыть",
+			"pick": "Другие тайтлы из трендов"
+		},
+		"kind": {
+			"films": "Фильм",
+			"tv": "Сериал"
+		},
+		"rails": {
+			"trending": "В тренде",
+			"films": "Новинки кино",
+			"series": "Сериалы",
+			"soon": "Скоро выйдет"
+		},
+		"feeds": {
+			"trendingDay": "Сегодня",
+			"trendingWeek": "За неделю",
+			"filmsCinema": "В кино",
+			"filmsDigital": "В цифре",
+			"seriesNew": "Новые",
+			"seriesOnAir": "Идут сейчас",
+			"filmsSoon": "Фильмы",
+			"seriesSoon": "Сериалы"
+		},
+		"feedEmpty": "Здесь пока пусто.",
+		"feedFailed": "Этот список не загрузился",
+		"retry": "Повторить",
+		"marks": {
 			"downloaded": "Скачано",
-			"uploaded": "Отдано",
-			"ratio": "Ratio",
-			"ratioHint": "отдано / скачано",
-			"freeDisk": "Свободно на диске",
-			"dailyTraffic": "Передача по дням",
-			"cumulativeTraffic": "Трафик за период",
-			"uploadedCumulative": "Отдано (накопительно)",
-			"downloadedCumulative": "Скачано (накопительно)",
-			"historyEmpty": "История пока пуста: снапшоты пишутся каждый час, дневная динамика появится завтра."
+			"downloading": "Качается",
+			"tracking": "Слежу",
+			"waiting": "Жду"
 		},
-		"discover": {
-			"heading": "Discover",
-			"carouselAria": "Тренды дня",
-			"loading": "Загрузка Discover",
-			"unavailableTitle": "Discover недоступен",
-			"unavailableDescription": "Добавьте TMDB API key в настройках, чтобы видеть подборку. Остальная главная работает как обычно.",
-			"emptyTitle": "Discover пуст",
-			"emptyDescription": "TMDB не вернул тренды."
+		"notice": {
+			"noKey": {
+				"title": "Подключите TMDB",
+				"description": "С ключом TMDB здесь появятся тренды, новинки кино и сериалов и ближайшие премьеры. Ключ бесплатный."
+			},
+			"down": {
+				"title": "TMDB не отвечает",
+				"description": "Попробуйте ещё раз. Если не поможет, проверьте ключ и прокси в настройках."
+			}
 		},
-		"titleWatchFeed": {
-			"heading": "Обновления сериалов",
-			"loading": "Загрузка ленты обновлений",
-			"loadFailed": "Не удалось загрузить ленту обновлений",
-			"emptyTitle": "Пока нет обновлений",
-			"emptyDescription": "Добавьте сериал в слежение на странице тайтла, чтобы видеть здесь обновления раздач.",
+		"pulse": {
+			"mood": {
+				"downloading": "Качаем",
+				"seeding": "Раздаём",
+				"quiet": "Тишина",
+				"offline": "Движок не отвечает"
+			},
+			"active": "{{downloading}} качается · {{seeding}} раздаётся",
+			"offlineHint": "Загрузки продолжатся, когда он запустится",
+			"download": "Скачивание",
+			"upload": "Отдача",
+			"today": "Сегодня",
+			"chart": "Скорость скачивания и отдачи за последние 10 минут",
+			"stats": "Статистика",
+			"failed": "Не удалось узнать, что с закачками."
+		},
+		"updates": {
+			"heading": "Обновления",
+			"loadFailed": "Не удалось загрузить обновления.",
 			"events": {
 				"torrentUpdated": "Раздача обновилась",
 				"progressChanged": "Прогресс обновился",

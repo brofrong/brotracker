@@ -260,38 +260,69 @@
 	},
 	"home": {
 		"title": "Home",
-		"transferStats": {
-			"loading": "Loading stats",
-			"loadFailed": "Failed to load stats",
-			"emptyTitle": "No transfer data",
-			"emptyDescription": "Stats will appear after the first data transfer.",
-			"heading": "Transfer stats",
+		"spotlight": {
+			"eyebrow": "Trending · #{{place}}",
+			"open": "Open",
+			"pick": "Other trending titles"
+		},
+		"kind": {
+			"films": "Movie",
+			"tv": "Series"
+		},
+		"rails": {
+			"trending": "Trending",
+			"films": "New movies",
+			"series": "Series",
+			"soon": "Coming soon"
+		},
+		"feeds": {
+			"trendingDay": "Today",
+			"trendingWeek": "This week",
+			"filmsCinema": "In theaters",
+			"filmsDigital": "Digital",
+			"seriesNew": "New",
+			"seriesOnAir": "On air",
+			"filmsSoon": "Movies",
+			"seriesSoon": "Series"
+		},
+		"feedEmpty": "Nothing here yet.",
+		"feedFailed": "This list didn't load",
+		"retry": "Try again",
+		"marks": {
 			"downloaded": "Downloaded",
-			"uploaded": "Uploaded",
-			"ratio": "Ratio",
-			"ratioHint": "uploaded / downloaded",
-			"freeDisk": "Free disk space",
-			"dailyTraffic": "Daily transfer",
-			"cumulativeTraffic": "Traffic over period",
-			"uploadedCumulative": "Uploaded (cumulative)",
-			"downloadedCumulative": "Downloaded (cumulative)",
-			"historyEmpty": "History is empty for now: snapshots are written every hour, daily trends will appear tomorrow."
+			"downloading": "Downloading",
+			"tracking": "Following",
+			"waiting": "Waiting"
 		},
-		"discover": {
-			"heading": "Discover",
-			"carouselAria": "Today's trends",
-			"loading": "Loading Discover",
-			"unavailableTitle": "Discover unavailable",
-			"unavailableDescription": "Add a TMDB API key in settings to see recommendations. The rest of Home still works as usual.",
-			"emptyTitle": "Discover is empty",
-			"emptyDescription": "TMDB returned no trends."
+		"notice": {
+			"noKey": {
+				"title": "Connect TMDB",
+				"description": "With a TMDB key, trends, new movies and series and upcoming premieres show up here. The key is free."
+			},
+			"down": {
+				"title": "TMDB isn't answering",
+				"description": "Try again. If that doesn't help, check the key and proxy in settings."
+			}
 		},
-		"titleWatchFeed": {
-			"heading": "Series updates",
-			"loading": "Loading update feed",
-			"loadFailed": "Failed to load update feed",
-			"emptyTitle": "No updates yet",
-			"emptyDescription": "Follow a series on its Title page to see torrent updates here.",
+		"pulse": {
+			"mood": {
+				"downloading": "Downloading",
+				"seeding": "Seeding",
+				"quiet": "All quiet",
+				"offline": "Engine isn't answering"
+			},
+			"active": "{{downloading}} downloading · {{seeding}} seeding",
+			"offlineHint": "Transfers will go on once it starts",
+			"download": "Download",
+			"upload": "Upload",
+			"today": "Today",
+			"chart": "Download and upload speed over the last 10 minutes",
+			"stats": "Stats",
+			"failed": "Couldn't check on the transfers."
+		},
+		"updates": {
+			"heading": "Updates",
+			"loadFailed": "Couldn't load updates.",
 			"events": {
 				"torrentUpdated": "Torrent updated",
 				"progressChanged": "Progress updated",

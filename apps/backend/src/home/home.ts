@@ -105,23 +105,11 @@ export function buildTransferDays(
 	return result;
 }
 
-export type DiscoverCard = {
-	titleId: string;
-	name: string;
-	poster: string | null;
-	year: number | null;
-	kind: "films" | "tv";
-	/** TMDB vote average rounded to 1 decimal; `null` when unrated. */
-	rating: number | null;
-};
-
-export type DiscoverFeed = {
-	items: DiscoverCard[];
-};
-
 export type TitleWatchFeedItem = {
 	id: string;
 	titleId: string;
+	/** `null` when the Title is no longer watched. */
+	titleName: string | null;
 	kind: TitleWatchEventKind;
 	message: string | null;
 	createdAt: string;
@@ -139,7 +127,7 @@ export type ComposeWidgetRequest = {
 	widget: string;
 };
 
-export type ComposeWidgetData = TransferStats | DiscoverFeed | TitleWatchFeed;
+export type ComposeWidgetData = TransferStats | TitleWatchFeed;
 
 export type ComposeResponse = {
 	widgets: Record<string, WidgetEnvelope<ComposeWidgetData>>;
@@ -151,10 +139,10 @@ export type HomeDeps = {
 	getTransferHistory?: () => Promise<TransferDay[]>;
 	/** Optional recent speed samples seeding the live chart; failures are swallowed. */
 	getRecentSpeeds?: () => Promise<SpeedSamplePoint[]>;
-	/** `null` = TMDB unavailable / error; `[]` = empty feed. */
-	getDiscoverFeed: (language: string) => Promise<DiscoverCard[] | null>;
 	/** Newest-first watch events for tracked TV titles; `[]` when there's nothing to show. */
 	getTitleWatchEvents: () => Promise<TitleWatchEvent[]>;
+	/** Optional Title id → name; failures are swallowed so events still render. */
+	getTitleNames?: () => Promise<Map<string, string>>;
 };
 
 function hasTitleId(
@@ -167,10 +155,8 @@ export function createHome(deps: HomeDeps) {
 	return {
 		compose: async ({
 			widgets,
-			language = "ru-RU",
 		}: {
 			widgets: ComposeWidgetRequest[];
-			language?: string;
 		}): Promise<ComposeResponse> => {
 			const result: Record<string, WidgetEnvelope<ComposeWidgetData>> = {};
 
@@ -207,25 +193,15 @@ export function createHome(deps: HomeDeps) {
 					continue;
 				}
 
-				if (widget === "discoverFeed") {
-					const items = await deps.getDiscoverFeed(language);
-					if (items === null) {
-						result[key] = { status: "unavailable" };
-						continue;
-					}
-					if (items.length === 0) {
-						result[key] = { status: "empty" };
-						continue;
-					}
-					result[key] = { status: "ok", data: { items } };
-					continue;
-				}
-
 				if (widget === "titleWatchFeed") {
-					const events = await deps.getTitleWatchEvents();
+					const [events, names] = await Promise.all([
+						deps.getTitleWatchEvents(),
+						deps.getTitleNames?.().catch(() => undefined),
+					]);
 					const items = events.filter(hasTitleId).map((event) => ({
 						id: event.id,
 						titleId: event.titleId,
+						titleName: names?.get(event.titleId) ?? null,
 						kind: event.kind,
 						message: event.message,
 						createdAt: event.createdAt,

@@ -3,7 +3,7 @@ import z from "zod";
 
 import { toTmdbLanguage } from "../i18n/locale";
 import { protectedProcedure, router } from "../trpc";
-import { home } from "./index";
+import { discover, getTitleMarks, home, transferPulse } from "./index";
 import { getSpeedHistory, SPEED_HISTORY_MAX_DAYS } from "./transfer-history";
 
 const dayString = z
@@ -24,12 +24,18 @@ export const homeRouter = router({
 				),
 			}),
 		)
-		.query(async ({ ctx, input }) =>
-			home.compose({
-				...input,
-				language: toTmdbLanguage(ctx.locale),
-			}),
-		),
+		.query(({ input }) => home.compose(input)),
+
+	/** Spotlight and carousels from TMDB, in the user's language. */
+	discover: protectedProcedure.query(({ ctx }) =>
+		discover(toTmdbLanguage(ctx.locale)),
+	),
+
+	/** Title id → what the user already has or waits for. */
+	titleMarks: protectedProcedure.query(() => getTitleMarks()),
+
+	/** Live numbers for the compact transfer strip. */
+	transferPulse: protectedProcedure.query(() => transferPulse()),
 
 	speedHistory: protectedProcedure
 		.input(

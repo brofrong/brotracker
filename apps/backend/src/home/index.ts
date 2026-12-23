@@ -1,10 +1,12 @@
 import { EngineUnavailableError } from "../engine/engine.types";
 import { engine } from "../engine/index";
 import { resolveTmdbCredentials } from "../settings/provider-settings";
-import { getTitleWatchFeed } from "../title";
+import { getTitleWatchFeed, listWatchlistRecords, titleModule } from "../title";
 import { logger } from "../utils/logger";
 import { createHome } from "./home";
-import { createFetchDiscoverFeed } from "./tmdb-discover";
+import { buildTitleMarks } from "./title-marks";
+import { createDiscover } from "./tmdb-discover";
+import { getTodayTraffic } from "./today-traffic";
 import {
 	getRecentSpeeds,
 	getTransferHistory,
@@ -12,6 +14,7 @@ import {
 	recordTransferSnapshot,
 	toTransferStats,
 } from "./transfer-history";
+import { createTransferPulse } from "./transfer-pulse";
 
 const TITLE_WATCH_FEED_LIMIT = 20;
 
@@ -35,15 +38,47 @@ export const home = createHome({
 	},
 	getTransferHistory,
 	getRecentSpeeds,
-	getDiscoverFeed: createFetchDiscoverFeed(resolveTmdbCredentials),
 	getTitleWatchEvents: () => getTitleWatchFeed(TITLE_WATCH_FEED_LIMIT),
+	getTitleNames: async () =>
+		new Map(
+			(await listWatchlistRecords()).flatMap((watch) =>
+				watch.titleId && watch.titleName
+					? [[watch.titleId, watch.titleName] as const]
+					: [],
+			),
+		),
 });
+
+/** TMDB lists for Home, cached for the life of the process. */
+export const discover = createDiscover({
+	resolveCredentials: resolveTmdbCredentials,
+});
+
+export const transferPulse = createTransferPulse({
+	getSpeeds: () => engine.getTransferStats(),
+	listStates: async () =>
+		(await engine.listTorrents()).map((torrent) => torrent.stateKind),
+	getToday: () => getTodayTraffic(),
+	getRecentSpeeds,
+});
+
+export async function getTitleMarks() {
+	const [watches, { links }, torrents] = await Promise.all([
+		listWatchlistRecords(),
+		titleModule.transferLinks(),
+		engine.listTorrents().catch((error: unknown) => {
+			if (error instanceof EngineUnavailableError) {
+				return [];
+			}
+			throw error;
+		}),
+	]);
+	return buildTitleMarks({ watches, links, torrents });
+}
 
 export type {
 	ComposeResponse,
 	ComposeWidgetRequest,
-	DiscoverCard,
-	DiscoverFeed,
 	Home,
 	SpeedSamplePoint,
 	TitleWatchFeed,

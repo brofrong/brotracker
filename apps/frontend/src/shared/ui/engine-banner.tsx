@@ -14,11 +14,7 @@ import {
 /**
  * Warns when the built-in torrent engine is not ready (starting up or down
  * after a crash); hides itself once the supervisor reports "ready". Shown on
- * the Torrents page and on Home, next to whatever those pages already render.
- *
- * Lives in shared/ui (not features/torrents) because both the torrents and
- * home features render it; per docs/adr/0002, features must not import each
- * other, so anything shared gets promoted here.
+ * the Torrents page; Home says the same in its transfer strip.
  */
 export function EngineBanner() {
 	const { t } = useTranslation("common");
