@@ -18,6 +18,7 @@ import { tryServeMedia } from "./http/media-proxy";
 import { tryServeStatic } from "./http/static";
 import { createStreamHandler } from "./http/stream-proxy";
 import { ensureBetterAuthSecret } from "./settings/app-settings";
+import { recordActivity, startTorrentLog } from "./stats";
 import { ensureBucket } from "./storage/s3";
 import { startTrackerWarmup } from "./torrent/tracker-warmup";
 import { createContext } from "./trpc/context";
@@ -29,7 +30,8 @@ await runMigrations();
 
 startEngine();
 
-startTransferSnapshotScheduler();
+startTransferSnapshotScheduler({ onSample: recordActivity });
+startTorrentLog();
 startWorkers();
 startTrackerWarmup();
 

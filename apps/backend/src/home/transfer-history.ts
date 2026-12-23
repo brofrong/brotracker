@@ -263,23 +263,33 @@ export async function backfillDailySpeedStatsIfEmpty(): Promise<void> {
 	);
 }
 
-async function captureTransferState(): Promise<void> {
-	const stats = toTransferStats(await engine.getTransferStats());
-	await recordTransferSnapshot(stats);
-	await recordSpeedSample(stats);
+type SampleListener = (stats: EngineTransferStats, now: Date) => Promise<void>;
+
+async function captureTransferState(onSample?: SampleListener): Promise<void> {
+	const engineStats = await engine.getTransferStats();
+	const now = new Date();
+	const stats = toTransferStats(engineStats);
+	await recordTransferSnapshot(stats, now);
+	await recordSpeedSample(stats, now);
+	await onSample?.(engineStats, now);
 	await pruneSpeedSamples();
 }
 
 /** Samples counters and speed in the background so history accumulates while the backend is up. Returns a stop function. */
-export function startTransferSnapshotScheduler(
-	intervalMs: number = SAMPLING_INTERVAL_MS,
-): () => void {
+export function startTransferSnapshotScheduler({
+	intervalMs = SAMPLING_INTERVAL_MS,
+	onSample,
+}: {
+	intervalMs?: number;
+	/** Gets every reading too, e.g. to keep a log of its own. */
+	onSample?: SampleListener;
+} = {}): () => void {
 	void backfillDailySpeedStatsIfEmpty().catch((err: unknown) => {
 		logger.warn({ err }, "Daily speed stats backfill failed");
 	});
 
 	const tick = () =>
-		captureTransferState().catch((err) => {
+		captureTransferState(onSample).catch((err) => {
 			if (!(err instanceof EngineUnavailableError)) {
 				logger.warn({ err }, "Transfer snapshot failed");
 			}
