@@ -1,8 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
+import { DEFAULT_WATCHLIST_SETTINGS } from "../settings/watchlist-settings";
+import type { WantedRelease } from "./release-rules";
 import type { Title, TitleKind, TopicLiveTorrent } from "./title.types";
-import type { TitleWatchRecord } from "./watch/check-topic-now";
+import {
+	NO_WATCH_DETAILS,
+	type RecordWatchEventInput,
+	type TitleWatchRecord,
+} from "./watch/check-topic-now";
 import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
+import type { TitleSchedule } from "./watch/title-schedule";
+import type { TitleWatchEvent } from "./watch/title-watch-event";
 import {
 	createWatchlist,
 	type WatchlistDeps,
@@ -34,6 +42,7 @@ const watchRecord = (
 	lastError: null,
 	waitingOutcome: null,
 	waitingOutcomeDetail: null,
+	...NO_WATCH_DETAILS,
 	createdAt: "2026-10-01T00:00:00.000Z",
 	...overrides,
 });
@@ -84,6 +93,8 @@ type Fake = {
 	rows: Map<string, TitleWatchRecord>;
 	checkedWaiting: string[];
 	checkedTracking: string[];
+	events: RecordWatchEventInput[];
+	links: Array<[string, string]>;
 };
 
 function makeFake(
@@ -92,6 +103,8 @@ function makeFake(
 		titles?: Record<string, Title>;
 		torrents?: TopicLiveTorrent[];
 		engineTorrents?: EngineTorrentSummary[];
+		schedule?: TitleSchedule;
+		news?: TitleWatchEvent[];
 		checkWaiting?: (rows: Map<string, TitleWatchRecord>, id: string) => void;
 	} = {},
 ): Fake {
@@ -99,6 +112,8 @@ function makeFake(
 	for (const row of opts.rows ?? []) rows.set(row.id, { ...row });
 	const checkedWaiting: string[] = [];
 	const checkedTracking: string[] = [];
+	const events: RecordWatchEventInput[] = [];
+	const links: Array<[string, string]> = [];
 	let nextId = 0;
 
 	const deps: WatchlistDeps = {
@@ -139,6 +154,20 @@ function makeFake(
 			checkedTracking.push(topicUrl);
 			return { status: "unchanged", checkedAt: NOW };
 		},
+		loadRules: async () => DEFAULT_WATCHLIST_SETTINGS,
+		loadLastSearchStart: async () => "2026-10-17T09:00:00.000Z",
+		fetchSchedule: async () => {
+			if (!opts.schedule) throw new Error("TMDB is down");
+			return opts.schedule;
+		},
+		listRecentEvents: async () => opts.news ?? [],
+		listHistory: async () => [],
+		recordEvent: async (event) => {
+			events.push(event);
+		},
+		linkTopic: async (topicId, titleId) => {
+			links.push([topicId, titleId]);
+		},
 		now: () => NOW,
 		newId: () => {
 			nextId += 1;
@@ -146,7 +175,7 @@ function makeFake(
 		},
 	};
 
-	return { deps, rows, checkedWaiting, checkedTracking };
+	return { deps, rows, checkedWaiting, checkedTracking, events, links };
 }
 
 describe("watchlist.wait", () => {
@@ -411,6 +440,15 @@ describe("watchlist.list", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			wanted: null,
+			releaseTitle: null,
+			findings: null,
+			schedule: null,
+			isPackDownloaded: false,
+			nextSeason: null,
+			nextCheckAt: null,
+			completedBy: null,
+			keepWatching: false,
 			episodes: null,
 			transfer: {
 				hash: "h1",
@@ -733,5 +771,296 @@ describe("watchlist.setState", () => {
 				watch: "paused",
 			}),
 		).toBeNull();
+	});
+});
+
+const SCHEDULE: TitleSchedule = {
+	fetchedAt: NOW,
+	status: "Returning Series",
+	releaseDate: null,
+	digitalDate: null,
+	nextEpisode: {
+		season: 3,
+		episode: 1,
+		airDate: "2027-01-10",
+		name: null,
+	},
+	lastEpisode: null,
+	seasons: [
+		{ number: 1, episodes: 9, airDate: "2023-01-15" },
+		{ number: 2, episodes: 7, airDate: "2025-04-13" },
+	],
+};
+
+const WANTED: WantedRelease = {
+	minResolution: "4K",
+	maxResolution: null,
+	hdr: "hdr",
+	voice: null,
+	minSizeGb: null,
+	maxSizeGb: null,
+	includeWords: [],
+	excludeWords: [],
+	trackers: [],
+};
+
+const NO_RULES: WantedRelease = {
+	...WANTED,
+	minResolution: null,
+	hdr: null,
+};
+
+const tvRecord = (overrides: Partial<TitleWatchRecord> = {}) =>
+	watchRecord({
+		titleId: "tmdb:tv:2",
+		kind: "tv",
+		season: 2,
+		watch: "tracking",
+		topicUrl: TOPIC,
+		schedule: SCHEDULE,
+		...overrides,
+	});
+
+describe("waiting for a particular release", () => {
+	test("a new film watch keeps the rules and the calendar", async () => {
+		const fake = makeFake({
+			titles: { "tmdb:films:1": title("films") },
+			schedule: SCHEDULE,
+		});
+		await createWatchlist(fake.deps).wait({
+			titleId: "tmdb:films:1",
+			wanted: WANTED,
+		});
+		expect(fake.rows.get("new-1")).toMatchObject({
+			watch: "waiting",
+			wanted: WANTED,
+			schedule: SCHEDULE,
+		});
+		expect(fake.events.map((event) => event.kind)).toEqual(["waiting-started"]);
+	});
+
+	test("TMDB's calendar being down does not stop the wait", async () => {
+		const fake = makeFake({ titles: { "tmdb:films:1": title("films") } });
+		await createWatchlist(fake.deps).wait({ titleId: "tmdb:films:1" });
+		expect(fake.rows.get("new-1")).toMatchObject({
+			watch: "waiting",
+			wanted: null,
+			schedule: null,
+		});
+	});
+
+	test.each(["downloading", "completed"] as const)(
+		"a %s film waits again for the described release, not for the one it has",
+		async (state) => {
+			const fake = makeFake({
+				rows: [
+					watchRecord({
+						watch: state,
+						topicUrl: TOPIC,
+						completedBy: state === "completed" ? "auto" : null,
+						releaseTitle: "1080p",
+					}),
+				],
+			});
+			const view = await createWatchlist(fake.deps).wait({
+				titleId: "tmdb:films:1",
+				wanted: WANTED,
+			});
+			expect(view.id).toBe("w1");
+			expect(fake.rows.get("w1")).toMatchObject({
+				watch: "waiting",
+				topicUrl: null,
+				wanted: WANTED,
+				ignoredTopics: [TOPIC],
+				completedBy: null,
+				releaseTitle: null,
+			});
+			// The files already here stay linked to the Title.
+			expect(fake.links).toEqual([["rutracker:100", "tmdb:films:1"]]);
+		},
+	);
+
+	test("rules that say nothing leave a downloaded film alone", async () => {
+		const row = watchRecord({ watch: "completed", topicUrl: TOPIC });
+		const fake = makeFake({ rows: [row] });
+		await createWatchlist(fake.deps).wait({
+			titleId: "tmdb:films:1",
+			wanted: NO_RULES,
+		});
+		expect(fake.rows.get("w1")).toEqual(row);
+	});
+
+	test("changing the rules forgets the answer about the old ones", async () => {
+		const fake = makeFake({
+			rows: [
+				watchRecord({
+					waitingOutcome: "no-hdr",
+					findings: { checkedAt: NOW, matched: 1, unrelated: 0, rejected: [] },
+				}),
+			],
+		});
+		const watchlist = createWatchlist(fake.deps);
+		const item = await watchlist.setWanted({ id: "w1", wanted: WANTED });
+		expect(item).toMatchObject({
+			wanted: WANTED,
+			waitingOutcome: null,
+			findings: null,
+		});
+		await watchlist.setWanted({ id: "w1", wanted: NO_RULES });
+		expect(fake.rows.get("w1")?.wanted).toBeNull();
+	});
+
+	test("rules can't change once a release is found", async () => {
+		const fake = makeFake({
+			rows: [watchRecord({ watch: "downloading", topicUrl: TOPIC })],
+		});
+		await expect(
+			createWatchlist(fake.deps).setWanted({ id: "w1", wanted: WANTED }),
+		).rejects.toThrow(WatchlistError);
+	});
+});
+
+describe("completed watches", () => {
+	test("a restored series is followed again and stays so", async () => {
+		const fake = makeFake({
+			rows: [
+				tvRecord({
+					watch: "completed",
+					completedBy: "auto",
+					packDownloadedAt: NOW,
+				}),
+			],
+		});
+		const item = await createWatchlist(fake.deps).restore({ id: "w1" });
+		expect(item).toMatchObject({
+			watch: "tracking",
+			keepWatching: true,
+			topicUrl: TOPIC,
+			completedBy: null,
+		});
+	});
+
+	test("a film comes back only with a release to wait for", async () => {
+		const fake = makeFake({
+			rows: [
+				watchRecord({
+					watch: "completed",
+					completedBy: "auto",
+					topicUrl: TOPIC,
+				}),
+			],
+		});
+		const watchlist = createWatchlist(fake.deps);
+		await expect(watchlist.restore({ id: "w1" })).rejects.toThrow(
+			WatchlistError,
+		);
+		await expect(
+			watchlist.restore({ id: "w1", wanted: NO_RULES }),
+		).rejects.toThrow(WatchlistError);
+		expect(fake.rows.get("w1")?.watch).toBe("completed");
+
+		await watchlist.restore({ id: "w1", wanted: WANTED });
+		expect(fake.rows.get("w1")).toMatchObject({
+			watch: "waiting",
+			ignoredTopics: [TOPIC],
+			wanted: WANTED,
+		});
+	});
+
+	test("only a completed watch can be restored", async () => {
+		const fake = makeFake({ rows: [tvRecord()] });
+		await expect(
+			createWatchlist(fake.deps).restore({ id: "w1" }),
+		).rejects.toThrow(WatchlistError);
+	});
+
+	test("finished by hand, but not while still waiting", async () => {
+		const fake = makeFake({
+			rows: [tvRecord({ keepWatching: true }), watchRecord({ id: "w2" })],
+		});
+		const watchlist = createWatchlist(fake.deps);
+		expect(await watchlist.finish({ id: "w1" })).toMatchObject({
+			watch: "completed",
+			completedBy: "user",
+			keepWatching: false,
+		});
+		await expect(watchlist.finish({ id: "w2" })).rejects.toThrow(
+			WatchlistError,
+		);
+	});
+});
+
+describe("watchlist.waitNextSeason", () => {
+	test("waits for the season TMDB lists, once this one is on disk", async () => {
+		const fake = makeFake({
+			rows: [tvRecord({ packDownloadedAt: NOW, wanted: WANTED })],
+		});
+		const watchlist = createWatchlist(fake.deps);
+		expect((await watchlist.list())[0]?.nextSeason).toBe(3);
+		await watchlist.waitNextSeason({ id: "w1" });
+		expect(fake.rows.get("w1")).toMatchObject({
+			watch: "waiting",
+			season: 3,
+			topicUrl: null,
+			ignoredTopics: [TOPIC],
+			packDownloadedAt: null,
+			wanted: WANTED,
+		});
+		expect(fake.events.at(-1)).toMatchObject({
+			kind: "next-season",
+			message: "3",
+		});
+	});
+
+	test("refuses while episodes of this season are missing", async () => {
+		const row = tvRecord();
+		const fake = makeFake({ rows: [row] });
+		await expect(
+			createWatchlist(fake.deps).waitNextSeason({ id: "w1" }),
+		).rejects.toThrow(WatchlistError);
+		expect(fake.rows.get("w1")).toEqual(row);
+	});
+});
+
+describe("watchlist.overview", () => {
+	test("tells when each kind of watch is checked next and names the news", async () => {
+		const event = (id: string, titleId: string | null): TitleWatchEvent => ({
+			id,
+			titleId,
+			topicUrl: null,
+			kind: "download-started",
+			message: null,
+			previousSize: null,
+			newSize: null,
+			createdAt: NOW,
+		});
+		const fake = makeFake({
+			rows: [
+				watchRecord(),
+				tvRecord({ id: "w2" }),
+				tvRecord({
+					id: "w3",
+					titleId: "tmdb:tv:3",
+					topicUrl: null,
+					watch: "paused",
+				}),
+			],
+			news: [
+				event("e1", "tmdb:films:1"),
+				event("e2", "tmdb:films:404"),
+				event("e3", null),
+			],
+		});
+		const overview = await createWatchlist(fake.deps).overview();
+		// Last run at 09:00, every 24 h.
+		expect(overview.nextWaitingCheckAt).toBe("2026-10-18T09:00:00.000Z");
+		expect(overview.items.map((item) => item.nextCheckAt)).toEqual([
+			overview.nextWaitingCheckAt,
+			overview.nextNightlyCheckAt,
+			null,
+		]);
+		expect(overview.news.map(({ id, name }) => [id, name])).toEqual([
+			["e1", "Одиссея"],
+		]);
 	});
 });

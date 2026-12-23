@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { TitleWatchRecord } from "./check-topic-now";
+import { NO_WATCH_DETAILS, type TitleWatchRecord } from "./check-topic-now";
 import {
 	fromWatchRow,
 	titleWatchByTitleIdQuery,
@@ -27,6 +27,20 @@ const waitingRecord: TitleWatchRecord = {
 	lastError: null,
 	waitingOutcome: "below-resolution",
 	waitingOutcomeDetail: "720p",
+	...NO_WATCH_DETAILS,
+	wanted: {
+		minResolution: "4K",
+		maxResolution: null,
+		hdr: "hdr",
+		voice: null,
+		minSizeGb: null,
+		maxSizeGb: 80,
+		includeWords: ["remux"],
+		excludeWords: [],
+		trackers: ["rutracker"],
+	},
+	ignoredTopics: ["https://rutracker.org/forum/viewtopic.php?t=1"],
+	packDownloadedAt: "2026-10-17T08:00:00.000Z",
 	createdAt: "2026-10-16T21:30:00.000Z",
 };
 

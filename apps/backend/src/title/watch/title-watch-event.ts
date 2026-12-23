@@ -1,24 +1,49 @@
-export type TitleWatchEventKind =
-	| "torrent-updated"
-	| "progress-changed"
-	| "completed"
-	| "check-failed"
-	| "download-started"
-	| "downloaded"
-	| "add-failed";
+/** Events worth telling about outside the watch itself (the Home feed). */
+export const FEED_EVENT_KINDS = [
+	"torrent-updated",
+	"progress-changed",
+	"completed",
+	"check-failed",
+	"download-started",
+	"downloaded",
+	"add-failed",
+] as const;
 
-export type TitleWatchEvent = {
+export type TitleWatchEventKind = (typeof FEED_EVENT_KINDS)[number];
+
+/** Everything kept in a watch's own history. */
+export type WatchHistoryEventKind =
+	| TitleWatchEventKind
+	| "waiting-started"
+	| "wanted-changed"
+	/** `message` is `<WaitingOutcome>` or `<WaitingOutcome>:<detail>`. */
+	| "search-result"
+	/** `message` is the season number. */
+	| "next-season"
+	| "paused"
+	| "resumed"
+	/** Completed by the person. */
+	| "finished"
+	| "restored"
+	/** Completed by the old rules although the series goes on. */
+	| "reopened";
+
+export type TitleWatchEvent<
+	Kind extends WatchHistoryEventKind = TitleWatchEventKind,
+> = {
 	id: string;
 	/** May be null if the topic isn't linked to a Title yet; feed skips these. */
 	titleId: string | null;
 	/** Null for events raised before a Topic is attached (e.g. add-failed while waiting). */
 	topicUrl: string | null;
-	kind: TitleWatchEventKind;
+	kind: Kind;
 	message: string | null;
 	previousSize: number | null;
 	newSize: number | null;
 	createdAt: string;
 };
+
+export type WatchHistoryEvent = TitleWatchEvent<WatchHistoryEventKind>;
 
 export type WatchEventStore = {
 	append: (event: TitleWatchEvent) => Promise<void>;

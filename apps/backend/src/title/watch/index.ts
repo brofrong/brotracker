@@ -5,12 +5,19 @@ import { torrents } from "../../db/torrent/torrent.schema";
 import { engine } from "../../engine/index";
 import { seriesPathFor } from "../../settings/downloads-config";
 import { loadDownloadsConfig } from "../../settings/provider-config.live";
+import { resolveTmdbCredentials } from "../../settings/provider-settings";
 import { getTrackerForTorrentId } from "../../torrent/torrent.tracker";
 import { env } from "../../utils/env";
-import { createListEngineTorrents } from "../engine-torrents";
+import {
+	createListEngineTorrents,
+	createListTopicTorrents,
+} from "../engine-torrents";
 import { extractTopicId, torrentFileUrlFromId } from "../topic-tag";
+import { createCompletion } from "./completion";
 import { isCompletePack } from "./episode-progress";
+import { createFetchTitleSchedule } from "./fetch-title-schedule";
 import { createNightlyWorker } from "./nightly-worker";
+import type { PackFacts } from "./pack-progress";
 import { createReplaceTorrent } from "./replace-torrent";
 import {
 	appendWatchEvent,
@@ -18,6 +25,7 @@ import {
 } from "./title-watch-event.repository";
 import {
 	deleteWatch,
+	isIgnoredTopic,
 	listWatchesByState,
 	listWatchlistRecords,
 	loadWatchById,
@@ -36,6 +44,8 @@ import {
 } from "./watch-task.repository";
 
 export const listEngineTorrents = createListEngineTorrents(engine);
+const listTopicTorrents = createListTopicTorrents(engine);
+const now = () => new Date().toISOString();
 
 /** `null` when no preset has kind `tv`: sync then upserts nothing and replace-torrent refuses. */
 async function getSeriesPath(): Promise<string | null> {
@@ -98,6 +108,7 @@ export const watch = createWatch({
 		delete: deleteWatch,
 		listByState: listWatchesByState,
 		listWatchlist: listWatchlistRecords,
+		isIgnoredTopic,
 		listTracking: listTrackingWatches,
 		appendEvent: appendWatchEvent,
 		listRecentEvents: listRecentWatchEvents,
@@ -117,7 +128,48 @@ export const watch = createWatch({
 		fetchTopicMeta,
 	},
 	isCompletePack,
-	now: () => new Date().toISOString(),
+	now,
+});
+
+export const fetchTitleSchedule = createFetchTitleSchedule({
+	resolveCredentials: resolveTmdbCredentials,
+	now,
+});
+
+/** Files of a series torrent plus its tracker title from the catalog cache. */
+async function loadPack(input: {
+	hash: string;
+	topicId: string;
+}): Promise<PackFacts | null> {
+	const detail = await engine.torrentDetail(input.hash);
+	if (!detail) return null;
+	const rows = await db
+		.select({ title: torrents.title })
+		.from(torrents)
+		.where(eq(torrents.torrentId, input.topicId))
+		.limit(1);
+	return {
+		releaseTitle: rows[0]?.title ?? null,
+		torrentName: detail.name,
+		files: detail.files.map((file) => ({
+			path: file.path,
+			included: file.included,
+			done: file.progressBytes >= file.length,
+			playable: file.playable,
+			isSample: file.isSample,
+		})),
+	};
+}
+
+export const completion = createCompletion({
+	listByState: listWatchesByState,
+	loadById: loadWatchById,
+	saveWatch,
+	fetchSchedule: fetchTitleSchedule,
+	listTopicTorrents,
+	loadPack,
+	recordEvent: watch.recordEvent,
+	now,
 });
 
 export function getTitleWatchFeed(limit: number) {
@@ -125,7 +177,11 @@ export function getTitleWatchFeed(limit: number) {
 }
 
 export const nightlyWorker = createNightlyWorker({
-	sync: () => watch.syncFromEngine(),
+	// What is over leaves the queue before tonight's checks are put into it.
+	sync: async () => {
+		await watch.syncFromEngine();
+		await completion.run();
+	},
 	enqueue: () => watch.enqueueNightly(),
 	listPendingTaskIds: () => watch.listPendingTaskIds(),
 	processTask: (taskId) => watch.processTask(taskId),
@@ -138,6 +194,10 @@ export {
 	type NightlyTickResult,
 	type NightlyWorker,
 } from "./nightly-worker";
+export {
+	listRecentWatchEvents,
+	listWatchHistory,
+} from "./title-watch-event.repository";
 export {
 	deleteWatch,
 	listTitledWatches,

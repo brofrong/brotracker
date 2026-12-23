@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
 	type CheckResult,
 	checkTopicNow,
+	NO_WATCH_DETAILS,
 	type RecordWatchEventInput,
 	type TitleWatchRecord,
 } from "./check-topic-now";
@@ -30,6 +31,7 @@ function watch(partial: Partial<TitleWatchRecord> = {}): TitleWatchRecord {
 		lastError: null,
 		waitingOutcome: null,
 		waitingOutcomeDetail: null,
+		...NO_WATCH_DETAILS,
 		createdAt: "2026-08-01T00:00:00.000Z",
 		...partial,
 	};

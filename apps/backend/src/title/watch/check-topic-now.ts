@@ -1,6 +1,13 @@
+import type {
+	TitleSchedule,
+	TitleWatchWaitingOutcome,
+	WaitingFindings,
+	WantedRelease,
+} from "../../db/title/title-watch.schema";
 import type { TitleKind } from "../title.types";
 import { extractTopicId } from "../topic-tag";
-import type { TitleWatchEventKind } from "./title-watch-event";
+import type { EpisodeProgress } from "./episode-progress";
+import type { WatchHistoryEventKind } from "./title-watch-event";
 import {
 	fingerprintsEqual,
 	hashTorrentBytes,
@@ -11,13 +18,7 @@ export type WatchState =
 	"waiting" | "downloading" | "tracking" | "paused" | "completed" | "off";
 
 /** Why the last waiting search didn't pick a release. */
-export type WaitingOutcome =
-	| "no-releases"
-	| "only-camrip"
-	| "below-resolution"
-	| "no-hdr"
-	| "no-voice"
-	| "search-failed";
+export type WaitingOutcome = TitleWatchWaitingOutcome;
 
 /** One TitleWatch per Title; `topicUrl` is attached once a release is found. */
 export type TitleWatchRecord = {
@@ -41,6 +42,39 @@ export type TitleWatchRecord = {
 	waitingOutcome: WaitingOutcome | null;
 	waitingOutcomeDetail: string | null;
 	createdAt: string;
+} & WatchDetails;
+
+export type WatchDetails = {
+	/** The person's own rules for this Title; null = the general rules. */
+	wanted: WantedRelease | null;
+	/** Topics never to pick again (the release the person already has). */
+	ignoredTopics: string[];
+	/** Tracker title of the attached release. */
+	releaseTitle: string | null;
+	/** What the last waiting search saw. */
+	findings: WaitingFindings | null;
+	schedule: TitleSchedule | null;
+	/** Episodes downloaded out of the season total. */
+	episodes: EpisodeProgress | null;
+	/** When the attached series pack was seen complete and fully downloaded. */
+	packDownloadedAt: string | null;
+	/** Null on rows completed before this was recorded. */
+	completedBy: "auto" | "user" | null;
+	/** Brought back by the person: never completed automatically again. */
+	keepWatching: boolean;
+};
+
+/** Details of a watch nothing is known about yet. */
+export const NO_WATCH_DETAILS: WatchDetails = {
+	wanted: null,
+	ignoredTopics: [],
+	releaseTitle: null,
+	findings: null,
+	schedule: null,
+	episodes: null,
+	packDownloadedAt: null,
+	completedBy: null,
+	keepWatching: false,
 };
 
 export type CheckResult =
@@ -63,7 +97,7 @@ export type TopicMeta = {
 export type RecordWatchEventInput = {
 	titleId: string | null;
 	topicUrl: string | null;
-	kind: TitleWatchEventKind;
+	kind: WatchHistoryEventKind;
 	message: string | null;
 	previousSize?: number;
 	newSize?: number;
@@ -122,6 +156,17 @@ export async function checkTopicNow(
 		};
 	}
 
+	/**
+	 * Fetching takes a while: patch the row as it is now, so a pause, a
+	 * completion or a removal made meanwhile is not undone.
+	 */
+	async function patchCurrent(patch: Partial<TitleWatchRecord>): Promise<void> {
+		const current = await deps.loadWatch(input.topicUrl);
+		if (current) {
+			await deps.saveWatch({ ...current, ...patch });
+		}
+	}
+
 	try {
 		const topicId = extractTopicId(input.topicUrl);
 		if (!topicId) {
@@ -141,8 +186,7 @@ export async function checkTopicNow(
 		const hasBaseline = Boolean(existing.contentHash);
 
 		if (!hasBaseline) {
-			await deps.saveWatch({
-				...existing,
+			await patchCurrent({
 				size: current.size,
 				registeredAt: current.registeredAt,
 				contentHash: current.contentHash,
@@ -153,8 +197,7 @@ export async function checkTopicNow(
 		}
 
 		if (fingerprintsEqual(previous, current)) {
-			await deps.saveWatch({
-				...existing,
+			await patchCurrent({
 				lastCheckedAt: checkedAt,
 				lastError: null,
 			});
@@ -167,8 +210,7 @@ export async function checkTopicNow(
 		});
 
 		const previousSize = existing.size ?? 0;
-		await deps.saveWatch({
-			...existing,
+		await patchCurrent({
 			size: current.size,
 			registeredAt: current.registeredAt,
 			contentHash: current.contentHash,
@@ -176,6 +218,8 @@ export async function checkTopicNow(
 			lastCheckedAt: checkedAt,
 			lastChangedAt: checkedAt,
 			lastError: null,
+			// New content: the pack has to download before it counts again.
+			packDownloadedAt: null,
 		});
 
 		await tryRecordEvent(deps.recordEvent, {
@@ -196,8 +240,7 @@ export async function checkTopicNow(
 		};
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
-		await deps.saveWatch({
-			...existing,
+		await patchCurrent({
 			lastCheckedAt: checkedAt,
 			lastError: message,
 		});

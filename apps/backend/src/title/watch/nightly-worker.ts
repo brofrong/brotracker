@@ -9,7 +9,7 @@
  * night-window / date-key gates (manual admin trigger).
  */
 
-const NIGHT_WINDOW_START_HOUR = 3;
+export const NIGHT_WINDOW_START_HOUR = 3;
 const NIGHT_WINDOW_END_HOUR = 4; // inclusive; tick runs once somewhere in [3:00, 5:00)
 const DEFAULT_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 

@@ -18,7 +18,11 @@ import type {
 	TmdbMeta,
 } from "./title.types";
 import { extractTopicId, findTransferForTopic } from "./topic-tag";
-import type { CheckResult, TitleWatchRecord } from "./watch/check-topic-now";
+import {
+	type CheckResult,
+	NO_WATCH_DETAILS,
+	type TitleWatchRecord,
+} from "./watch/check-topic-now";
 import { parseEpisodeProgress } from "./watch/episode-progress";
 import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
 
@@ -215,7 +219,7 @@ export function toWatchView(
 		lastCheckedAt: record.lastCheckedAt,
 		lastChangedAt: record.lastChangedAt,
 		lastError: record.lastError,
-		progress: progressForWatch(record, engineTorrents),
+		progress: record.episodes ?? progressForWatch(record, engineTorrents),
 	};
 }
 
@@ -284,6 +288,7 @@ export function createTitleModule(deps: TitleDeps) {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: deps.now(),
 		};
 	}
@@ -400,6 +405,7 @@ export function createTitleModule(deps: TitleDeps) {
 		waiting: TitleWatchRecord,
 		topicUrl: string,
 		kind: TitleKind,
+		releaseTitle: string | null,
 	): Promise<void> {
 		const startedState = kind === "films" ? "downloading" : "tracking";
 		const changedAt = deps.now();
@@ -434,6 +440,10 @@ export function createTitleModule(deps: TitleDeps) {
 				lastError: null,
 				waitingOutcome: null,
 				waitingOutcomeDetail: null,
+				releaseTitle,
+				findings: null,
+				episodes: null,
+				packDownloadedAt: null,
 			});
 		}
 
@@ -442,7 +452,7 @@ export function createTitleModule(deps: TitleDeps) {
 				titleId: waiting.titleId,
 				topicUrl,
 				kind: "download-started",
-				message: null,
+				message: releaseTitle,
 			});
 		} catch {
 			// best-effort; the feed must not fail the add
@@ -630,7 +640,18 @@ export function createTitleModule(deps: TitleDeps) {
 				await deps.upsertLink(`topic:${topicId}`, input.titleId);
 				const titleWatch = await deps.loadWatchByTitleId(input.titleId);
 				if (titleWatch?.watch === "waiting") {
-					await attachTopicToWaiting(titleWatch, input.topicUrl, input.kind);
+					const release = await deps.judgeRelease?.(titleWatch, input.topicUrl);
+					// Something to watch meanwhile: the person still waits for the
+					// release they described.
+					if (titleWatch.wanted && release && !release.fits) {
+						return { ok: true };
+					}
+					await attachTopicToWaiting(
+						titleWatch,
+						input.topicUrl,
+						input.kind,
+						release?.title ?? null,
+					);
 					return { ok: true };
 				}
 			}

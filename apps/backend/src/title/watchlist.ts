@@ -1,15 +1,29 @@
+import type { WatchlistSettings } from "../settings/watchlist-settings";
 import { logger } from "../utils/logger";
+import { normalizeWanted, type WantedRelease } from "./release-rules";
 import { listEngineTorrentsSafe, toWatchView } from "./title";
 import type {
 	Title,
+	TitleWaitDetails,
 	TitleWatchView,
 	TopicLiveTorrent,
 	WatchlistItem,
+	WatchlistOverview,
 } from "./title.types";
 import { extractTopicId, findTransferForTopic } from "./topic-tag";
-import type { TitleWatchRecord } from "./watch/check-topic-now";
+import {
+	NO_WATCH_DETAILS,
+	type RecordWatchEventInput,
+	type TitleWatchRecord,
+} from "./watch/check-topic-now";
 import { parseEpisodeProgress } from "./watch/episode-progress";
+import { nextNightlyCheck, nextWaitingCheck } from "./watch/next-check";
 import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
+import { seasonAfter, type TitleSchedule } from "./watch/title-schedule";
+import type {
+	TitleWatchEvent,
+	WatchHistoryEvent,
+} from "./watch/title-watch-event";
 
 export type { WatchlistItem } from "./title.types";
 
@@ -31,6 +45,22 @@ export type WatchlistDeps = {
 		topicUrl: string;
 		titleId: string;
 	}) => Promise<unknown>;
+	loadRules: () => Promise<WatchlistSettings>;
+	/** When the last waiting search started; null when it never ran. */
+	loadLastSearchStart: () => Promise<string | null>;
+	/** Throws while TMDB is unreachable. */
+	fetchSchedule: (titleId: string) => Promise<TitleSchedule>;
+	/** Newest first, feed kinds only. */
+	listRecentEvents: (limit: number) => Promise<TitleWatchEvent[]>;
+	/** Newest first. */
+	listHistory: (input: {
+		titleId: string | null;
+		topicUrl: string | null;
+		limit: number;
+	}) => Promise<WatchHistoryEvent[]>;
+	recordEvent: (event: RecordWatchEventInput) => Promise<void>;
+	/** Keeps a Transfer linked to its Title after the watch lets the Topic go. */
+	linkTopic: (topicId: string, titleId: string) => Promise<void>;
 	now: () => string;
 	newId: () => string;
 };
@@ -42,17 +72,29 @@ export class WatchlistError extends Error {
 	}
 }
 
+type ListedRecord = TitleWatchRecord & { titleId: string };
+
 type EngineSnapshot = {
 	topic: TopicLiveTorrent[];
 	torrents: EngineTorrentSummary[];
 };
 
+type Clock = {
+	rules: WatchlistSettings;
+	nextWaitingCheckAt: string;
+	nextNightlyCheckAt: string;
+};
+
+const NEWS_LIMIT = 40;
+const HISTORY_LIMIT = 50;
+
 /** Legacy rows (made before «Жду») backfilled with TMDB name/poster/year per `list()` call. */
 const BACKFILL_PER_LIST = 5;
 
 function toItem(
-	record: TitleWatchRecord & { titleId: string },
+	record: ListedRecord,
 	engine: EngineSnapshot,
+	clock: Clock,
 ): WatchlistItem {
 	const topicId = record.topicUrl ? extractTopicId(record.topicUrl) : null;
 	const transfer = topicId ? findTransferForTopic(topicId, engine.topic) : null;
@@ -60,6 +102,7 @@ function toItem(
 	const torrent = hash
 		? engine.torrents.find((item) => item.hash === hash)
 		: null;
+	const isPackDownloaded = record.packDownloadedAt !== null;
 	return {
 		id: record.id,
 		titleId: record.titleId,
@@ -75,15 +118,30 @@ function toItem(
 		lastError: record.lastError,
 		waitingOutcome: record.waitingOutcome,
 		waitingOutcomeDetail: record.waitingOutcomeDetail,
-		episodes: torrent ? parseEpisodeProgress(torrent.name) : null,
+		episodes:
+			record.episodes ?? (torrent ? parseEpisodeProgress(torrent.name) : null),
 		transfer,
 		createdAt: record.createdAt,
+		wanted: record.wanted,
+		releaseTitle: record.releaseTitle,
+		findings: record.findings,
+		schedule: record.schedule,
+		isPackDownloaded,
+		nextSeason: isPackDownloaded
+			? seasonAfter(record.schedule, record.season)
+			: null,
+		nextCheckAt:
+			record.watch === "waiting"
+				? clock.nextWaitingCheckAt
+				: record.watch === "tracking"
+					? clock.nextNightlyCheckAt
+					: null,
+		completedBy: record.completedBy,
+		keepWatching: record.keepWatching,
 	};
 }
 
-function isListed(
-	record: TitleWatchRecord,
-): record is TitleWatchRecord & { titleId: string } {
+function isListed(record: TitleWatchRecord): record is ListedRecord {
 	return record.titleId !== null && record.watch !== "off";
 }
 
@@ -98,6 +156,100 @@ export function createWatchlist(deps: WatchlistDeps) {
 		return { topic, torrents };
 	}
 
+	async function loadClock(): Promise<Clock> {
+		const [rules, lastStartedAt] = await Promise.all([
+			deps.loadRules(),
+			deps.loadLastSearchStart(),
+		]);
+		const now = new Date(deps.now());
+		return {
+			rules,
+			nextWaitingCheckAt: nextWaitingCheck({
+				lastStartedAt,
+				intervalHours: rules.checkIntervalHours,
+				now,
+			}),
+			nextNightlyCheckAt: nextNightlyCheck(now),
+		};
+	}
+
+	async function itemOf(record: ListedRecord): Promise<WatchlistItem> {
+		const [engine, clock] = await Promise.all([loadEngine(), loadClock()]);
+		return toItem(record, engine, clock);
+	}
+
+	async function tryRecordEvent(
+		record: TitleWatchRecord,
+		kind: RecordWatchEventInput["kind"],
+		message: string | null = null,
+	): Promise<void> {
+		try {
+			await deps.recordEvent({
+				titleId: record.titleId,
+				topicUrl: record.topicUrl,
+				kind,
+				message,
+			});
+		} catch (error) {
+			logger.warn(
+				{ err: error instanceof Error ? error.message : String(error), kind },
+				"watchlist: failed to record watch event",
+			);
+		}
+	}
+
+	async function loadListed(id: string): Promise<ListedRecord | null> {
+		const record = await deps.loadWatchById(id);
+		return record && isListed(record) ? record : null;
+	}
+
+	async function saveAndShow(
+		record: ListedRecord,
+		kind: RecordWatchEventInput["kind"],
+		message: string | null = null,
+	): Promise<WatchlistItem> {
+		await deps.saveWatch(record);
+		await tryRecordEvent(record, kind, message);
+		return itemOf(record);
+	}
+
+	/**
+	 * Sends a watch back to waiting for another release. The one it had is
+	 * remembered, so the search does not hand the same thing over again; its
+	 * files and Transfer are left alone.
+	 */
+	async function waitAgain<T extends TitleWatchRecord>(
+		record: T,
+		changes: { wanted?: WantedRelease | null; season?: number },
+	): Promise<T> {
+		const topicId = record.topicUrl ? extractTopicId(record.topicUrl) : null;
+		if (topicId && record.titleId) {
+			await deps.linkTopic(topicId, record.titleId);
+		}
+		return {
+			...record,
+			watch: "waiting",
+			source: "manual",
+			topicUrl: null,
+			qbHash: null,
+			size: null,
+			registeredAt: null,
+			contentHash: null,
+			lastCheckedAt: null,
+			lastChangedAt: deps.now(),
+			lastError: null,
+			waitingOutcome: null,
+			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
+			schedule: record.schedule,
+			wanted: record.wanted,
+			ignoredTopics: record.topicUrl
+				? [...new Set([...record.ignoredTopics, record.topicUrl])]
+				: record.ignoredTopics,
+			...changes,
+		};
+	}
+
 	async function viewOf(record: TitleWatchRecord): Promise<TitleWatchView> {
 		return toWatchView(record, await listEngineTorrentsSafe(deps));
 	}
@@ -110,6 +262,7 @@ export function createWatchlist(deps: WatchlistDeps) {
 			year: title.meta.year ?? off.year,
 			lastChangedAt: deps.now(),
 			lastError: null,
+			completedBy: null,
 		};
 		if (title.facet === "tv" && off.topicUrl) {
 			return { ...off, ...fromMeta, kind: "tv", watch: "tracking" };
@@ -159,6 +312,7 @@ export function createWatchlist(deps: WatchlistDeps) {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: now,
 		};
 	}
@@ -167,9 +321,9 @@ export function createWatchlist(deps: WatchlistDeps) {
 	 * Best-effort: the first few nameless TMDB rows get their name/poster/year
 	 * from TMDB (`ru-RU`). Any failure leaves the row as it was.
 	 */
-	async function backfillNames<
-		T extends TitleWatchRecord & { titleId: string },
-	>(records: T[]): Promise<T[]> {
+	async function backfillNames<T extends ListedRecord>(
+		records: T[],
+	): Promise<T[]> {
 		const nameless = records
 			.filter(
 				(record) =>
@@ -220,15 +374,55 @@ export function createWatchlist(deps: WatchlistDeps) {
 		return records.map((record) => filled.get(record.id) ?? record);
 	}
 
+	/** The existing watch of a Title someone presses «Жду» on (maybe with own rules). */
+	async function waitOnExisting(
+		existing: TitleWatchRecord,
+		wanted: WantedRelease | null | undefined,
+	): Promise<TitleWatchRecord> {
+		// Without rules of their own nothing changes: the Title is watched already.
+		if (wanted === undefined) return existing;
+		if (existing.watch === "waiting") {
+			const updated = { ...existing, ...newRules(wanted) };
+			await deps.saveWatch(updated);
+			await tryRecordEvent(updated, "wanted-changed");
+			return updated;
+		}
+		if (existing.kind === "films" && wanted) {
+			const updated = await waitAgain(existing, { wanted });
+			await deps.saveWatch(updated);
+			await tryRecordEvent(updated, "waiting-started");
+			return updated;
+		}
+		return existing;
+	}
+
+	/** New rules make the last answer about the old ones meaningless. */
+	function newRules(wanted: WantedRelease | null) {
+		return {
+			wanted,
+			waitingOutcome: null,
+			waitingOutcomeDetail: null,
+			findings: null,
+			lastError: null,
+		};
+	}
+
 	return {
 		/**
 		 * A Title that already has a watch keeps it (no second row); a
 		 * switched-off one is re-used; otherwise a new waiting row is created.
+		 * `wanted` describes the release to wait for: a film that is already
+		 * downloading or downloaded then waits again, for that release.
 		 */
-		async wait(input: { titleId: string }): Promise<TitleWatchView> {
+		async wait(input: {
+			titleId: string;
+			wanted?: WantedRelease | null;
+		}): Promise<TitleWatchView> {
+			const wanted =
+				input.wanted === undefined ? undefined : normalizeWanted(input.wanted);
 			const existing = await deps.loadWatchByTitleId(input.titleId);
 			if (existing && existing.watch !== "off") {
-				return viewOf(existing);
+				return viewOf(await waitOnExisting(existing, wanted));
 			}
 
 			const title = await deps.getTitle(input.titleId);
@@ -240,11 +434,158 @@ export function createWatchlist(deps: WatchlistDeps) {
 				throw new WatchlistError("TMDB недоступен — попробуйте позже");
 			}
 
-			const record = existing
-				? revive(existing, title)
-				: newWaiting(input.titleId, title);
+			const schedule = await deps
+				.fetchSchedule(input.titleId)
+				.catch(() => existing?.schedule ?? null);
+			const record: TitleWatchRecord = {
+				...(existing
+					? revive(existing, title)
+					: newWaiting(input.titleId, title)),
+				schedule,
+				wanted: wanted === undefined ? (existing?.wanted ?? null) : wanted,
+			};
 			await deps.saveWatch(record);
+			await tryRecordEvent(
+				record,
+				record.watch === "waiting" ? "waiting-started" : "resumed",
+			);
 			return viewOf(record);
+		},
+
+		/** Changes what a waiting watch waits for; `null` = the general rules. */
+		async setWanted(input: {
+			id: string;
+			wanted: WantedRelease | null;
+		}): Promise<WatchlistItem | null> {
+			const record = await loadListed(input.id);
+			if (!record) return null;
+			if (record.watch !== "waiting") {
+				throw new WatchlistError(
+					"Правила можно менять, только пока релиз не найден",
+				);
+			}
+			return saveAndShow(
+				{ ...record, ...newRules(normalizeWanted(input.wanted)) },
+				"wanted-changed",
+			);
+		},
+
+		/**
+		 * Brings a completed watch back. A film waits for another release, so it
+		 * needs own rules: by the general ones the search would just download the
+		 * same film again. A series is followed again and stays so.
+		 */
+		async restore(input: {
+			id: string;
+			wanted?: WantedRelease | null;
+		}): Promise<WatchlistItem | null> {
+			const record = await loadListed(input.id);
+			if (!record) return null;
+			if (record.watch !== "completed") {
+				throw new WatchlistError("Вернуть можно только завершённое");
+			}
+			if (record.kind === "tv" && record.topicUrl) {
+				return saveAndShow(
+					{
+						...record,
+						watch: "tracking",
+						completedBy: null,
+						keepWatching: true,
+						lastChangedAt: deps.now(),
+					},
+					"restored",
+				);
+			}
+			const wanted = normalizeWanted(input.wanted ?? null);
+			if (record.kind === "films" && !wanted) {
+				throw new WatchlistError("Укажите, какой релиз фильма ждать");
+			}
+			return saveAndShow(await waitAgain(record, { wanted }), "restored");
+		},
+
+		/** The person is done with it, whatever TMDB and the engine say. */
+		async finish(input: { id: string }): Promise<WatchlistItem | null> {
+			const record = await loadListed(input.id);
+			if (!record) return null;
+			if (record.watch === "waiting") {
+				throw new WatchlistError("Релиз ещё не найден — завершать нечего");
+			}
+			if (record.watch === "completed") return itemOf(record);
+			return saveAndShow(
+				{
+					...record,
+					watch: "completed",
+					completedBy: "user",
+					keepWatching: false,
+					lastChangedAt: deps.now(),
+					lastError: null,
+				},
+				"finished",
+			);
+		},
+
+		/** The season on disk is whole: wait for the next one TMDB lists. */
+		async waitNextSeason(input: { id: string }): Promise<WatchlistItem | null> {
+			const record = await loadListed(input.id);
+			if (!record) return null;
+			const season =
+				record.packDownloadedAt !== null
+					? seasonAfter(record.schedule, record.season)
+					: null;
+			if (record.kind !== "tv" || season === null) {
+				throw new WatchlistError("Следующего сезона пока нет");
+			}
+			return saveAndShow(
+				await waitAgain(record, { season }),
+				"next-season",
+				String(season),
+			);
+		},
+
+		async history(input: { id: string }): Promise<WatchHistoryEvent[]> {
+			const record = await deps.loadWatchById(input.id);
+			if (!record) return [];
+			return deps.listHistory({
+				titleId: record.titleId,
+				topicUrl: record.topicUrl,
+				limit: HISTORY_LIMIT,
+			});
+		},
+
+		/** The Title's own watch with everything its page explains. */
+		async details(input: { titleId: string }): Promise<TitleWaitDetails> {
+			const record = await deps.loadWatchByTitleId(input.titleId);
+			const [engine, clock] = await Promise.all([loadEngine(), loadClock()]);
+			return {
+				item: record && isListed(record) ? toItem(record, engine, clock) : null,
+				rules: clock.rules,
+			};
+		},
+
+		async overview(): Promise<WatchlistOverview> {
+			const [items, clock, events] = await Promise.all([
+				this.list(),
+				loadClock(),
+				deps.listRecentEvents(NEWS_LIMIT).catch(() => []),
+			]);
+			const byTitle = new Map(items.map((item) => [item.titleId, item]));
+			return {
+				...clock,
+				items,
+				news: events.flatMap((event) => {
+					const item = event.titleId ? byTitle.get(event.titleId) : undefined;
+					return item
+						? [
+								{
+									...event,
+									titleId: item.titleId,
+									name: item.name,
+									poster: item.poster,
+								},
+							]
+						: [];
+				}),
+			};
 		},
 
 		/** A series watch with a topic is switched off (the engine sync would recreate it); anything else is deleted. */
@@ -263,12 +604,13 @@ export function createWatchlist(deps: WatchlistDeps) {
 		},
 
 		async list(): Promise<WatchlistItem[]> {
-			const [records, torrents] = await Promise.all([
+			const [records, engine, clock] = await Promise.all([
 				deps.listWatchlistRecords(),
 				loadEngine(),
+				loadClock(),
 			]);
 			const listed = await backfillNames(records.filter(isListed));
-			return listed.map((record) => toItem(record, torrents));
+			return listed.map((record) => toItem(record, engine, clock));
 		},
 
 		/** Pause/resume this row (not "the Title's watch": a Title may have several rows). */
@@ -286,14 +628,18 @@ export function createWatchlist(deps: WatchlistDeps) {
 					"Приостановить можно только отслеживаемый сериал",
 				);
 			}
-			const updated: TitleWatchRecord & { titleId: string } = {
+			const updated: ListedRecord = {
 				...record,
 				watch: input.watch,
 			};
 			if (record.watch !== input.watch) {
 				await deps.saveWatch(updated);
+				await tryRecordEvent(
+					updated,
+					input.watch === "paused" ? "paused" : "resumed",
+				);
 			}
-			return toItem(updated, await loadEngine());
+			return itemOf(updated);
 		},
 
 		async checkNow(input: { id: string }): Promise<WatchlistItem | null> {
@@ -319,7 +665,7 @@ export function createWatchlist(deps: WatchlistDeps) {
 				(await deps.loadWatchById(record.id)) ??
 				(record.titleId ? await deps.loadWatchByTitleId(record.titleId) : null);
 			if (!current || !isListed(current)) return null;
-			return toItem(current, await loadEngine());
+			return itemOf(current);
 		},
 	};
 }

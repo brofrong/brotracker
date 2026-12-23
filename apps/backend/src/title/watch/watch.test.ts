@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import type { TitleWatchRecord } from "./check-topic-now";
+import { NO_WATCH_DETAILS, type TitleWatchRecord } from "./check-topic-now";
 import type { WatchTask } from "./process-watch-task";
 import type { EngineTorrentSummary } from "./sync-watches-from-engine";
-import type { TitleWatchEvent } from "./title-watch-event";
+import type { TitleWatchEvent, WatchHistoryEvent } from "./title-watch-event";
 import { createWatch } from "./watch";
 import type {
 	WatchDeps,
@@ -31,12 +31,12 @@ function createInMemoryDeps(
 	deps: WatchDeps;
 	watches: Map<string, TitleWatchRecord>;
 	tasks: Map<string, WatchTask>;
-	events: TitleWatchEvent[];
+	events: WatchHistoryEvent[];
 	replaceCalls: { topicId: string }[];
 } {
 	const watches = new Map<string, TitleWatchRecord>();
 	const tasks = new Map<string, WatchTask>();
-	const events: TitleWatchEvent[] = [];
+	const events: WatchHistoryEvent[] = [];
 	const replaceCalls: { topicId: string }[] = [];
 
 	const store: WatchStore = {
@@ -83,8 +83,8 @@ function createInMemoryDeps(
 			events.push(event);
 		},
 		listRecentEvents: async (limit) =>
-			[...events]
-				.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+			(events as TitleWatchEvent[])
+				.toSorted((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 				.slice(0, limit),
 		createTask: async (input) => {
 			const task: WatchTask = {
@@ -212,6 +212,7 @@ describe("createWatch", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 		tasks.set("task-1", {
@@ -265,6 +266,7 @@ describe("createWatch", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 		watches.set("https://rutracker.org/forum/viewtopic.php?t=200", {
@@ -287,6 +289,7 @@ describe("createWatch", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 

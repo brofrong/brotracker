@@ -7,7 +7,16 @@ export type TitleWatchEventKind =
 	| "check-failed"
 	| "download-started"
 	| "downloaded"
-	| "add-failed";
+	| "add-failed"
+	| "waiting-started"
+	| "wanted-changed"
+	| "search-result"
+	| "next-season"
+	| "paused"
+	| "resumed"
+	| "finished"
+	| "restored"
+	| "reopened";
 
 export const titleWatchEvents = pgTable(
 	"title_watch_events",
@@ -23,5 +32,8 @@ export const titleWatchEvents = pgTable(
 			.notNull()
 			.defaultNow(),
 	},
-	(table) => [index("title_watch_events_created_at_idx").on(table.createdAt)],
+	(table) => [
+		index("title_watch_events_created_at_idx").on(table.createdAt),
+		index("title_watch_events_title_id_idx").on(table.titleId, table.createdAt),
+	],
 );

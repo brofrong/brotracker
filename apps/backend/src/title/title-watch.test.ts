@@ -7,7 +7,7 @@ import type {
 	RecordWatchEventInput,
 	TitleWatchRecord,
 } from "./watch/check-topic-now";
-import { checkTopicNow } from "./watch/check-topic-now";
+import { checkTopicNow, NO_WATCH_DETAILS } from "./watch/check-topic-now";
 import type { WatchTask } from "./watch/process-watch-task";
 import { processWatchTask } from "./watch/process-watch-task";
 
@@ -240,6 +240,7 @@ describe("title.setWatch", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 
@@ -272,6 +273,7 @@ const seriesRow = (
 	lastError: null,
 	waitingOutcome: null,
 	waitingOutcomeDetail: null,
+	...NO_WATCH_DETAILS,
 	createdAt: "2026-08-01T00:00:00.000Z",
 	...overrides,
 });
@@ -392,6 +394,7 @@ describe("title.checkNow", () => {
 			lastError: null,
 			waitingOutcome: "no-releases",
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 
@@ -427,6 +430,7 @@ describe("title.checkNow", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 
@@ -464,6 +468,7 @@ describe("title.checkNow", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 
@@ -542,6 +547,7 @@ describe("title.get watch", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 
@@ -576,6 +582,7 @@ describe("title.get watch", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 
@@ -636,6 +643,7 @@ describe("title.get watch", () => {
 			lastError: null,
 			waitingOutcome: null,
 			waitingOutcomeDetail: null,
+			...NO_WATCH_DETAILS,
 			createdAt: "2026-08-01T00:00:00.000Z",
 		});
 
@@ -707,6 +715,7 @@ const waitingWatch = (
 	lastError: null,
 	waitingOutcome: "no-voice",
 	waitingOutcomeDetail: null,
+	...NO_WATCH_DETAILS,
 	createdAt: "2026-08-01T00:00:00.000Z",
 	...overrides,
 });
@@ -815,6 +824,45 @@ describe("title.get watch: qB calls and backfill language", () => {
 
 describe("title.add onto a waiting watch", () => {
 	const topicUrl = "https://rutracker.org/forum/viewtopic.php?t=88";
+
+	test.each([
+		[false, "waiting", null],
+		[true, "downloading", topicUrl],
+	] as const)(
+		"a film waiting for its own release; the added one fits: %s",
+		async (fits, watchState, attached) => {
+			const { module, store } = createWatchDeps({
+				judgeRelease: async () => ({ title: "Одиссея 1080p", fits }),
+			});
+			store.set(
+				"waiting-1",
+				waitingWatch({
+					wanted: {
+						minResolution: "4K",
+						maxResolution: null,
+						hdr: null,
+						voice: null,
+						minSizeGb: null,
+						maxSizeGb: null,
+						includeWords: [],
+						excludeWords: [],
+						trackers: [],
+					},
+				}),
+			);
+
+			await module.add({
+				torrentFileUrl: "https://rutracker.org/forum/dl.php?t=88",
+				kind: "films",
+				topicUrl,
+				titleId: "tmdb:films:7",
+			});
+
+			expect([...store.values()]).toMatchObject([
+				{ id: "waiting-1", watch: watchState, topicUrl: attached },
+			]);
+		},
+	);
 
 	test("a waiting film starts downloading with the topic", async () => {
 		const { module, store, events } = createWatchDeps();

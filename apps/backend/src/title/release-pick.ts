@@ -3,9 +3,19 @@ import {
 	parseReleaseTitle,
 } from "@brotracker/rutracker-ts/tracker/release-title";
 
+import type { WaitingFindings } from "../db/title/title-watch.schema";
 import type { WatchlistSettings } from "../settings/watchlist-settings";
 import { scoreTorrentQuality } from "../torrent/quality-score";
 import { type MatchTarget, releaseNamesMatch } from "./release-match";
+import {
+	brokenRules,
+	effectiveRules,
+	isHdrRelease,
+	type Release,
+	RELEASE_CHECKS,
+	type ReleaseRules,
+	resolutionRank,
+} from "./release-rules";
 import type { TitleTorrentCandidate } from "./title.types";
 import type { WaitingOutcome } from "./watch/check-topic-now";
 
@@ -26,31 +36,15 @@ export type PickResult =
 			detail: string | null;
 	  };
 
-type Resolution = TitleTorrentCandidate["resolution"];
-
-const RESOLUTION_RANK: Record<NonNullable<Resolution>, number> = {
-	"4K": 3,
-	"1080p": 2,
-	"720p": 1,
-	SD: 0,
-};
-
-const MIN_RESOLUTION_RANK: Record<WatchlistSettings["minResolution"], number> =
-	{
-		"4K": 3,
-		"1080p": 2,
-		"720p": 1,
-	};
-
-/** A missing resolution ranks below every known resolution, including SD. */
-function resolutionRank(resolution: Resolution): number {
-	return resolution === null ? -1 : RESOLUTION_RANK[resolution];
-}
+/** Turned-down releases kept to explain a wait. */
+const MAX_REJECTED = 5;
 
 /** Best resolution among a set of candidates; `null` when none report one. */
-function bestResolution(candidates: TitleTorrentCandidate[]): Resolution {
-	let best: Resolution = null;
-	for (const candidate of candidates) {
+function bestResolution(
+	releases: Release[],
+): TitleTorrentCandidate["resolution"] {
+	let best: TitleTorrentCandidate["resolution"] = null;
+	for (const { candidate } of releases) {
 		if (resolutionRank(candidate.resolution) > resolutionRank(best)) {
 			best = candidate.resolution;
 		}
@@ -67,8 +61,6 @@ function bestByQuality(
 		return candidateScore > bestScore ? candidate : best;
 	});
 }
-
-type Scored = { candidate: TitleTorrentCandidate; parsed: ParsedReleaseTitle };
 
 /**
  * Strict year rule for auto-download (stricter than the title page's
@@ -94,58 +86,89 @@ function matchesTarget(
 	return true;
 }
 
+function matchingReleases(
+	candidates: TitleTorrentCandidate[],
+	target: PickTarget,
+): Release[] {
+	return candidates
+		.map((candidate) => ({
+			candidate,
+			parsed: parseReleaseTitle(candidate.title),
+		}))
+		.filter(({ parsed }) => matchesTarget(parsed, target));
+}
+
+function toRules(rules: WatchlistSettings | ReleaseRules): ReleaseRules {
+	return "ignoredTopics" in rules ? rules : effectiveRules(rules, null);
+}
+
 /**
- * Picks the best release for a «Жду» watch, stage by stage: title/year/season
- * match, then not-camrip, then minimum resolution, then (optionally) HDR, then
- * (optionally) Russian voice. The outcome reported is the furthest stage that
- * emptied the surviving candidate set — not necessarily the first candidate's
- * failure reason.
+ * Picks the best release for a «Жду» watch: the title/year/season match first,
+ * then rule by rule (`RELEASE_CHECKS`). The outcome reported is the rule that
+ * emptied the surviving set — the furthest one, not the first candidate's
+ * failure.
  */
 export function pickRelease(
 	candidates: TitleTorrentCandidate[],
 	target: PickTarget,
-	rules: WatchlistSettings,
+	settings: WatchlistSettings | ReleaseRules,
 ): PickResult {
-	const parsedCandidates: Scored[] = candidates.map((candidate) => ({
-		candidate,
-		parsed: parseReleaseTitle(candidate.title),
-	}));
-
-	const matching = parsedCandidates.filter(({ parsed }) =>
-		matchesTarget(parsed, target),
-	);
-	if (matching.length === 0) {
+	const rules = toRules(settings);
+	let left = matchingReleases(candidates, target);
+	if (left.length === 0) {
 		return { status: "none", outcome: "no-releases", detail: null };
 	}
 
-	const notCamrip = matching.filter(({ parsed }) => !parsed.isCamrip);
-	if (notCamrip.length === 0) {
-		return { status: "none", outcome: "only-camrip", detail: null };
+	for (const { reason, isBroken } of RELEASE_CHECKS) {
+		const passing = left.filter((release) => !isBroken(release, rules));
+		if (passing.length === 0) {
+			return {
+				status: "none",
+				outcome: reason,
+				detail: reason === "below-resolution" ? bestResolution(left) : null,
+			};
+		}
+		left = passing;
 	}
 
-	const minRank = MIN_RESOLUTION_RANK[rules.minResolution];
-	const meetsResolution = notCamrip.filter(
-		({ candidate }) => resolutionRank(candidate.resolution) >= minRank,
-	);
-	if (meetsResolution.length === 0) {
-		const detail = bestResolution(notCamrip.map(({ candidate }) => candidate));
-		return { status: "none", outcome: "below-resolution", detail };
-	}
+	return {
+		status: "found",
+		candidate: bestByQuality(left.map(({ candidate }) => candidate)),
+	};
+}
 
-	const meetsHdr = rules.hdrOnly
-		? meetsResolution.filter(({ candidate }) => candidate.hdr === "HDR")
-		: meetsResolution;
-	if (meetsHdr.length === 0) {
-		return { status: "none", outcome: "no-hdr", detail: null };
-	}
-
-	const meetsVoice = rules.requireRussianVoice
-		? meetsHdr.filter(({ parsed }) => parsed.hasRussianVoice)
-		: meetsHdr;
-	if (meetsVoice.length === 0) {
-		return { status: "none", outcome: "no-voice", detail: null };
-	}
-
-	const candidate = bestByQuality(meetsVoice.map((entry) => entry.candidate));
-	return { status: "found", candidate };
+/** What a search saw and why nothing in it was good enough. */
+export function explainReleases(
+	candidates: TitleTorrentCandidate[],
+	target: PickTarget,
+	rules: ReleaseRules,
+	checkedAt: string,
+): WaitingFindings {
+	const matching = matchingReleases(candidates, target);
+	const rejected = matching
+		.map((release) => ({ release, reasons: brokenRules(release, rules) }))
+		.filter(({ reasons }) => reasons.length > 0)
+		.sort(
+			(a, b) =>
+				a.reasons.length - b.reasons.length ||
+				scoreTorrentQuality(b.release.candidate) -
+					scoreTorrentQuality(a.release.candidate),
+		)
+		.slice(0, MAX_REJECTED)
+		.map(({ release: { candidate }, reasons }) => ({
+			title: candidate.title,
+			topicUrl: candidate.topicUrl,
+			torrentId: candidate.torrentId,
+			size: candidate.size,
+			seeds: candidate.seeds,
+			resolution: candidate.resolution,
+			isHdr: isHdrRelease(candidate),
+			reasons,
+		}));
+	return {
+		checkedAt,
+		matched: matching.length,
+		unrelated: candidates.length - matching.length,
+		rejected,
+	};
 }
