@@ -449,13 +449,16 @@
 		},
 		"wait": {
 			"add": "Жду",
-			"active": "Жду",
 			"hint": "Проверка раз в {{hours}} ч · {{rules}}",
-			"rules": {
-				"minResolution": "{{value}}+",
-				"hdr": "HDR",
-				"voice": "с озвучкой"
-			}
+			"choose": "Выбрать релиз",
+			"other": "Ждать другой релиз",
+			"stop": "Не ждать",
+			"edit": "Изменить",
+			"waitingOwn": "Жду именно этот релиз",
+			"waitingGeneral": "Жду по общим правилам",
+			"nextCheck": "проверю {{time}}",
+			"closest": "Ближе всего: {{title}} — {{reasons}}",
+			"searching": "Ищу на трекерах…"
 		}
 	},
 	"person": {
@@ -859,7 +862,14 @@
 			"no-hdr": "Нет раздач с HDR",
 			"no-voice": "Нет русской озвучки",
 			"search-failed": "Трекеры недоступны — повторю позже",
-			"belowResolutionUnknown": "Есть только раздачи без указанного разрешения — пропущены"
+			"belowResolutionUnknown": "Есть только раздачи без указанного разрешения — пропущены",
+			"wrong-tracker": "На выбранных трекерах раздач нет",
+			"already-have": "Есть только релиз, который уже скачан",
+			"above-resolution": "Есть только качество выше нужного",
+			"not-sdr": "Все раздачи с HDR",
+			"wrong-size": "Нет раздач нужного размера",
+			"missing-words": "Нет раздач с нужными словами в названии",
+			"stop-words": "Во всех раздачах есть лишние слова"
 		},
 		"menu": {
 			"label": "Действия",
@@ -867,9 +877,176 @@
 			"open": "Открыть",
 			"remove": "Убрать",
 			"pause": "Пауза",
-			"resume": "Продолжить"
+			"resume": "Продолжить",
+			"finish": "Отметить готовым",
+			"rules": "Какой релиз ждать"
 		},
 		"empty": "Пока ничего не ждёте",
-		"emptyFilter": "В этом разделе пусто"
+		"emptyFilter": "В этом разделе пусто",
+		"summary": {
+			"waiting": "Ищу: {{count}}",
+			"tracking": "Слежу: {{count}}",
+			"downloading": "Качаю: {{count}}",
+			"nextSearch": "поиск {{time}}",
+			"nextNightly": "проверка серий {{time}}"
+		},
+		"generalRules": "Общие правила",
+		"rules": {
+			"minResolution": "{{value}} и выше",
+			"exactResolution": "только {{value}}",
+			"hdr": "HDR",
+			"sdr": "без HDR",
+			"voice": "русская озвучка",
+			"anyVoice": "любая озвучка",
+			"sizeRange": "{{min}}–{{max}} ГБ",
+			"minSize": "от {{value}} ГБ",
+			"maxSize": "до {{value}} ГБ",
+			"include": "«{{word}}»",
+			"exclude": "без «{{word}}»"
+		},
+		"tracker": {
+			"rutracker": "RuTracker",
+			"kinozal": "Kinozal",
+			"rutor": "RuTor"
+		},
+		"wanted": {
+			"title": "Какой релиз ждать",
+			"subtitle": "{{name}}",
+			"intro": "Скачаю первый релиз, который подойдёт под всё, что здесь указано. Остальное берётся из общих правил.",
+			"introAgain": "Релиз этого фильма уже есть в загрузках. Он останется, а я буду ждать другой.",
+			"presets": "Быстрый выбор",
+			"preset": {
+				"uhd": "4K с HDR",
+				"remux": "Remux",
+				"compact": "1080p до 15 ГБ",
+				"original": "В оригинале"
+			},
+			"resolution": "Качество",
+			"hdr": "HDR",
+			"voice": "Озвучка",
+			"minSize": "Размер от",
+			"maxSize": "Размер до",
+			"gb": "ГБ",
+			"sizeError": "Меньше минимального размера",
+			"include": "Слова в названии",
+			"includeHint": "Через запятую, нужны все. Например: Кубик в Кубе, Remux",
+			"exclude": "Без этих слов",
+			"excludeHint": "Через запятую, хватит одного, чтобы пропустить релиз",
+			"trackers": "Трекеры",
+			"trackersHint": "Ничего не отмечено — подойдёт любой",
+			"general": "Общее: {{value}}",
+			"choice": {
+				"any": "Неважно",
+				"hdr": "Только HDR",
+				"sdr": "Только без HDR",
+				"russian": "Нужна русская",
+				"anyVoice": "Любая"
+			},
+			"result": "Жду",
+			"save": "Сохранить",
+			"wait": "Ждать этот релиз",
+			"reset": "Сбросить",
+			"cancel": "Отмена",
+			"required": "Укажите хотя бы одно отличие, иначе найдётся тот же релиз"
+		},
+		"reason": {
+			"wrong-tracker": "другой трекер",
+			"already-have": "уже скачан",
+			"only-camrip": "экранка",
+			"below-resolution": "низкое качество",
+			"above-resolution": "качество выше нужного",
+			"no-hdr": "нет HDR",
+			"not-sdr": "с HDR",
+			"no-voice": "нет русской озвучки",
+			"wrong-size": "не тот размер",
+			"missing-words": "нет нужных слов",
+			"stop-words": "есть лишние слова"
+		},
+		"soon": {
+			"heading": "Скоро",
+			"digital": "Выход в цифре",
+			"premiere": "Премьера",
+			"episode": "{{season}} сезон, {{episode}} серия"
+		},
+		"attention": {
+			"heading": "Застряло",
+			"trackers-down": "Трекеры не отвечают",
+			"add-failed": "Релиз нашёлся, но не добавился: {{error}}",
+			"check-failed": "Не смог проверить раздачу: {{error}}",
+			"rules-too-strict": "Уже вышло, но ни один релиз не подходит под правила",
+			"nothing-found": "Вышел давно, а раздач всё нет",
+			"transfer-missing": "Раздачи больше нет в загрузках",
+			"transfer-error": "Загрузка остановилась с ошибкой",
+			"no-seeds": "Качать не у кого: загрузка стоит",
+			"changeRules": "Изменить правила",
+			"retry": "Проверить ещё раз"
+		},
+		"news": {
+			"heading": "Недавно нашлось"
+		},
+		"details": {
+			"open": "Страница тайтла",
+			"rules": "Жду релиз",
+			"rulesOwn": "свои правила",
+			"rulesGeneral": "общие правила",
+			"edit": "Изменить",
+			"release": "Релиз",
+			"lastCheck": "Проверял",
+			"nextCheck": "Проверю",
+			"never": "ещё ни разу",
+			"soonCheck": "в ближайшие минуты",
+			"notChecked": "Больше не проверяю",
+			"paused": "На паузе, не проверяю",
+			"progress": "Серии",
+			"next": "Следующая серия",
+			"found": "Что нашлось и почему не подошло",
+			"foundNone": "По этому тайтлу раздач пока нет.",
+			"unrelated": "Ещё {{count}} отсеял: это другие фильмы, годы или сезоны.",
+			"seeds": "сидов: {{count}}",
+			"history": "История",
+			"historyEmpty": "Пока пусто.",
+			"answer": "Ответ трекеров",
+			"error": "Ошибка",
+			"calendar": "Календарь"
+		},
+		"event": {
+			"waiting-started": "Начал ждать",
+			"wanted-changed": "Изменены правила: какой релиз ждать",
+			"search-result": "Проверил трекеры: {{result}}",
+			"next-season": "Жду сезон {{season}}",
+			"paused": "Поставлено на паузу",
+			"resumed": "Снова слежу",
+			"finished": "Отмечено готовым",
+			"restored": "Возвращено из завершённых",
+			"reopened": "Сериал продолжается, снова слежу",
+			"torrent-updated": "Раздача обновилась",
+			"torrent-updated-size": "Раздача обновилась: {{from}} → {{to}}",
+			"progress-changed": "Прибавились серии",
+			"completed": "Сериал закончился и скачан целиком",
+			"check-failed": "Не смог проверить раздачу",
+			"download-started": "Нашёл и поставил на загрузку",
+			"downloaded": "Скачан",
+			"add-failed": "Нашёл, но не смог добавить"
+		},
+		"tracking": {
+			"episodes": "{{have}} из {{total}} серий",
+			"nextEpisode": "{{season}} сезон, {{episode}} серия {{day}}",
+			"between": "Сезон скачан, жду продолжения",
+			"over": "Сериал закончился, докачиваю",
+			"waitNext": "Ждать сезон {{season}}",
+			"kept": "Сериал закончился и скачан, слежу за раздачей"
+		},
+		"waitingFor": "Премьера {{day}}",
+		"digitalOn": "В цифре {{day}}",
+		"releasedOn": "Вышел {{day}}",
+		"completed": {
+			"heading": "Завершённое",
+			"hint": "Скачано и больше не проверяется",
+			"auto": "скачано {{time}}",
+			"user": "отмечено готовым {{time}}",
+			"restore": "Вернуть"
+		},
+		"emptyHint": "Нажмите «Жду» на странице фильма или сериала: я скачаю его, как только появится подходящий релиз.",
+		"searching": "Ищу на трекерах…"
 	}
 }

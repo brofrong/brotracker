@@ -1,14 +1,16 @@
+import type { AppRouter } from "@brotracker/backend/appRouter";
+import type { inferRouterOutputs } from "@trpc/server";
+
 import type { Translate } from "#/shared/i18n/translate";
+import { daysUntil, formatDay } from "#/shared/lib/relative-time";
 
 export type TitleWatchState =
 	"waiting" | "downloading" | "tracking" | "paused" | "completed" | "off";
 
-export type WatchlistSettings = {
-	checkIntervalHours: number;
-	minResolution: "720p" | "1080p" | "4K";
-	hdrOnly: boolean;
-	requireRussianVoice: boolean;
-};
+/** The watch with everything the «Жду» block shows about it. */
+export type WaitItem = NonNullable<
+	inferRouterOutputs<AppRouter>["title"]["waitDetails"]["item"]
+>;
 
 export type WaitStage = "downloading" | "tracking" | "completed";
 
@@ -47,21 +49,67 @@ export function nextAction(state: WaitButtonState): WaitAction {
 	}
 }
 
-/** "1080p+ · с озвучкой", "4K+ · HDR" — keys live under the `title` namespace. */
-export function rulesSummary(
-	settings: WatchlistSettings,
+/** Only a film can be had twice: another release of a series is another Topic to follow. */
+export function canWaitForOther(
+	item: Pick<WaitItem, "kind" | "watch"> | null,
+): boolean {
+	return (
+		item?.kind === "films" &&
+		(item.watch === "downloading" || item.watch === "completed")
+	);
+}
+
+export type WaitingAnswer = {
+	text: string;
+	variant: "neutral" | "warning" | "error";
+};
+
+/** What the trackers said last; keys live in the `watchlist` namespace. */
+export function waitingAnswer(
+	item: Pick<WaitItem, "waitingOutcome" | "waitingOutcomeDetail" | "lastError">,
 	t: Translate,
-): string {
-	const parts = [
-		t("wait.rules.minResolution", { value: settings.minResolution }),
-	];
-	if (settings.hdrOnly) {
-		parts.push(t("wait.rules.hdr"));
+): WaitingAnswer {
+	const { waitingOutcome: outcome, waitingOutcomeDetail: best } = item;
+	if (outcome === null) {
+		return item.lastError
+			? { text: item.lastError, variant: "error" }
+			: { text: t("notChecked"), variant: "neutral" };
 	}
-	if (settings.requireRussianVoice) {
-		parts.push(t("wait.rules.voice"));
+	// Without a parsed resolution naming one would be false.
+	const key =
+		outcome === "below-resolution" && best === null
+			? "belowResolutionUnknown"
+			: outcome;
+	return {
+		text: t(`outcome.${key}`, { best }),
+		variant: outcome === "search-failed" ? "error" : "warning",
+	};
+}
+
+/** The release nearest to the rules (the search puts it first). */
+export function closestRejected(findings: WaitItem["findings"]) {
+	return findings?.rejected[0] ?? null;
+}
+
+/** When the film comes out, or came out; keys live in the `watchlist` namespace. */
+export function releaseNote(
+	schedule: WaitItem["schedule"],
+	t: Translate,
+	now: Date,
+	bcp47: string,
+): string | null {
+	if (!schedule) return null;
+	const { releaseDate, digitalDate } = schedule;
+	const day = (date: string) => ({ day: formatDay(date, now, bcp47) });
+	const isAhead = (date: string) => daysUntil(date, now) >= 0;
+	if (releaseDate && isAhead(releaseDate)) {
+		return t("waitingFor", day(releaseDate));
 	}
-	return parts.join(" · ");
+	if (digitalDate && isAhead(digitalDate)) {
+		return t("digitalOn", day(digitalDate));
+	}
+	const released = digitalDate ?? releaseDate;
+	return released ? t("releasedOn", day(released)) : null;
 }
 
 /**

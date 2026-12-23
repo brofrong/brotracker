@@ -449,13 +449,16 @@
 		},
 		"wait": {
 			"add": "Wait for it",
-			"active": "Waiting",
 			"hint": "Checked every {{hours}} h · {{rules}}",
-			"rules": {
-				"minResolution": "{{value}}+",
-				"hdr": "HDR",
-				"voice": "Russian voice"
-			}
+			"choose": "Choose a release",
+			"other": "Wait for another release",
+			"stop": "Stop waiting",
+			"edit": "Change",
+			"waitingOwn": "Waiting for this very release",
+			"waitingGeneral": "Waiting by the general rules",
+			"nextCheck": "next check {{time}}",
+			"closest": "Closest: {{title}} — {{reasons}}",
+			"searching": "Searching the trackers…"
 		}
 	},
 	"person": {
@@ -853,7 +856,14 @@
 			"no-hdr": "No HDR releases",
 			"no-voice": "No Russian voice-over",
 			"search-failed": "Trackers unavailable — will retry",
-			"belowResolutionUnknown": "Only releases with unknown resolution — skipped"
+			"belowResolutionUnknown": "Only releases with unknown resolution — skipped",
+			"wrong-tracker": "Nothing on the chosen trackers",
+			"already-have": "Only the release you already have",
+			"above-resolution": "Only better quality than asked",
+			"not-sdr": "All releases have HDR",
+			"wrong-size": "No release of the right size",
+			"missing-words": "No release with the wanted words",
+			"stop-words": "All releases have unwanted words"
 		},
 		"menu": {
 			"label": "Actions",
@@ -861,9 +871,176 @@
 			"open": "Open",
 			"remove": "Remove",
 			"pause": "Pause",
-			"resume": "Resume"
+			"resume": "Resume",
+			"finish": "Mark as done",
+			"rules": "Which release to wait for"
 		},
 		"empty": "Nothing on your watchlist yet",
-		"emptyFilter": "Nothing here"
+		"emptyFilter": "Nothing here",
+		"summary": {
+			"waiting": "Searching: {{count}}",
+			"tracking": "Following: {{count}}",
+			"downloading": "Downloading: {{count}}",
+			"nextSearch": "next search {{time}}",
+			"nextNightly": "episodes checked {{time}}"
+		},
+		"generalRules": "General rules",
+		"rules": {
+			"minResolution": "{{value}} or better",
+			"exactResolution": "{{value}} only",
+			"hdr": "HDR",
+			"sdr": "no HDR",
+			"voice": "Russian voice",
+			"anyVoice": "any voice",
+			"sizeRange": "{{min}}–{{max}} GB",
+			"minSize": "from {{value}} GB",
+			"maxSize": "up to {{value}} GB",
+			"include": "“{{word}}”",
+			"exclude": "without “{{word}}”"
+		},
+		"tracker": {
+			"rutracker": "RuTracker",
+			"kinozal": "Kinozal",
+			"rutor": "RuTor"
+		},
+		"wanted": {
+			"title": "Which release to wait for",
+			"subtitle": "{{name}}",
+			"intro": "The first release that fits everything set here is downloaded. The rest comes from the general rules.",
+			"introAgain": "A release of this film is already in the downloads. It stays, and another one is waited for.",
+			"presets": "Quick picks",
+			"preset": {
+				"uhd": "4K with HDR",
+				"remux": "Remux",
+				"compact": "1080p up to 15 GB",
+				"original": "Original voice"
+			},
+			"resolution": "Quality",
+			"hdr": "HDR",
+			"voice": "Voice",
+			"minSize": "Size from",
+			"maxSize": "Size up to",
+			"gb": "GB",
+			"sizeError": "Below the minimum size",
+			"include": "Words in the title",
+			"includeHint": "Comma-separated, all are required. For example: LostFilm, Remux",
+			"exclude": "Without these words",
+			"excludeHint": "Comma-separated, any one rules the release out",
+			"trackers": "Trackers",
+			"trackersHint": "None ticked: any will do",
+			"general": "General: {{value}}",
+			"choice": {
+				"any": "Either",
+				"hdr": "HDR only",
+				"sdr": "No HDR only",
+				"russian": "Russian required",
+				"anyVoice": "Any"
+			},
+			"result": "Waiting for",
+			"save": "Save",
+			"wait": "Wait for this release",
+			"reset": "Reset",
+			"cancel": "Cancel",
+			"required": "Set at least one difference, or the same release is found again"
+		},
+		"reason": {
+			"wrong-tracker": "another tracker",
+			"already-have": "already downloaded",
+			"only-camrip": "camera rip",
+			"below-resolution": "low quality",
+			"above-resolution": "better than asked",
+			"no-hdr": "no HDR",
+			"not-sdr": "has HDR",
+			"no-voice": "no Russian voice",
+			"wrong-size": "wrong size",
+			"missing-words": "words missing",
+			"stop-words": "unwanted words"
+		},
+		"soon": {
+			"heading": "Coming soon",
+			"digital": "Digital release",
+			"premiere": "Premiere",
+			"episode": "Season {{season}}, episode {{episode}}"
+		},
+		"attention": {
+			"heading": "Stuck",
+			"trackers-down": "Trackers do not answer",
+			"add-failed": "A release was found but not added: {{error}}",
+			"check-failed": "Could not check the release: {{error}}",
+			"rules-too-strict": "It is out, but no release fits the rules",
+			"nothing-found": "Out for a long time, still no releases",
+			"transfer-missing": "The torrent is no longer in downloads",
+			"transfer-error": "The download stopped with an error",
+			"no-seeds": "Nobody to download from: the download is stalled",
+			"changeRules": "Change the rules",
+			"retry": "Check again"
+		},
+		"news": {
+			"heading": "Found recently"
+		},
+		"details": {
+			"open": "Title page",
+			"rules": "Waiting for",
+			"rulesOwn": "own rules",
+			"rulesGeneral": "general rules",
+			"edit": "Change",
+			"release": "Release",
+			"lastCheck": "Last checked",
+			"nextCheck": "Next check",
+			"never": "not yet",
+			"soonCheck": "within minutes",
+			"notChecked": "No longer checked",
+			"paused": "Paused, not checked",
+			"progress": "Episodes",
+			"next": "Next episode",
+			"found": "What was found and why it did not fit",
+			"foundNone": "No releases of this title yet.",
+			"unrelated": "{{count}} more ruled out: other films, years or seasons.",
+			"seeds": "seeds: {{count}}",
+			"history": "History",
+			"historyEmpty": "Nothing yet.",
+			"answer": "Trackers say",
+			"error": "Error",
+			"calendar": "Calendar"
+		},
+		"event": {
+			"waiting-started": "Started waiting",
+			"wanted-changed": "Rules changed: which release to wait for",
+			"search-result": "Checked the trackers: {{result}}",
+			"next-season": "Waiting for season {{season}}",
+			"paused": "Paused",
+			"resumed": "Following again",
+			"finished": "Marked as done",
+			"restored": "Brought back from completed",
+			"reopened": "The series goes on, following again",
+			"torrent-updated": "The release was updated",
+			"torrent-updated-size": "The release was updated: {{from}} → {{to}}",
+			"progress-changed": "New episodes",
+			"completed": "The series has ended and is fully downloaded",
+			"check-failed": "Could not check the release",
+			"download-started": "Found and started downloading",
+			"downloaded": "Downloaded",
+			"add-failed": "Found but could not be added"
+		},
+		"tracking": {
+			"episodes": "{{have}} of {{total}} episodes",
+			"nextEpisode": "Season {{season}}, episode {{episode}} {{day}}",
+			"between": "Season downloaded, waiting for more",
+			"over": "The series has ended, still downloading",
+			"waitNext": "Wait for season {{season}}",
+			"kept": "The series is over and downloaded, still following the release"
+		},
+		"waitingFor": "Premiere {{day}}",
+		"digitalOn": "Digital release {{day}}",
+		"releasedOn": "Released {{day}}",
+		"completed": {
+			"heading": "Completed",
+			"hint": "Downloaded and no longer checked",
+			"auto": "downloaded {{time}}",
+			"user": "marked as done {{time}}",
+			"restore": "Bring back"
+		},
+		"emptyHint": "Press “Wait for it” on a film or series page and it will be downloaded as soon as a suitable release appears.",
+		"searching": "Searching the trackers…"
 	}
 }

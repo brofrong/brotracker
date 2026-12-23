@@ -2,35 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
 	canWaitFor,
+	canWaitForOther,
 	confettiColors,
 	nextAction,
 	parseCssDuration,
-	rulesSummary,
+	releaseNote,
 	showsWatchPanel,
 	type TitleWatchState,
 	waitButtonState,
-	type WatchlistSettings,
+	waitingAnswer,
 } from "./wait-state";
 
-const RU: Record<string, string> = {
-	"wait.rules.minResolution": "{{value}}+",
-	"wait.rules.hdr": "HDR",
-	"wait.rules.voice": "с озвучкой",
-};
-
-function fakeT(key: string, options?: Record<string, unknown>): string {
-	const template = RU[key] ?? key;
-	return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
-		String(options?.[name] ?? ""),
-	);
-}
-
-const DEFAULTS: WatchlistSettings = {
-	checkIntervalHours: 24,
-	minResolution: "1080p",
-	hdrOnly: false,
-	requireRussianVoice: true,
-};
+const t = (key: string, options?: Record<string, unknown>) =>
+	options ? `${key}(${Object.values(options).join(",")})` : key;
 
 describe("waitButtonState", () => {
 	it("offers to add when there is no watch", () => {
@@ -69,29 +53,76 @@ describe("nextAction", () => {
 	});
 });
 
-describe("rulesSummary", () => {
-	it("summarises the defaults", () => {
-		expect(rulesSummary(DEFAULTS, fakeT)).toBe("1080p+ · с озвучкой");
+describe("canWaitForOther", () => {
+	it("is for a film that is downloading or downloaded", () => {
+		const can = (kind: "films" | "tv", watch: TitleWatchState) =>
+			canWaitForOther({ kind, watch });
+		expect(can("films", "downloading")).toBe(true);
+		expect(can("films", "completed")).toBe(true);
+		expect(can("films", "waiting")).toBe(false);
+		expect(can("tv", "completed")).toBe(false);
+		expect(canWaitForOther(null)).toBe(false);
 	});
+});
 
-	it("includes HDR and drops the voice rule when not required", () => {
+describe("waitingAnswer", () => {
+	const none = {
+		waitingOutcome: null,
+		waitingOutcomeDetail: null,
+		lastError: null,
+	};
+
+	it("covers no check, a failed add and an outcome", () => {
+		expect(waitingAnswer(none, t)).toEqual({
+			text: "notChecked",
+			variant: "neutral",
+		});
+		expect(waitingAnswer({ ...none, lastError: "boom" }, t)).toEqual({
+			text: "boom",
+			variant: "error",
+		});
 		expect(
-			rulesSummary(
+			waitingAnswer(
 				{
-					...DEFAULTS,
-					minResolution: "4K",
-					hdrOnly: true,
-					requireRussianVoice: false,
+					...none,
+					waitingOutcome: "below-resolution",
+					waitingOutcomeDetail: "720p",
 				},
-				fakeT,
+				t,
 			),
-		).toBe("4K+ · HDR");
+		).toEqual({ text: "outcome.below-resolution(720p)", variant: "warning" });
 	});
 
-	it("lists every rule in order", () => {
+	it("names no resolution when none was parsed", () => {
 		expect(
-			rulesSummary({ ...DEFAULTS, minResolution: "4K", hdrOnly: true }, fakeT),
-		).toBe("4K+ · HDR · с озвучкой");
+			waitingAnswer({ ...none, waitingOutcome: "below-resolution" }, t).text,
+		).toBe("outcome.belowResolutionUnknown()");
+	});
+});
+
+describe("releaseNote", () => {
+	const now = new Date("2026-12-23T12:00:00Z");
+	const note = (releaseDate: string | null, digitalDate: string | null) =>
+		releaseNote(
+			{
+				fetchedAt: "2026-12-23T00:00:00Z",
+				status: null,
+				releaseDate,
+				digitalDate,
+				nextEpisode: null,
+				lastEpisode: null,
+				seasons: [],
+			},
+			t,
+			now,
+			"ru-RU",
+		);
+
+	it("goes from the premiere to the home release to what is out", () => {
+		expect(note("2026-12-25", "2027-02-01")).toBe("waitingFor(послезавтра)");
+		expect(note("2026-12-01", "2026-12-26")).toBe("digitalOn(через 3 дня)");
+		expect(note("2026-10-01", "2026-12-20")).toBe("releasedOn(3 дня назад)");
+		expect(note(null, null)).toBeNull();
 	});
 });
 
