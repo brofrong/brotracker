@@ -4,7 +4,6 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Center } from "@astryxdesign/core/Center";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Grid } from "@astryxdesign/core/Grid";
 import { Icon } from "@astryxdesign/core/Icon";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
@@ -15,49 +14,10 @@ import { useTranslation } from "react-i18next";
 
 import { trpc } from "#/shared/lib/trpc";
 import { useTitleStatuses } from "#/shared/lib/use-title-statuses";
-import {
-	TitleCard,
-	type TitleCardData,
-	TitleCardSkeleton,
-} from "#/shared/ui/title-card";
+import { TitleGrid } from "#/shared/ui/title-grid";
 import { TmdbAttribution } from "#/shared/ui/tmdb-attribution";
 
 import { rememberTitle } from "./search-history";
-
-const GRID_COLUMNS = { minWidth: 150, max: 8 };
-const FIRST_LOAD_SKELETONS = 16;
-const NEXT_PAGE_SKELETONS = 8;
-
-/** Poster cards that remember being opened, for the start page. */
-export function TitleGrid({
-	titles,
-	skeletons = 0,
-}: {
-	titles: TitleCardData[];
-	skeletons?: number;
-}) {
-	const statuses = useTitleStatuses();
-
-	return (
-		<Grid aria-busy={skeletons > 0} columns={GRID_COLUMNS} gap={3} width="100%">
-			{titles.map((title) => (
-				<VStack
-					key={title.titleId}
-					onClick={() => rememberTitle(localStorage, title)}
-				>
-					<TitleCard
-						item={title}
-						status={statuses[title.titleId]}
-						width="fill"
-					/>
-				</VStack>
-			))}
-			{Array.from({ length: skeletons }, (_, index) => (
-				<TitleCardSkeleton index={index} key={index} width="fill" />
-			))}
-		</Grid>
-	);
-}
 
 /** Films and series from TMDB, with a way on to the trackers. */
 export function TitlesView({
@@ -71,6 +31,7 @@ export function TitlesView({
 	const { t } = useTranslation("search");
 	const { t: tCommon } = useTranslation("common");
 	const navigate = useNavigate();
+	const statuses = useTitleStatuses();
 	const titlesQuery = useInfiniteQuery(
 		trpc.title.search.infiniteQueryOptions(
 			{ query },
@@ -161,14 +122,12 @@ export function TitlesView({
 				{searchReleases("secondary")}
 			</HStack>
 			<TitleGrid
-				skeletons={
-					titlesQuery.isPending
-						? FIRST_LOAD_SKELETONS
-						: titlesQuery.isFetchingNextPage
-							? NEXT_PAGE_SKELETONS
-							: 0
-				}
-				titles={titles}
+				hasMore={titlesQuery.hasNextPage}
+				isLoading={titlesQuery.isPending}
+				isLoadingMore={titlesQuery.isFetchingNextPage}
+				items={titles}
+				onOpen={(title) => rememberTitle(localStorage, title)}
+				statuses={statuses}
 			/>
 			{titlesQuery.hasNextPage && !titlesQuery.isFetchingNextPage ? (
 				<Center width="100%">

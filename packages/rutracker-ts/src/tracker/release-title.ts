@@ -80,7 +80,7 @@ const RUTOR_VOICE_SUFFIX = /\|\s*(?:D|P|Лицензия)(?![\p{L}\p{N}])/u;
 // Season markers are only trusted at specific positions, never from inside a name (a
 // film called "Open Season 2" must not read as "season 2"):
 //   1. a " / "-segment that *starts with* the marker ("Сезон: 2", "Season 5", "S03");
-//   2. inside a parenthetical or bracket ("(2 сезон: 1-7 серии из 7)", "[Сезон 1]");
+//   2. inside a parenthetical or bracket ("(2 сезон: 1-7 серии из 7)", "[Сезон 1]", "[S05]");
 //   3. a standalone S\d+(E\d+)? token, but only in a scene-style release that has no
 //      " / " segments at all ("The.Last.of.Us.S02E05...").
 // Each pattern has at most two capture groups: the season number, and (if present) a
@@ -125,14 +125,17 @@ const SEASON_WORD_REGEX = tokenRegex(
 	`Season\\s+(\\d+)(?:${SEASON_SECOND})?`,
 	"iu",
 );
+// Case-sensitive S\d+(E\d+)? token, unanchored: RuTor's "[S05]" and rule 3.
+const SCENE_SEASON_S_TOKEN_REGEX = tokenRegex(S_TOKEN, "u");
+// RuTor's "[05x01-16 из 16]"; the "x" is Latin or Cyrillic.
+const SEASON_X_EPISODE_REGEX = tokenRegex("(\\d{1,2})[xх]\\d{1,3}", "iu");
 const BRACKETED_SEASON_REGEXES = [
 	SEASON_COLON_REGEX,
 	SEASON_PREFIX_NUMBER_REGEX,
 	SEASON_WORD_REGEX,
+	SCENE_SEASON_S_TOKEN_REGEX,
+	SEASON_X_EPISODE_REGEX,
 ];
-
-// Case-sensitive S\d+(E\d+)? token, unanchored, for rule 3 (scene-style names only).
-const SCENE_SEASON_S_TOKEN_REGEX = tokenRegex(S_TOKEN, "u");
 
 type SeasonCandidate = { index: number; start: number; end: number | null };
 

@@ -1,7 +1,19 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	inArray,
+	isNotNull,
+	like,
+	ne,
+	or,
+	sql,
+} from "drizzle-orm";
 
 import { db } from "../../db/db";
 import { titleWatches } from "../../db/title/title-watch.schema";
+import { topicUrlVariants } from "../topic-tag";
 import type { TitleWatchRecord, WatchState } from "./check-topic-now";
 
 export type TitleWatchRow = typeof titleWatches.$inferInsert;
@@ -95,14 +107,32 @@ export async function loadWatchById(
 	return row ? fromWatchRow(row) : null;
 }
 
+/**
+ * The Topic's watch, whichever mirror its link came from. Where an older version
+ * left a nameless copy next to the Title's own row, the Title's row wins.
+ */
+export function watchByTopicUrlQuery(topicUrl: string) {
+	const { urls, prefix } = topicUrlVariants(topicUrl);
+	return db
+		.select()
+		.from(titleWatches)
+		.where(
+			or(
+				inArray(titleWatches.topicUrl, urls),
+				prefix ? like(titleWatches.topicUrl, `${prefix}%`) : undefined,
+			),
+		)
+		.orderBy(
+			asc(sql`${titleWatches.titleId} is null`),
+			desc(sql`${titleWatches.topicUrl} = ${topicUrl}`),
+		)
+		.limit(1);
+}
+
 export async function loadWatchByTopicUrl(
 	topicUrl: string,
 ): Promise<TitleWatchRecord | null> {
-	const rows = await db
-		.select()
-		.from(titleWatches)
-		.where(eq(titleWatches.topicUrl, topicUrl))
-		.limit(1);
+	const rows = await watchByTopicUrlQuery(topicUrl);
 	const row = rows[0];
 	return row ? fromWatchRow(row) : null;
 }
@@ -163,7 +193,12 @@ export async function isIgnoredTopic(topicUrl: string): Promise<boolean> {
 		.select({ id: titleWatches.id })
 		.from(titleWatches)
 		.where(
-			sql`${titleWatches.ignoredTopics} @> ${JSON.stringify([topicUrl])}::jsonb`,
+			or(
+				...topicUrlVariants(topicUrl).urls.map(
+					(url) =>
+						sql`${titleWatches.ignoredTopics} @> ${JSON.stringify([url])}::jsonb`,
+				),
+			),
 		)
 		.limit(1);
 	return rows.length > 0;
@@ -195,5 +230,27 @@ export async function listTitledWatches(): Promise<
 		row.titleId
 			? [{ topicUrl: row.topicUrl, titleId: row.titleId, qbHash: row.qbHash }]
 			: [],
+	);
+}
+
+/** Name and poster of every Title that was ever watched, the freshest copy of each. */
+export async function listWatchedTitles(): Promise<
+	Map<string, { name: string; poster: string | null }>
+> {
+	const rows = await db
+		.select({
+			titleId: titleWatches.titleId,
+			name: titleWatches.titleName,
+			poster: titleWatches.poster,
+		})
+		.from(titleWatches)
+		.where(
+			and(isNotNull(titleWatches.titleId), isNotNull(titleWatches.titleName)),
+		)
+		.orderBy(asc(titleWatches.updatedAt));
+	return new Map(
+		rows.flatMap(({ titleId, name, poster }) =>
+			titleId && name ? [[titleId, { name, poster }] as const] : [],
+		),
 	);
 }

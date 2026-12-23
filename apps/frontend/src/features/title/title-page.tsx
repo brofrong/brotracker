@@ -10,7 +10,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { countHeldSeasons } from "#/features/title/held-seasons";
+import {
+	countHeldSeasons,
+	downloadableSeasons,
+} from "#/features/title/held-seasons";
 import { TitleRelated } from "#/features/title/related/title-related";
 import { TitleCast } from "#/features/title/title-cast";
 import { TitleHero } from "#/features/title/title-hero";
@@ -115,6 +118,11 @@ export function TitlePage({ id }: { id: string }) {
 						canWait={canWaitFor({ titleId: id, facet, metaStatus })}
 						facet={facet}
 						heldSeasons={countHeldSeasons(seasons, library[id])}
+						seasons={downloadableSeasons(
+							seasons,
+							library[id],
+							new Date().getFullYear(),
+						)}
 						libraryStatus={library[id]?.status}
 						meta={meta}
 						onOpenPoster={() => setIsPosterOpen(true)}

@@ -293,10 +293,13 @@ export function WaitButton({
 	titleId,
 	watch,
 	isFullWidth,
+	isPrimary,
 }: {
 	titleId: string;
 	watch: { id: string; watch: TitleWatchState } | null;
 	isFullWidth: boolean;
+	/** Whether waiting is the main thing to do with this Title. */
+	isPrimary: boolean;
 }) {
 	const { t } = useTranslation("title");
 	const { t: tWatchlist } = useTranslation("watchlist");
@@ -467,7 +470,7 @@ export function WaitButton({
 					label={isWaiting ? t("wait.stop") : t("wait.add")}
 					onClick={onClick}
 					ref={buttonRef}
-					variant={isWaiting ? "secondary" : "primary"}
+					variant={isWaiting || !isPrimary ? "secondary" : "primary"}
 					width={width}
 				/>
 				{!isWaiting && rules ? (

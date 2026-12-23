@@ -26,7 +26,7 @@ export function searchableOriginalName(meta: {
  */
 export function buildWaitingTarget(
 	title: Title,
-	watch: TitleWatchRecord,
+	watch: Pick<TitleWatchRecord, "season">,
 ): WaitingTarget | null {
 	if (!title.facet) {
 		return null;
@@ -55,7 +55,8 @@ export function buildWaitingTarget(
 
 	const queries = searchNames.flatMap((name) => {
 		if (title.facet === "tv") {
-			return season === null ? [name] : [`${name} сезон ${season}`];
+			// Rutor writes "[S05]", which "сезон 5" does not find: the bare name does.
+			return season === null ? [name] : [`${name} сезон ${season}`, name];
 		}
 		return meta.year === null ? [name] : [`${name} ${meta.year}`, name];
 	});

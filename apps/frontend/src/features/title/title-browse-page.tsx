@@ -4,7 +4,6 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Center } from "@astryxdesign/core/Center";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Section } from "@astryxdesign/core/Section";
 import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
@@ -15,12 +14,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { trpc } from "#/shared/lib/trpc";
+import { useLoadMore } from "#/shared/lib/use-load-more";
 import { useTitleStatuses } from "#/shared/lib/use-title-statuses";
-import {
-	TitleCard,
-	type TitleCardData,
-	TitleCardSkeleton,
-} from "#/shared/ui/title-card";
+import type { TitleCardData } from "#/shared/ui/title-card";
+import { TitleGrid } from "#/shared/ui/title-grid";
 import { TitleSuggest } from "#/shared/ui/title-suggest";
 import { TmdbAttribution } from "#/shared/ui/tmdb-attribution";
 
@@ -32,10 +29,6 @@ import {
 	searchInput,
 	withQuery,
 } from "./browse-filters";
-
-const GRID_COLUMNS = { minWidth: 150, max: 8 };
-const FIRST_LOAD_SKELETONS = 16;
-const NEXT_PAGE_SKELETONS = 8;
 
 function getNextPageParam(last: { page: number; totalPages: number }) {
 	return last.page < last.totalPages ? last.page + 1 : undefined;
@@ -50,12 +43,6 @@ function uniqueTitles(pages: { items: TitleCardData[] }[]): TitleCardData[] {
 		}
 	}
 	return [...byId.values()];
-}
-
-function skeletons(count: number) {
-	return Array.from({ length: count }, (_, index) => (
-		<TitleCardSkeleton index={index} key={index} width="fill" />
-	));
 }
 
 export function TitleBrowsePage({ filters }: { filters: BrowseFilters }) {
@@ -95,23 +82,11 @@ export function TitleBrowsePage({ filters }: { filters: BrowseFilters }) {
 	);
 
 	const sentinelRef = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const node = sentinelRef.current;
-		if (!node || !hasNextPage || isFetchingNextPage || isFetchNextPageError) {
-			return;
-		}
-
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (entries.some((entry) => entry.isIntersecting)) {
-					void fetchNextPage();
-				}
-			},
-			{ rootMargin: "600px" },
-		);
-		observer.observe(node);
-		return () => observer.disconnect();
-	}, [fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError]);
+	useLoadMore(
+		sentinelRef,
+		hasNextPage && !isFetchingNextPage && !isFetchNextPageError,
+		fetchNextPage,
+	);
 
 	const applyFilters = (next: BrowseFilters) =>
 		void navigate({ search: next, replace: true });
@@ -236,23 +211,13 @@ export function TitleBrowsePage({ filters }: { filters: BrowseFilters }) {
 				{!showError && !isEmpty ? (
 					<VStack gap={4} width="100%">
 						<Heading level={2}>{heading}</Heading>
-						<Grid
-							aria-busy={active.isPending}
-							columns={GRID_COLUMNS}
-							gap={3}
-							width="100%"
-						>
-							{items.map((item) => (
-								<TitleCard
-									item={item}
-									key={item.titleId}
-									status={statuses[item.titleId]}
-									width="fill"
-								/>
-							))}
-							{active.isPending ? skeletons(FIRST_LOAD_SKELETONS) : null}
-							{isFetchingNextPage ? skeletons(NEXT_PAGE_SKELETONS) : null}
-						</Grid>
+						<TitleGrid
+							hasMore={hasNextPage && !isFetchNextPageError}
+							isLoading={active.isPending}
+							isLoadingMore={isFetchingNextPage}
+							items={items}
+							statuses={statuses}
+						/>
 						{isFetchNextPageError ? (
 							<Center width="100%">
 								<VStack gap={2} hAlign="center">

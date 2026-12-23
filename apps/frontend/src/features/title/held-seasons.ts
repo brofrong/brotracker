@@ -15,3 +15,27 @@ export function countHeldSeasons(
 	}).length;
 	return { have, total: regular.length };
 }
+
+export type SeasonChoice = { number: number; isHeld: boolean };
+
+/** Seasons that can be downloaded: aired, regular ones, the newest first. */
+export function downloadableSeasons(
+	seasons: Array<{
+		number: number;
+		year: number | null;
+		episodes: number | null;
+	}>,
+	library: LibraryEntry | undefined,
+	currentYear: number,
+): SeasonChoice[] {
+	return seasons
+		.filter(
+			({ number, year, episodes }) =>
+				number > 0 && year !== null && year <= currentYear && episodes !== 0,
+		)
+		.map((season) => ({
+			number: season.number,
+			isHeld: countHeldSeasons([season], library).have > 0,
+		}))
+		.sort((a, b) => b.number - a.number);
+}

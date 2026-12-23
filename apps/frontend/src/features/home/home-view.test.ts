@@ -4,6 +4,7 @@ import {
 	type DiscoverData,
 	formatReleaseDay,
 	isTmdbDown,
+	newsText,
 	pulseMood,
 	pulsePoints,
 } from "./home-view";
@@ -73,5 +74,33 @@ describe("pulsePoints", () => {
 		expect(
 			pulsePoints({ live: null, today: null, recentSpeeds }, sampledAt + 5000),
 		).toHaveLength(1);
+	});
+});
+
+describe("newsText", () => {
+	const t = (key: string, options?: Record<string, unknown>) =>
+		options ? `${key}(${Object.values(options).join(",")})` : key;
+	const plain = { message: null, previousSize: null, newSize: null };
+	const GB = 1024 ** 3;
+
+	it("says how much a release grew, unless it hardly did", () => {
+		const updated = { ...plain, kind: "torrent-updated" as const };
+		expect(
+			newsText({ ...updated, previousSize: 25 * GB, newSize: 26.5 * GB }, t),
+		).toBe("updates.events.torrentGrew(1.5 GB)");
+		for (const newSize of [25 * GB, 25 * GB + 1024, 20 * GB]) {
+			expect(newsText({ ...updated, previousSize: 25 * GB, newSize }, t)).toBe(
+				"updates.events.torrentUpdated",
+			);
+		}
+	});
+
+	it("adds the episode count, but not a release name", () => {
+		expect(
+			newsText({ ...plain, kind: "completed", message: "148 из 148" }, t),
+		).toBe("updates.events.completed · 148 из 148");
+		expect(
+			newsText({ ...plain, kind: "download-started", message: "Film 4K" }, t),
+		).toBe("updates.events.downloadStarted");
 	});
 });

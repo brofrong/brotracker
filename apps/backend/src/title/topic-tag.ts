@@ -1,4 +1,7 @@
-import { KINOZAL_URL } from "@brotracker/rutracker-ts/tracker/search-engine/kinozal/constants";
+import {
+	KINOZAL_MIRRORS,
+	KINOZAL_URL,
+} from "@brotracker/rutracker-ts/tracker/search-engine/kinozal/constants";
 import {
 	isKinozalDownloadUrl,
 	isKinozalSiteHostname,
@@ -83,6 +86,30 @@ export function extractTopicId(url: string): string | null {
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * Every address the same Topic goes by: a Kinozal topic opens on each mirror,
+ * and a Rutor link may carry the release name after the id (`prefix`).
+ */
+export function topicUrlVariants(topicUrl: string): {
+	urls: string[];
+	prefix: string | null;
+} {
+	const topicId = extractTopicId(topicUrl);
+	if (!topicId) {
+		return { urls: [topicUrl], prefix: null };
+	}
+	const { source, rawId } = parseTorrentId(topicId);
+	const canonical = topicUrlFromId(topicId);
+	const mirrors =
+		source === "kinozal"
+			? KINOZAL_MIRRORS.map((mirror) => `${mirror.url}/details.php?id=${rawId}`)
+			: [canonical];
+	return {
+		urls: [...new Set([topicUrl, ...mirrors])],
+		prefix: source === "rutor" ? `${canonical}/` : null,
+	};
 }
 
 /** A legacy bare rutracker digit id (e.g. "123") becomes "rutracker:123"; anything else passes through unchanged. */

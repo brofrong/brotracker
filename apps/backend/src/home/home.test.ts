@@ -178,99 +178,67 @@ describe("home.compose", () => {
 		});
 	});
 
-	test("returns titleWatchFeed ok with events when non-empty", async () => {
+	const TITLES = new Map([
+		["tmdb:tv:1", { name: "Severance", poster: "https://img/1.jpg" }],
+		["tmdb:tv:2", { name: "Silo", poster: null }],
+	]);
+	const feedOf = async (events: TitleWatchEvent[]) => {
 		const home = createHome({
 			getTransferStats: async () => null,
-			getTitleWatchEvents: async () => [
-				watchEvent({ id: "evt-2", createdAt: "2026-08-02T12:00:00.000Z" }),
-				watchEvent({
-					id: "evt-1",
-					kind: "check-failed",
-					message: "tracker down",
-					createdAt: "2026-08-02T10:00:00.000Z",
-				}),
-			],
-			getTitleNames: async () => new Map([["tmdb:tv:1", "Severance"]]),
+			getTitleWatchEvents: async () => events,
+			getTitles: async () => TITLES,
 		});
-
 		const response = await home.compose({
 			widgets: [{ key: "feed", widget: "titleWatchFeed" }],
 		});
+		return response.widgets.feed;
+	};
 
-		expect(response).toEqual({
-			widgets: {
-				feed: {
-					status: "ok",
-					data: {
-						items: [
-							{
-								id: "evt-2",
-								titleId: "tmdb:tv:1",
-								titleName: "Severance",
-								kind: "torrent-updated",
-								message: null,
-								createdAt: "2026-08-02T12:00:00.000Z",
-							},
-							{
-								id: "evt-1",
-								titleId: "tmdb:tv:1",
-								titleName: "Severance",
-								kind: "check-failed",
-								message: "tracker down",
-								createdAt: "2026-08-02T10:00:00.000Z",
-							},
-						],
-					},
-				},
-			},
-		});
-	});
-
-	test("returns titleWatchFeed empty when there are no events (empty follow list)", async () => {
-		const home = createHome({
-			getTransferStats: async () => null,
-			getTitleWatchEvents: async () => [],
-		});
-
-		const response = await home.compose({
-			widgets: [{ key: "feed", widget: "titleWatchFeed" }],
-		});
-
-		expect(response.widgets.feed).toEqual({ status: "empty" });
-	});
-
-	test("keeps titleWatchFeed when the names fail to load", async () => {
-		const home = createHome({
-			getTransferStats: async () => null,
-			getTitleWatchEvents: async () => [watchEvent()],
-			getTitleNames: async () => {
-				throw new Error("db down");
-			},
-		});
-
-		const response = await home.compose({
-			widgets: [{ key: "feed", widget: "titleWatchFeed" }],
-		});
-
-		expect(response.widgets.feed).toMatchObject({
+	test("shows the latest news of each title with its name and poster", async () => {
+		const feed = await feedOf([
+			watchEvent({
+				id: "new",
+				previousSize: 10,
+				newSize: 12,
+				createdAt: "2026-08-02T12:00:00.000Z",
+			}),
+			watchEvent({ id: "other", titleId: "tmdb:tv:2", kind: "completed" }),
+			watchEvent({ id: "old" }),
+		]);
+		expect(feed).toMatchObject({
 			status: "ok",
-			data: { items: [{ titleId: "tmdb:tv:1", titleName: null }] },
+			data: { items: [{ id: "new" }, { id: "other", poster: null }] },
+		});
+		expect(feed).toMatchObject({
+			data: {
+				items: [
+					{
+						titleId: "tmdb:tv:1",
+						titleName: "Severance",
+						poster: "https://img/1.jpg",
+						kind: "torrent-updated",
+						previousSize: 10,
+						newSize: 12,
+						createdAt: "2026-08-02T12:00:00.000Z",
+					},
+					{},
+				],
+			},
 		});
 	});
 
-	test("skips titleWatchFeed events without a linked titleId", async () => {
-		const home = createHome({
-			getTransferStats: async () => null,
-			getTitleWatchEvents: async () => [
-				watchEvent({ id: "evt-unlinked", titleId: null }),
-			],
-		});
+	test("leaves out failed checks and events without a known title", async () => {
+		expect(
+			await feedOf([
+				watchEvent({ kind: "check-failed", message: "tracker down" }),
+				watchEvent({ titleId: null }),
+				watchEvent({ titleId: "tmdb:tv:404" }),
+			]),
+		).toEqual({ status: "empty" });
+	});
 
-		const response = await home.compose({
-			widgets: [{ key: "feed", widget: "titleWatchFeed" }],
-		});
-
-		expect(response.widgets.feed).toEqual({ status: "empty" });
+	test("is empty when there are no events", async () => {
+		expect(await feedOf([])).toEqual({ status: "empty" });
 	});
 });
 

@@ -11,6 +11,7 @@ import {
 	brokenRules,
 	effectiveRules,
 	isHdrRelease,
+	type RejectReason,
 	type Release,
 	RELEASE_CHECKS,
 	type ReleaseRules,
@@ -171,4 +172,31 @@ export function explainReleases(
 		unrelated: candidates.length - matching.length,
 		rejected,
 	};
+}
+
+/**
+ * The best release there is, for a person who wants the Title now: the rules
+ * only order the choice, and `reasons` say which of them it breaks. Releases
+ * nobody seeds and camrips come last, whatever else they have.
+ */
+export function pickBestAvailable(
+	candidates: TitleTorrentCandidate[],
+	target: PickTarget,
+	rules: ReleaseRules,
+): { candidate: TitleTorrentCandidate; reasons: RejectReason[] } | null {
+	const [best] = matchingReleases(candidates, target)
+		.map((release) => ({
+			candidate: release.candidate,
+			reasons: brokenRules(release, rules),
+			score: scoreTorrentQuality(release.candidate),
+		}))
+		.sort(
+			(a, b) =>
+				Number(a.candidate.seeds === 0) - Number(b.candidate.seeds === 0) ||
+				Number(a.reasons.includes("only-camrip")) -
+					Number(b.reasons.includes("only-camrip")) ||
+				a.reasons.length - b.reasons.length ||
+				b.score - a.score,
+		);
+	return best ? { candidate: best.candidate, reasons: best.reasons } : null;
 }

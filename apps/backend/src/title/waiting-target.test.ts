@@ -76,7 +76,9 @@ describe("buildWaitingTarget", () => {
 		expect(target?.season).toBe(2);
 		expect(target?.queries).toEqual([
 			"The Last of Us сезон 2",
+			"The Last of Us",
 			"Одни из нас сезон 2",
+			"Одни из нас",
 		]);
 	});
 

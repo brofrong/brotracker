@@ -6,6 +6,7 @@ import {
 	findTransferForTopic,
 	normalizeTopicId,
 	topicUrlFromId,
+	topicUrlVariants,
 	torrentFileUrlFromId,
 } from "./topic-tag";
 
@@ -163,5 +164,38 @@ describe("rutor topic ids", () => {
 		expect(extractTopicId("https://rutor.info/torrent/987011/slug")).toBe(
 			"rutor:987011",
 		);
+	});
+});
+
+describe("topicUrlVariants", () => {
+	test("names a Kinozal topic on every mirror", () => {
+		const { urls, prefix } = topicUrlVariants(
+			"https://kinozal.guru/details.php?id=1848201",
+		);
+		expect(urls.toSorted()).toEqual([
+			"https://kinozal.guru/details.php?id=1848201",
+			"https://kinozal.me/details.php?id=1848201",
+			"https://kinozal.tv/details.php?id=1848201",
+		]);
+		expect(prefix).toBeNull();
+	});
+
+	test("matches a Rutor topic with or without the release name", () => {
+		expect(topicUrlVariants("https://rutor.info/torrent/987011/slug")).toEqual({
+			urls: [
+				"https://rutor.info/torrent/987011/slug",
+				"https://rutor.info/torrent/987011",
+			],
+			prefix: "https://rutor.info/torrent/987011/",
+		});
+	});
+
+	test("leaves RuTracker and unknown links alone", () => {
+		const rutracker = "https://rutracker.org/forum/viewtopic.php?t=55";
+		expect(topicUrlVariants(rutracker).urls).toEqual([rutracker]);
+		expect(topicUrlVariants("https://example.com/x")).toEqual({
+			urls: ["https://example.com/x"],
+			prefix: null,
+		});
 	});
 });

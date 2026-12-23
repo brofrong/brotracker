@@ -202,6 +202,7 @@ export {
 	deleteWatch,
 	listTitledWatches,
 	listWatchesByState,
+	listWatchedTitles,
 	listWatchlistRecords,
 	loadWatchById,
 } from "./title-watch.repository";

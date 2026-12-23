@@ -150,6 +150,14 @@ describe("parseReleaseTitle: season", () => {
 		["The.Office.S02E01-E05.1080p.WEB-DL", 2],
 		// A year right after the season is not a second season.
 		["Show (Сезон 1, 2025) [WEB-DL]", 1],
+		// RuTor writes the season in brackets after the names.
+		["Во все тяжкие / Breaking Bad [S05] (2012-2013) WEB-DL 1080p | Гоблин", 5],
+		[
+			"Дом Дракона / House of the Dragon [S03E01-04] (2026) WEB-DL 1080p | P",
+			3,
+		],
+		["Игра в кальмара / Squid Game [02x01-07 из 07] (2024) WEB-DL 1080p", 2],
+		["Клан Сопрано / The Sopranos [S01-06] (1999-2007) BDRip 1080p", null],
 	])("%p -> season=%p", (title, expected) => {
 		expect(parseReleaseTitle(title).season).toBe(expected);
 	});

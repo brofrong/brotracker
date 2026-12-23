@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { countHeldSeasons } from "./held-seasons";
+import { countHeldSeasons, downloadableSeasons } from "./held-seasons";
 
 describe("countHeldSeasons", () => {
 	test("counts finished regular seasons only", () => {
@@ -23,5 +23,35 @@ describe("countHeldSeasons", () => {
 			have: 0,
 			total: 1,
 		});
+	});
+});
+
+describe("downloadableSeasons", () => {
+	const season = (number: number, year: number | null, episodes = 10) => ({
+		number,
+		year,
+		episodes,
+	});
+
+	test("lists aired regular seasons, the newest first, and marks held ones", () => {
+		expect(
+			downloadableSeasons(
+				[
+					season(0, 2020),
+					season(1, 2020),
+					season(2, 2024),
+					season(3, 2027),
+					season(4, null),
+				],
+				{
+					status: "downloaded",
+					seasons: { 1: { status: "downloaded", episodes: null } },
+				},
+				2026,
+			),
+		).toEqual([
+			{ number: 2, isHeld: false },
+			{ number: 1, isHeld: true },
+		]);
 	});
 });

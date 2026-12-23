@@ -1,6 +1,9 @@
 import type { AppRouter } from "@brotracker/backend/appRouter";
 import type { inferRouterOutputs } from "@trpc/server";
 
+import type { Translate } from "#/shared/i18n/translate";
+import { formatBytes } from "#/shared/lib/format";
+
 type Outputs = inferRouterOutputs<AppRouter>;
 type HomeOutputs = Outputs["home"];
 
@@ -15,6 +18,10 @@ export type DiscoverItem = Extract<
 export type SpotlightItem = DiscoverData["spotlight"][number];
 export type TitleStatuses = Outputs["title"]["statuses"];
 export type TransferPulseData = HomeOutputs["transferPulse"];
+export type TitleNewsItem = Extract<
+	Extract<HomeOutputs["compose"]["widgets"][string], { status: "ok" }>["data"],
+	{ items: unknown }
+>["items"][number];
 
 /** Every list failed: TMDB itself is out of reach, so one message replaces the page's lists. */
 export function isTmdbDown(data: DiscoverData): boolean {
@@ -72,4 +79,31 @@ export function pulsePoints(
 		});
 	}
 	return points;
+}
+
+const NEWS_KEYS: Record<TitleNewsItem["kind"], string> = {
+	"torrent-updated": "torrentUpdated",
+	"progress-changed": "progressChanged",
+	completed: "completed",
+	"download-started": "downloadStarted",
+	downloaded: "downloaded",
+	"add-failed": "addFailed",
+};
+/** Less than this is a rebuilt file list, not new episodes. */
+const NOTABLE_GROWTH = 10 * 1024 ** 2;
+
+/** What happened, in one line; keys live in the `home` namespace. */
+export function newsText(
+	item: Pick<TitleNewsItem, "kind" | "message" | "previousSize" | "newSize">,
+	t: Translate,
+): string {
+	const { kind, message, previousSize, newSize } = item;
+	const growth = previousSize && newSize ? newSize - previousSize : 0;
+	if (kind === "torrent-updated" && growth >= NOTABLE_GROWTH) {
+		return t("updates.events.torrentGrew", { size: formatBytes(growth) });
+	}
+	const text = t(`updates.events.${NEWS_KEYS[kind]}`);
+	// The other messages are release names and tracker errors, too long for a line.
+	const isCount = kind === "completed" || kind === "progress-changed";
+	return isCount && message ? `${text} · ${message}` : text;
 }

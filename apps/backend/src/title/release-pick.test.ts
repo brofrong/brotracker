@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { DEFAULT_WATCHLIST_SETTINGS } from "../settings/watchlist-settings";
-import { pickRelease, type PickTarget } from "./release-pick";
+import {
+	pickBestAvailable,
+	pickRelease,
+	type PickTarget,
+} from "./release-pick";
+import { effectiveRules } from "./release-rules";
 import type { TitleTorrentCandidate } from "./title.types";
 
 const candidate = (
@@ -302,5 +307,49 @@ describe("pickRelease", () => {
 				),
 			).toEqual({ status: "none", outcome: "no-releases", detail: null });
 		});
+	});
+});
+
+describe("pickBestAvailable", () => {
+	const rules = effectiveRules(DEFAULT_WATCHLIST_SETTINGS, null);
+	const pick = (...releases: TitleTorrentCandidate[]) =>
+		pickBestAvailable(releases, filmTarget, rules);
+	const fits = candidate({ torrentId: "fits" });
+	const low = candidate({
+		torrentId: "low",
+		title: "Одиссея / The Odyssey / 2026 / ДБ / WEB-DL (720p)",
+		resolution: "720p",
+	});
+	const camrip = candidate({
+		torrentId: "cam",
+		title: "Одиссея / The Odyssey (2026) ДБ CAMRip 1080p",
+		seeds: 900,
+	});
+
+	test("takes the best release that keeps the rules", () => {
+		const uhd = candidate({ torrentId: "uhd", resolution: "4K", hdr: "HDR" });
+		expect(pick(low, fits, uhd, camrip)).toMatchObject({
+			candidate: { torrentId: "uhd" },
+			reasons: [],
+		});
+	});
+
+	test("falls back to what there is and says what is wrong with it", () => {
+		expect(pick(low, camrip)).toMatchObject({
+			candidate: { torrentId: "low" },
+			reasons: ["below-resolution"],
+		});
+		expect(pick(camrip)?.reasons).toContain("only-camrip");
+	});
+
+	test("prefers a seeded release to a better dead one", () => {
+		const dead = candidate({ torrentId: "dead", resolution: "4K", seeds: 0 });
+		expect(pick(dead, fits)?.candidate.torrentId).toBe("fits");
+	});
+
+	test("never offers another title", () => {
+		expect(
+			pick(candidate({ title: "Дюна / Dune / 2021 / ДБ / BDRip (1080p)" })),
+		).toBeNull();
 	});
 });

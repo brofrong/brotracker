@@ -16,6 +16,7 @@ import { loadWatchlistSettings } from "../settings/watchlist-settings";
 import { createTmdbBrowse } from "../tmdb/browse";
 import { fetchTmdbJson } from "../tmdb/fetch-json";
 import { logger } from "../utils/logger";
+import { createBestRelease } from "./best-release";
 import { createListTopicTorrents } from "./engine-torrents";
 import { createFetchTmdbMeta } from "./fetch-tmdb-meta";
 import { createTitleLibrary } from "./library";
@@ -43,6 +44,7 @@ import {
 	listEngineTorrents,
 	listRecentWatchEvents,
 	listTitledWatches,
+	listWatchedTitles,
 	listWatchesByState,
 	listWatchHistory,
 	listWatchlistRecords,
@@ -186,6 +188,15 @@ async function searchTracker(query: string): Promise<TitleTorrentCandidate[]> {
 const getTitleRu = (titleId: string) =>
 	titleModule.get({ id: titleId, language: "ru-RU" });
 
+export const bestRelease = createBestRelease({
+	getTitle: getTitleRu,
+	searchTracker,
+	loadRules: loadWatchlistSettings,
+	loadWanted: async (titleId) =>
+		(await watch.loadByTitleId(titleId))?.wanted ?? null,
+	listTopicTorrents,
+});
+
 const search = createWaitingSearch({
 	listWaiting: () => listWatchesByState(["waiting"]),
 	listDownloading: () => listWatchesByState(["downloading"]),
@@ -271,6 +282,7 @@ export type { WatchlistItem } from "./watchlist";
 export {
 	createTitleModule,
 	getTitleWatchFeed,
+	listWatchedTitles,
 	listWatchlistRecords,
 	nightlyWorker,
 	TitleAddError,

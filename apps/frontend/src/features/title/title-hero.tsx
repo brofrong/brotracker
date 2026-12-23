@@ -30,12 +30,15 @@ import { useTranslation } from "react-i18next";
 import type { AppLocale } from "#/shared/i18n/locale";
 import { useLocale } from "#/shared/i18n/locale-provider";
 import type { Translate } from "#/shared/i18n/translate";
+import { daysUntil } from "#/shared/lib/relative-time";
 import type { LibraryStatus } from "#/shared/lib/title-library";
 import { trpc } from "#/shared/lib/trpc";
 import { personHref } from "#/shared/ui/app-links";
 import { BackButton } from "#/shared/ui/back-button";
 import { LibraryBadge } from "#/shared/ui/library-badge";
 
+import { DownloadBestButton } from "./download-best";
+import type { SeasonChoice } from "./held-seasons";
 import { WaitButton } from "./wait-button";
 import { showsWatchPanel, type TitleWatchState } from "./wait-state";
 
@@ -341,6 +344,8 @@ export type TitleHeroProps = {
 	watch: TitleWatchView | null;
 	/** Whether the Title is already in the downloads. */
 	libraryStatus: LibraryStatus | undefined;
+	/** tv: the ones that can be downloaded, the newest first. */
+	seasons: SeasonChoice[];
 	/** tv: finished seasons out of all, so two of five don't read as "Downloaded". */
 	heldSeasons: { have: number; total: number };
 	/** The tracker release behind a Title without TMDB metadata. */
@@ -551,6 +556,7 @@ export function TitleHero({
 	watch,
 	libraryStatus,
 	heldSeasons,
+	seasons,
 	release,
 	canWait,
 	onOpenPoster,
@@ -648,12 +654,40 @@ export function TitleHero({
 		</VStack>
 	);
 
+	const isOut =
+		facet === "tv"
+			? seasons.length > 0
+			: !meta.facts?.releaseDate ||
+				daysUntil(meta.facts.releaseDate, new Date()) <= 0;
+	/** A film is had once; a series may lack a season or want a better one. */
+	const canDownload =
+		canWait &&
+		!(facet === "films" && libraryStatus) &&
+		(facet === "films" || seasons.length > 0);
+	/** Before the premiere waiting is the thing to do. */
+	const isDownloadFirst = canDownload && isOut;
+
+	const waitButton = canWait ? (
+		<WaitButton
+			isFullWidth={isMobile}
+			isPrimary={!isDownloadFirst && !libraryStatus}
+			titleId={titleId}
+			watch={watch}
+		/>
+	) : null;
 	const actions = (
 		<VStack gap={3} width="100%">
-			{canWait ? (
-				<WaitButton isFullWidth={isMobile} titleId={titleId} watch={watch} />
-			) : null}
+			{isDownloadFirst ? null : waitButton}
 			<HStack gap={2} vAlign="start" wrap="wrap">
+				{canDownload ? (
+					<DownloadBestButton
+						isFullWidth={isMobile}
+						isPrimary={isDownloadFirst}
+						onOpenTorrents={onOpenTorrents}
+						seasons={facet === "tv" ? seasons : null}
+						titleId={titleId}
+					/>
+				) : null}
 				<Button
 					icon={<Icon icon={Download} size="sm" />}
 					label={t("detail.toTorrents")}
@@ -680,6 +714,7 @@ export function TitleHero({
 					/>
 				) : null}
 			</HStack>
+			{isDownloadFirst ? waitButton : null}
 		</VStack>
 	);
 

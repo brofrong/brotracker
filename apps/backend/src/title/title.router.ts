@@ -9,6 +9,7 @@ import { parseAppLocale, toTmdbLanguage } from "../i18n/locale";
 import { BROWSE_GENRES, BROWSE_SORTS } from "../tmdb/browse";
 import { protectedProcedure, router } from "../trpc";
 import {
+	bestRelease,
 	parseTitleId,
 	relatedTitles,
 	TitleAddError,
@@ -244,6 +245,18 @@ export const titleRouter = router({
 				{ signal, retryFailed: input.retryFailed },
 			);
 		}),
+
+	/** The release «Скачать» would take; `null` when the trackers have none. */
+	bestRelease: protectedProcedure
+		.input(
+			z.object({
+				id: z.string().startsWith("tmdb:"),
+				season: z.number().int().positive().nullable(),
+			}),
+		)
+		.query(({ input }) =>
+			bestRelease({ titleId: input.id, season: input.season }),
+		),
 
 	add: protectedProcedure
 		.input(

@@ -446,13 +446,13 @@
 			"failed": "Couldn't check on the transfers."
 		},
 		"updates": {
-			"heading": "Updates",
+			"heading": "News of your titles",
 			"loadFailed": "Couldn't load updates.",
 			"events": {
 				"torrentUpdated": "Torrent updated",
-				"progressChanged": "Progress updated",
+				"torrentGrew": "Torrent updated, +{{size}}",
+				"progressChanged": "New episodes",
 				"completed": "All episodes downloaded",
-				"checkFailed": "Check failed",
 				"downloadStarted": "Started downloading",
 				"downloaded": "Downloaded",
 				"addFailed": "Couldn't add to the torrent engine"
@@ -723,6 +723,21 @@
 			"updatedApplied": "Torrent updated and replaced in the torrent engine",
 			"updated": "Torrent updated",
 			"checkFailed": "Failed to check for update"
+		},
+		"best": {
+			"download": "Download",
+			"searching": "Finding the best release…",
+			"adding": "Adding…",
+			"season": "Season {{season}}",
+			"seasonHeld": "Already downloaded",
+			"started": "Downloading the best release: {{facts}}",
+			"already": "The best release is already in your downloads: {{facts}}",
+			"none": "No matching releases yet. Press “Wait for it” and it will download once one appears.",
+			"failed": "Couldn't find a release",
+			"compromiseTitle": "No perfect match",
+			"compromiseWhy": "The best there is breaks your rules: {{reasons}}.",
+			"downloadAnyway": "Download anyway",
+			"seeds": "seeds: {{count}}"
 		},
 		"wait": {
 			"add": "Wait for it",

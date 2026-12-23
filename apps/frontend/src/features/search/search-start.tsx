@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { trpc } from "#/shared/lib/trpc";
 import { useTitleStatuses } from "#/shared/lib/use-title-statuses";
 import { TitleCard } from "#/shared/ui/title-card";
+import { TitleGrid } from "#/shared/ui/title-grid";
 import { TmdbAttribution } from "#/shared/ui/tmdb-attribution";
 
 import { ReleaseRows } from "./release-rows";
@@ -25,13 +26,12 @@ import {
 	forgetQuery,
 	loadQueries,
 	loadTitles,
+	rememberTitle,
 } from "./search-history";
 import { MODE_ICONS } from "./search-modes";
 import type { SearchMode } from "./search-params";
-import { TitleGrid } from "./titles-view";
 
 const RECENT_RELEASES = 20;
-const POPULAR_TITLES = 16;
 
 /** The page before a search: pick up where the user left off, or an idea. */
 export function SearchStart({
@@ -131,6 +131,7 @@ function PopularTitles() {
 		...trpc.title.discover.queryOptions({}),
 		refetchOnWindowFocus: false,
 	});
+	const statuses = useTitleStatuses();
 
 	// Without TMDB there is nothing to suggest; the search itself says why.
 	if (!isPending && !data?.items.length) {
@@ -140,8 +141,11 @@ function PopularTitles() {
 		<VStack gap={3} width="100%">
 			<Heading level={2}>{t("start.popular")}</Heading>
 			<TitleGrid
-				skeletons={isPending ? POPULAR_TITLES : 0}
-				titles={data?.items.slice(0, POPULAR_TITLES) ?? []}
+				hasMore
+				isLoading={isPending}
+				items={data?.items ?? []}
+				onOpen={(title) => rememberTitle(localStorage, title)}
+				statuses={statuses}
 			/>
 			{data ? <TmdbAttribution compact /> : null}
 		</VStack>

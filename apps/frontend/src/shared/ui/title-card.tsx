@@ -40,6 +40,7 @@ type TitleCardProps = {
 	status?: TitleCardStatus;
 	/** `fixed` (default) for carousels, `fill` to take a grid cell. */
 	width?: "fixed" | "fill";
+	onOpen?: () => void;
 };
 
 const STATUS_ICONS: Record<TitleCardStatus["status"], LucideIcon> = {
@@ -52,8 +53,16 @@ const WIDTH_CLASS = { fixed: "w-44 shrink-0", fill: "w-full" } as const;
 
 type Hue = number | null | undefined;
 
+/** What `.title-tone` paints with. No hue: the same plate without color. */
+export function toneStyle(hue: Hue): CSSProperties {
+	return {
+		"--card-hue": hue ?? 0,
+		"--card-tint": hue == null ? 0 : 1,
+	} as CSSProperties;
+}
+
 /** The poster's hue: at once when it was measured before, else after it loads. */
-function usePosterHue(poster: string | null): [Hue, () => void] {
+export function usePosterHue(poster: string | null): [Hue, () => void] {
 	const [measured, setMeasured] = useState<{ poster: string; hue: Hue }>();
 	if (!poster) {
 		return [undefined, () => undefined];
@@ -76,7 +85,12 @@ function usePosterHue(poster: string | null): [Hue, () => void] {
  * The plate doubles as the download bar. Plain elements, because the look is
  * all in title-card.css and none of it is a surface of the design system.
  */
-export function TitleCard({ item, status, width = "fixed" }: TitleCardProps) {
+export function TitleCard({
+	item,
+	status,
+	width = "fixed",
+	onOpen,
+}: TitleCardProps) {
 	const { t } = useTranslation("title");
 	const { bcp47 } = useLocale();
 	const { accent } = useAccent();
@@ -92,16 +106,10 @@ export function TitleCard({ item, status, width = "fixed" }: TitleCardProps) {
 
 	return (
 		<Link
-			className={`title-card ${WIDTH_CLASS[width]}`}
+			className={`title-tone title-card ${WIDTH_CLASS[width]}`}
 			data-status={status?.status}
-			style={
-				{
-					"--card-hue": hue ?? 0,
-					// Black and white, or not measured yet: the same plate without color.
-					"--card-tint": hue == null ? 0 : 1,
-					"--card-filled": filled,
-				} as CSSProperties
-			}
+			onClick={onOpen}
+			style={{ ...toneStyle(hue), "--card-filled": filled } as CSSProperties}
 			params={{ id: item.titleId }}
 			to="/title/$id"
 		>

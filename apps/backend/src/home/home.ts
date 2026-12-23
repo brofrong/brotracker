@@ -105,13 +105,18 @@ export function buildTransferDays(
 	return result;
 }
 
+/** A failed check is retried by itself, so it is no news. */
+export type TitleNewsKind = Exclude<TitleWatchEventKind, "check-failed">;
+
 export type TitleWatchFeedItem = {
 	id: string;
 	titleId: string;
-	/** `null` when the Title is no longer watched. */
-	titleName: string | null;
-	kind: TitleWatchEventKind;
+	titleName: string;
+	poster: string | null;
+	kind: TitleNewsKind;
 	message: string | null;
+	previousSize: number | null;
+	newSize: number | null;
 	createdAt: string;
 };
 
@@ -141,14 +146,36 @@ export type HomeDeps = {
 	getRecentSpeeds?: () => Promise<SpeedSamplePoint[]>;
 	/** Newest-first watch events for tracked TV titles; `[]` when there's nothing to show. */
 	getTitleWatchEvents: () => Promise<TitleWatchEvent[]>;
-	/** Optional Title id → name; failures are swallowed so events still render. */
-	getTitleNames?: () => Promise<Map<string, string>>;
+	/** Name and poster by Title id; an event of an unknown Title is not shown. */
+	getTitles?: () => Promise<
+		Map<string, { name: string; poster: string | null }>
+	>;
 };
 
-function hasTitleId(
-	event: TitleWatchEvent,
-): event is TitleWatchEvent & { titleId: string } {
-	return event.titleId !== null;
+/** The latest news of each Title, newest first. */
+function toFeed(
+	events: TitleWatchEvent[],
+	titles: Map<string, { name: string; poster: string | null }>,
+): TitleWatchFeedItem[] {
+	const byTitle = new Map<string, TitleWatchFeedItem>();
+	for (const { titleId, kind, ...event } of events) {
+		const title = titleId ? titles.get(titleId) : undefined;
+		if (!titleId || !title || kind === "check-failed" || byTitle.has(titleId)) {
+			continue;
+		}
+		byTitle.set(titleId, {
+			id: event.id,
+			titleId,
+			titleName: title.name,
+			poster: title.poster,
+			kind,
+			message: event.message,
+			previousSize: event.previousSize,
+			newSize: event.newSize,
+			createdAt: event.createdAt,
+		});
+	}
+	return [...byTitle.values()];
 }
 
 export function createHome(deps: HomeDeps) {
@@ -194,18 +221,11 @@ export function createHome(deps: HomeDeps) {
 				}
 
 				if (widget === "titleWatchFeed") {
-					const [events, names] = await Promise.all([
+					const [events, titles] = await Promise.all([
 						deps.getTitleWatchEvents(),
-						deps.getTitleNames?.().catch(() => undefined),
+						deps.getTitles?.() ?? new Map(),
 					]);
-					const items = events.filter(hasTitleId).map((event) => ({
-						id: event.id,
-						titleId: event.titleId,
-						titleName: names?.get(event.titleId) ?? null,
-						kind: event.kind,
-						message: event.message,
-						createdAt: event.createdAt,
-					}));
+					const items = toFeed(events, titles);
 
 					if (items.length === 0) {
 						result[key] = { status: "empty" };
