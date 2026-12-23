@@ -3,6 +3,7 @@ import iconv from "iconv-lite";
 import { err, ok, type Result } from "neverthrow";
 import parse from "node-html-parser";
 
+import { NoImageError } from "../../no-image-error";
 import { parseTorrentId } from "../../torrent-id";
 import type { RutrackerOptions } from "../../tracker-interface";
 import { acquireCfClearance } from "./cf";
@@ -121,24 +122,18 @@ export async function rutrackerGetImage(
 			);
 		}
 
-		const results = parseResponse(response);
-		if (results.isErr()) {
-			return err(
-				new Error(`Failed to parse response ${results.error.message}`),
-			);
-		}
-		return ok(results.value);
+		return parseResponse(response);
 	} catch (error) {
 		return err(new Error(`Failed to make getImage request: ${error}`));
 	}
 }
 
-function parseResponse(response: AxiosResponse) {
+function parseResponse(response: AxiosResponse): Result<string, Error> {
 	const root = parse(iconv.decode(response.data, "windows-1251"));
 
-	const img = root.querySelector("#page_content .postImg");
-	if (!img) {
-		return err(new Error("No image found"));
-	}
-	return ok(img.getAttribute("title") ?? "");
+	// Only posts use this class. Not scoped to `#page_content`: unclosed tags in a
+	// post make the parser drop that element while its images stay.
+	const img = root.querySelector(".postImg");
+	const url = img?.getAttribute("title")?.trim();
+	return url ? ok(url) : err(new NoImageError());
 }

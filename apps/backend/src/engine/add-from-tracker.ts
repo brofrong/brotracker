@@ -30,10 +30,13 @@ export type AddFromTrackerDeps = {
 	addTorrent: Engine["addTorrent"];
 };
 
+/** Folder for a kind of Title, or the one the user picked. */
+export type AddTarget = TitleKind | { presetId: string };
+
 export function createAddFromTracker(deps: AddFromTrackerDeps) {
 	return async function addFromTracker(
 		torrentFileUrl: string,
-		kind: TitleKind,
+		target: AddTarget,
 		topicId: string | null,
 	): Promise<void> {
 		if (!isAllowedTrackerTorrentUrl(torrentFileUrl)) {
@@ -63,7 +66,7 @@ export function createAddFromTracker(deps: AddFromTrackerDeps) {
 		try {
 			await deps.addTorrent({
 				source: { kind: "bytes", bytes },
-				target: { presetKind: kind },
+				target: typeof target === "string" ? { presetKind: target } : target,
 				topicId,
 			});
 		} catch (error) {
@@ -71,7 +74,8 @@ export function createAddFromTracker(deps: AddFromTrackerDeps) {
 			// PRECONDITION_FAILED / BAD_GATEWAY at the router); only wrap truly unknown errors.
 			if (
 				error instanceof EngineUnavailableError ||
-				error instanceof EngineRequestError
+				error instanceof EngineRequestError ||
+				error instanceof RangeError
 			) {
 				throw error;
 			}

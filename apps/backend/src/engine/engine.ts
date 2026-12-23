@@ -2,6 +2,7 @@ import { topicUrlFromId } from "@brotracker/rutracker-ts/tracker/topic-url";
 
 import {
 	type DownloadsConfig,
+	type FolderPreset,
 	presetForKind,
 	presetPath,
 	resolveManualOutputFolder,
@@ -70,6 +71,17 @@ function topicPageUrl(topicId: string | null): string | null {
 	} catch {
 		return null;
 	}
+}
+
+function requirePreset(
+	config: DownloadsConfig,
+	presetId: string,
+): FolderPreset {
+	const preset = config.presets.find((p) => p.id === presetId);
+	if (!preset) {
+		throw new RangeError(`unknown preset: ${presetId}`);
+	}
+	return preset;
 }
 
 export function createEngine(deps: EngineDeps): Engine {
@@ -304,14 +316,17 @@ export function createEngine(deps: EngineDeps): Engine {
 
 			let outputFolder: string;
 			let folderPresetId: string | null;
-			if ("presetKind" in input.target) {
-				const downloads = await deps.loadDownloads();
-				const preset = presetForKind(downloads, input.target.presetKind);
-				outputFolder = resolveOutputFolder(deps.downloadsDir, preset, preview);
-				folderPresetId = preset.id;
-			} else {
+			if ("outputFolder" in input.target) {
 				outputFolder = input.target.outputFolder;
 				folderPresetId = null;
+			} else {
+				const downloads = await deps.loadDownloads();
+				const preset =
+					"presetId" in input.target
+						? requirePreset(downloads, input.target.presetId)
+						: presetForKind(downloads, input.target.presetKind);
+				outputFolder = resolveOutputFolder(deps.downloadsDir, preset, preview);
+				folderPresetId = preset.id;
 			}
 
 			return addWithMeta(hash, {
@@ -328,10 +343,7 @@ export function createEngine(deps: EngineDeps): Engine {
 			ensureReady();
 			const { onlyFiles, subfolder } = input;
 			const downloads = await deps.loadDownloads();
-			const preset = downloads.presets.find((p) => p.id === input.presetId);
-			if (!preset) {
-				throw new RangeError(`unknown preset: ${input.presetId}`);
-			}
+			const preset = requirePreset(downloads, input.presetId);
 			if (onlyFiles?.length === 0) {
 				throw new RangeError("onlyFiles must not be empty");
 			}

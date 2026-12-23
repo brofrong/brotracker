@@ -7,7 +7,7 @@ import type {
 	SearchResult,
 } from "../../tracker-interface";
 import { axiosAgentConfig } from "../rutracker/http";
-import { categoriesFor } from "./categories";
+import { ANY_CATEGORY, categoriesFor } from "./categories";
 import type { RutorOptions } from "./options";
 import { paced } from "./pacing";
 import { parseResponse } from "./parse";
@@ -67,11 +67,6 @@ export async function rutorSearch(
 		})),
 	);
 
-	const failed = pages.find((page) => page.html.isErr());
-	if (failed?.html.isErr() && pages.every((page) => page.html.isErr())) {
-		return err(failed.html.error);
-	}
-
 	const seen = new Set<string>();
 	const results: SearchResult[] = [];
 	let totalResults = 0;
@@ -79,12 +74,23 @@ export async function rutorSearch(
 		if (html.isErr()) continue;
 		const page = parseResponse(html.value, String(category));
 		if (page.isErr()) continue;
-		totalResults += page.value.totalResults ?? 0;
+		// "Any" already counts the rows of every other category.
+		totalResults =
+			category === ANY_CATEGORY
+				? Math.max(totalResults, page.value.totalResults ?? 0)
+				: totalResults + (page.value.totalResults ?? 0);
 		for (const result of page.value.results) {
 			if (seen.has(result.torrentId)) continue;
 			seen.add(result.torrentId);
 			results.push(result);
 		}
+	}
+
+	// Rows of the categories that answered are still worth showing; "nothing
+	// found" is only true when all of them did.
+	const failed = pages.find((page) => page.html.isErr());
+	if (results.length === 0 && failed?.html.isErr()) {
+		return err(failed.html.error);
 	}
 
 	return ok({ results, totalResults });

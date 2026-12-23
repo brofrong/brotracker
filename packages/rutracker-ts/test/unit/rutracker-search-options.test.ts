@@ -26,6 +26,11 @@ describe("rutracker createSearchOptions", () => {
 		expect("f[]" in params).toBe(false);
 	});
 
+	test("omits forum filter for any category", () => {
+		const params = createSearchOptions("photoshop", { category: "any" });
+		expect(params.f).toBeUndefined();
+	});
+
 	test("films uses comma-separated f, matching tracker.php", () => {
 		const params = createSearchOptions("Матрица", { category: "films" });
 		expect(params.f).toBe([...filmsCategories].sort((a, b) => a - b).join(","));

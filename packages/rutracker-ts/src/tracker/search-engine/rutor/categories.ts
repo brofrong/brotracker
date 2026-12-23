@@ -9,8 +9,8 @@ export const RUTOR_CATEGORIES = {
 } as const;
 
 /**
- * Kept to four in total: each is a separate request and RuTor bans bursts
- * (see pacing.ts).
+ * Kept to four in total (five with ANY_CATEGORY): each is a separate request
+ * and RuTor bans bursts (see pacing.ts).
  */
 export const filmsCategories: number[] = [
 	RUTOR_CATEGORIES.foreignFilms,
@@ -22,16 +22,22 @@ export const tvCategories: number[] = [
 	RUTOR_CATEGORIES.russianSeries,
 ];
 
+/** RuTor's own "any category". */
+export const ANY_CATEGORY = 0;
+
 /**
  * RuTor search results don't say which category a release is in, so search
- * each relevant category separately and tag results with it.
+ * each relevant category separately and tag results with it. `any` adds one
+ * more request for everything else; known films and series come first, so they
+ * keep their tag.
  */
 export function categoriesFor(
 	category: SearchOptions["category"] | undefined,
 ): number[] {
 	if (category === "films") return filmsCategories;
 	if (category === "tv") return tvCategories;
-	return [...filmsCategories, ...tvCategories];
+	const known = [...filmsCategories, ...tvCategories];
+	return category === "any" ? [...known, ANY_CATEGORY] : known;
 }
 
 export type MediaType = "films" | "tv";

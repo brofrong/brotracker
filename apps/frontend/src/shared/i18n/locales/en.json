@@ -11,7 +11,6 @@
 		"openSettings": "Open settings",
 		"search": "Search",
 		"find": "Find",
-		"searchPlaceholder": "Search...",
 		"download": "Download",
 		"onTracker": "On tracker",
 		"torrentFile": {
@@ -462,45 +461,109 @@
 	},
 	"search": {
 		"title": "Search",
-		"subtitle": "Search the tracker",
-		"loading": "Loading",
-		"searchingTracker": "Searching the tracker…",
-		"searchingTrackerAria": "Searching the tracker",
-		"errorTitle": "Search error",
-		"refreshFailed": "Failed to fetch data from the tracker",
-		"foundCount": "Found: {{count}}",
-		"recentReleases": "Recent releases",
-		"emptyFoundTitle": "Nothing found",
-		"emptyRecentTitle": "Nothing here yet",
-		"emptyRecentDescription": "Run a search — results will be cached",
-		"viewModeLabel": "Results view",
-		"viewTable": "Table",
-		"viewCards": "Cards",
+		"modeLabel": "What to search for",
+		"modes": {
+			"titles": "Films and series",
+			"any": "Anything"
+		},
+		"modeHint": {
+			"titles": "Find a title; its page has the releases.",
+			"any": "Every release on the trackers: games, software, music, books and video."
+		},
+		"placeholder": {
+			"titles": "Film or series name",
+			"any": "Name of a game, album, book, app…"
+		},
+		"retry": "Retry",
+		"more": "Show more",
+		"kinds": {
+			"films": "Films",
+			"tv": "Series",
+			"games": "Games",
+			"software": "Software",
+			"audio": "Audio",
+			"books": "Books",
+			"other": "Other"
+		},
 		"columns": {
-			"title": "Title",
-			"tags": "Tags",
+			"title": "Release",
+			"quality": "Quality",
 			"size": "Size",
-			"seeds": "Seeds",
-			"leeches": "Leeches",
-			"downloads": "Downloads",
+			"peers": "Seeds / leeches",
 			"date": "Date"
 		},
-		"download": "Download",
-		"onTracker": "On tracker",
-		"onForum": "On forum",
+		"release": {
+			"cover": "Cover",
+			"download": "Download",
+			"downloaded": "Downloaded",
+			"downloading": "Downloading {{progress}}",
+			"onTracker": "Open on the tracker",
+			"openTopic": "Open on the tracker: {{title}}",
+			"healthy": "Enough seeds",
+			"slow": "Few seeds, may be slow",
+			"dead": "No seeds, it won't download",
+			"peers": "Seeds: {{seeds}}, leeches: {{leeches}}"
+		},
+		"filters": {
+			"label": "Release filters",
+			"alive": "With seeds only",
+			"quality": "Quality",
+			"anyQuality": "Any quality",
+			"tracker": "Tracker",
+			"anyTracker": "All trackers",
+			"reset": "Reset filters"
+		},
+		"sort": {
+			"label": "Order",
+			"best": "Best first",
+			"seeds": "Most seeds",
+			"newest": "Newest first",
+			"largest": "Largest first",
+			"smallest": "Smallest first"
+		},
+		"releases": {
+			"emptyFiltered": "Nothing matches the filters",
+			"showMore_one": "Show {{count}} more",
+			"showMore_other": "Show {{count}} more",
+			"freshHeading": "New releases",
+			"freshHint": "Found while you were looking at the list. Press “Show” at the top to put them in order.",
+			"noTrackersTitle": "Nowhere to search",
+			"noTrackersDescription": "Turn on at least one tracker in settings.",
+			"allFailedTitle": "The trackers did not answer",
+			"allFailedDescription": "The reason is next to each tracker above.",
+			"emptyTitle": "No releases found",
+			"emptyDescription": "Try fewer words, another spelling or the English name."
+		},
+		"titles": {
+			"hint": "Not it? There are releases of more than films.",
+			"searchReleases": "Search all releases",
+			"emptyTitle": "No film or series “{{query}}”",
+			"emptyDescription": "It may be a game, music, a book or an app. Search all releases on the trackers for the same words.",
+			"failed": "Couldn't search titles",
+			"tmdbDownTitle": "Film and series search is unavailable",
+			"tmdbDownDescription": "It needs a TMDB key. Releases on the trackers can be searched without it."
+		},
+		"start": {
+			"queries": "Recent searches",
+			"clear": "Clear",
+			"opened": "Recently opened",
+			"popular": "Popular today",
+			"releases": "Recently found",
+			"releasesHint": "The best-seeded releases of the latest searches.",
+			"anyTitle": "Search for anything",
+			"anyDescription": "Games, software, music, books: whatever the enabled trackers have. What you find shows up here."
+		},
 		"dialog": {
-			"title": "Download torrent",
+			"title": "Download release",
 			"meta": "{{size}} · Seeds: {{seeds}} · Leeches: {{leeches}}",
-			"typeLabel": "Type",
-			"film": "Movie",
-			"series": "TV series",
+			"folder": "Folder",
+			"noFolder": "There is no folder for “{{kind}}”. Pick one of these or add a new one.",
+			"addFolder": "Add a folder",
 			"cancel": "Cancel",
 			"download": "Download",
-			"added": "Torrent added",
-			"addFailed": "Failed to add torrent"
-		},
-		"trackerFailed": "{{tracker}} did not respond",
-		"trackersPending": "Still searching: {{trackers}}"
+			"added": "Release added",
+			"addFailed": "Couldn't add the release"
+		}
 	},
 	"title": {
 		"browse": {

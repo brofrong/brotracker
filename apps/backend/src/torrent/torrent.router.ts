@@ -1,8 +1,10 @@
+import { TRACKER_SOURCES } from "@brotracker/rutracker-ts/tracker/torrent-id";
 import { TRPCError } from "@trpc/server";
 import z from "zod";
 
 import { catalog } from "../catalog";
 import { protectedProcedure, router } from "../trpc";
+import { covers } from "./covers";
 import {
 	TorrentFileGatewayError,
 	TorrentFilePreconditionError,
@@ -11,7 +13,8 @@ import { fetchTorrentFile } from "./torrent-file.live";
 
 const searchOptionsSchema = z
 	.object({
-		category: z.enum(["films", "tv"]).optional(),
+		/** `any` = games, music, books and all else, not just films and series. */
+		category: z.enum(["films", "tv", "any"]).optional(),
 		sortType: z
 			.enum([
 				"downloadsTimes",
@@ -25,27 +28,12 @@ const searchOptionsSchema = z
 	})
 	.default({});
 
-/**
- * A tracker solving a Cloudflare challenge or logging in can take 5-10s; answer
- * with the trackers that are done and let the UI poll for the rest.
- */
-const SEARCH_DEADLINE_MS = 8_000;
+const torrentIdSchema = z
+	.string()
+	.regex(new RegExp(`^(?:(?:${TRACKER_SOURCES.join("|")}):)?\\d+$`));
 
 export const torrentRouter = router({
-	search: protectedProcedure
-		.input(
-			z.object({
-				search: z.string().optional(),
-			}),
-		)
-		.query(async ({ input }) => {
-			const searchText = input.search?.trim();
-			if (!searchText) {
-				return { results: [], totalResults: null };
-			}
-			return catalog.search(searchText);
-		}),
-
+	/** The best releases of the latest searches. */
 	recent: protectedProcedure
 		.input(
 			z
@@ -58,27 +46,13 @@ export const torrentRouter = router({
 			return catalog.listRecent(input?.limit ?? 50);
 		}),
 
-	searchRefresh: protectedProcedure
-		.input(
-			z.object({
-				search: z.string().optional(),
-				options: searchOptionsSchema,
-			}),
-		)
-		.query(async ({ input }) => {
-			const searchText = input.search?.trim();
-			if (!searchText) {
-				return {
-					results: [],
-					totalResults: null,
-					trackerFailures: [],
-					pendingSources: [],
-				};
-			}
-			return catalog.searchRefreshOrLocal(searchText, input.options, {
-				deadlineMs: SEARCH_DEADLINE_MS,
-			});
-		}),
+	/**
+	 * Covers of the releases on screen, topmost first. Missing ones start
+	 * loading: ask again while any is `loading`.
+	 */
+	covers: protectedProcedure
+		.input(z.object({ torrentIds: z.array(torrentIdSchema).max(100) }))
+		.query(({ input }) => covers.request(input.torrentIds)),
 
 	/**
 	 * Search all enabled trackers, answering as each one finishes. Every event is

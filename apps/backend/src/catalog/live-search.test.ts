@@ -77,7 +77,6 @@ function setup(
 		},
 		loadImageKeys: async () => new Map(),
 		publicUrl: (key) => key,
-		enqueueCoverFetch: () => {},
 		...trackers.deps,
 		...overrides,
 	});

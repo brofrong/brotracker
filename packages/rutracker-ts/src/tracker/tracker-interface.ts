@@ -26,7 +26,8 @@ export type SearchPage = {
 	totalResults: number | null;
 };
 
-export const Category = ["films", "tv"] as const;
+/** `any` searches everything a tracker has: games, music, books, software… */
+export const Category = ["films", "tv", "any"] as const;
 export const SortType = [
 	"registrationDate",
 	"themeName",
@@ -37,6 +38,10 @@ export const SortType = [
 ] as const;
 
 export type SearchOptions = {
+	/**
+	 * Left out: films and series on RuTor (which takes one request per category),
+	 * everything on the others.
+	 */
 	category?: (typeof Category)[number] | null;
 	sortType?: (typeof SortType)[number] | null;
 	sortOrder?: "ascending" | "descending" | null;

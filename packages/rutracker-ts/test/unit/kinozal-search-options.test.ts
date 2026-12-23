@@ -16,6 +16,11 @@ describe("kinozal createSearchOptions", () => {
 		expect(params.c).toBeUndefined();
 	});
 
+	test("searches all sections for any category", () => {
+		const params = createSearchOptions("photoshop", { category: "any" });
+		expect(params.c).toBeUndefined();
+	});
+
 	test("films uses the movies aggregate", () => {
 		const params = createSearchOptions("Матрица", { category: "films" });
 		expect(params.c).toBe(filmsCategory);
