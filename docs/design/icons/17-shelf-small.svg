@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="Полка, 16–32 px">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8D6BFF"/><stop offset="1" stop-color="#4322C4"/></linearGradient></defs>
+  <path fill="url(#bg)" d="M0 0h16v16H0z"/>
+  <path fill="#fff" opacity=".4" d="M2 3h2v3H2zM5 4h2v5H5zM8 3h2v4H8z"/>
+  <path fill="#fff" d="M2 6h2v6H2zM5 9h2v3H5zM8 7h2v5H8zM2 13h12v1H2z"/>
+  <rect x="12" y="3.200" width="2" height="8.800" fill="#fff" transform="rotate(-12 12 12)"/>
+</svg>
