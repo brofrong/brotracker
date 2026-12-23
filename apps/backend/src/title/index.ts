@@ -19,6 +19,7 @@ import {
 	TitleWatchError,
 } from "./title";
 import { loadAllLinks, upsertLink } from "./title-link.repository";
+import { createTitleStatuses } from "./title-status";
 import type { TitleTorrentCandidate, TitleTorrentsSearch } from "./title.types";
 import { createWaitingSearch } from "./waiting-search";
 import { buildWaitingTarget } from "./waiting-target";
@@ -172,6 +173,12 @@ export const titleLibrary = createTitleLibrary({
 	listTitledWatches,
 	listTopicTorrents,
 	listEngineTorrents,
+});
+
+export const titleStatuses = createTitleStatuses({
+	transferLinks: () => titleModule.transferLinks(),
+	listTopicTorrents,
+	listWatches: listWatchlistRecords,
 });
 
 export { createFetchTmdbMeta } from "./fetch-tmdb-meta";

@@ -30,7 +30,8 @@ export function TitleCast({ cast }: { cast: CastMember[] }) {
 						image={member.profileUrl}
 						name={member.name}
 						note={member.character}
-						placeholder="person"
+						kind="person"
+						hasEvenCaption
 						width={TILE_WIDTH}
 					/>
 				))}

@@ -7,13 +7,10 @@ import { useTranslation } from "react-i18next";
 
 import type { LibraryEntry } from "#/shared/lib/title-library";
 import { tmdbImageAt } from "#/shared/lib/tmdb-image";
-import { titleHref } from "#/shared/ui/app-links";
-import { LibraryBadge } from "#/shared/ui/library-badge";
-import { MediaTile } from "#/shared/ui/media-tile";
+import { useTitleStatuses } from "#/shared/lib/use-title-statuses";
+import { TitleCard, type TitleCardStatus } from "#/shared/ui/title-card";
 
 import type { RelatedItem } from "./related/related-model";
-
-const TILE_WIDTH = 160;
 
 export function TitleSimilar({
 	items,
@@ -23,29 +20,31 @@ export function TitleSimilar({
 	library: Record<string, LibraryEntry>;
 }) {
 	const { t } = useTranslation("title");
+	const statuses = useTitleStatuses();
+
+	/** Statuses know waits and progress; the library still answers without the engine. */
+	const statusOf = (titleId: string): TitleCardStatus | undefined => {
+		const held = library[titleId]?.status;
+		if (held === "downloaded") {
+			return { status: held, progress: null };
+		}
+		const known = statuses[titleId];
+		return held && known?.status !== "downloading"
+			? { status: held, progress: null }
+			: known;
+	};
+
 	return (
 		<VStack gap={3} width="100%">
 			<Heading level={2}>{t("detail.similarHeading")}</Heading>
 			<Carousel gap={3} hasSnap label={t("detail.similarCarouselAria")}>
-				{items.map((item) => {
-					const held = library[item.titleId];
-					return (
-						<MediaTile
-							key={item.titleId}
-							badge={held ? <LibraryBadge status={held.status} /> : null}
-							href={titleHref(item.titleId)}
-							image={tmdbImageAt(item.poster, "w342")}
-							meta={[
-								item.year,
-								item.rating != null ? `★ ${item.rating.toFixed(1)}` : null,
-							]
-								.filter((part) => part != null)
-								.join(" · ")}
-							name={item.name}
-							width={TILE_WIDTH}
-						/>
-					);
-				})}
+				{items.map((item) => (
+					<TitleCard
+						key={item.titleId}
+						item={{ ...item, poster: tmdbImageAt(item.poster, "w342") }}
+						status={statusOf(item.titleId)}
+					/>
+				))}
 			</Carousel>
 		</VStack>
 	);

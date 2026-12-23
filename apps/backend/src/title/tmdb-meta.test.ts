@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+	parseKeyCrew,
 	parseMovieDetails,
 	parseRecommendations,
 	parseSeasonList,
@@ -281,5 +282,19 @@ describe("facts and crew", () => {
 			credits(),
 		);
 		expect(result.facts?.countries).toEqual(["FR"]);
+	});
+
+	test("the cap never drops a director in favour of producers", () => {
+		const producers = Array.from({ length: 9 }, (_, index) => ({
+			id: index + 1,
+			name: `Продюсер ${index + 1}`,
+			job: "Executive Producer",
+		}));
+		const crew = parseKeyCrew([
+			...producers,
+			{ id: 20, name: "Режиссёр", job: "Director" },
+		]);
+		expect(crew).toHaveLength(8);
+		expect(crew[0]?.name).toBe("Режиссёр");
 	});
 });

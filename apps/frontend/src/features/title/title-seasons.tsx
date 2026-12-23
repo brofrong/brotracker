@@ -82,6 +82,8 @@ export function TitleSeasons({
 						<MediaTile
 							key={season.number}
 							badge={held ? <SeasonBadge held={held} /> : null}
+							hasEvenCaption
+							kind="tv"
 							image={tmdbImageAt(season.poster, "w342")}
 							meta={labels.meta(season)}
 							name={labels.name(season)}

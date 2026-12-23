@@ -15,13 +15,15 @@ const PROFILE_BASE = "https://image.tmdb.org/t/p/w185";
 
 const MAX_CAST = 20;
 
-const KEY_CREW_JOBS = new Set([
+/** Most important first: the order survives the cap on the crew size. */
+const KEY_CREW_JOBS = [
 	"Director",
+	"Creator",
 	"Screenplay",
 	"Writer",
-	"Creator",
 	"Executive Producer",
-]);
+];
+const MAX_CREW = 8;
 
 type TmdbGenre = { id: number; name: string };
 
@@ -178,10 +180,10 @@ export function parseKeyCrew(
 	const seen = new Set<string>();
 	const result: TitleCrewMember[] = [];
 
-	for (const member of crew) {
-		if (!KEY_CREW_JOBS.has(member.job)) {
-			continue;
-		}
+	const byImportance = KEY_CREW_JOBS.flatMap((job) =>
+		crew.filter((member) => member.job === job),
+	);
+	for (const member of byImportance) {
 		const key = `${member.name}:${member.job}`;
 		if (seen.has(key)) {
 			continue;
@@ -192,7 +194,7 @@ export function parseKeyCrew(
 			name: member.name,
 			job: member.job,
 		});
-		if (result.length >= 8) {
+		if (result.length >= MAX_CREW) {
 			break;
 		}
 	}

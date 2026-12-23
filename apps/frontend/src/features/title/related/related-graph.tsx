@@ -121,7 +121,14 @@ function WorkCard({
 				</Text>
 				<HStack gap={1} vAlign="center">
 					<Text hasTabularNumbers maxLines={1} type="supporting">
-						{isCurrent ? t("related.current", { meta }) : meta}
+						{isCurrent
+							? t("related.current", {
+									meta:
+										work.part !== null
+											? t("related.part", { n: work.part })
+											: work.item.year,
+								})
+							: meta}
 					</Text>
 					{status ? <LibraryIcon status={status} /> : null}
 				</HStack>

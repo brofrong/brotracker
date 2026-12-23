@@ -164,6 +164,7 @@ export function PersonFilmography({
 								badge={held ? <LibraryBadge status={held.status} /> : null}
 								href={titleHref(credit.titleId)}
 								image={credit.poster}
+								kind={credit.kind}
 								meta={[
 									credit.year,
 									credit.rating !== null
