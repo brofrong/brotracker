@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { parseMovieDetails, parseTvDetails } from "./tmdb-meta";
+import {
+	parseKeyCrew,
+	parseMovieDetails,
+	parseRecommendations,
+	parseSeasonList,
+	parseTvDetails,
+} from "./tmdb-meta";
 
 const credits = () => ({ cast: [], crew: [] });
 
@@ -184,5 +190,111 @@ describe("parseTvDetails season air years", () => {
 
 		expect(result.seasonAirYears).toEqual({});
 		expect(result.lastAirYear).toBeNull();
+	});
+});
+
+describe("parseSeasonList", () => {
+	test("keeps seasons in order, specials last, blanks as null", () => {
+		const result = parseSeasonList([
+			{ season_number: 0, name: "Спецматериалы", episode_count: 9 },
+			{
+				season_number: 2,
+				name: "Сезон 2",
+				air_date: "2009-03-08",
+				episode_count: 13,
+				poster_path: "/s2.jpg",
+			},
+			{ season_number: 1, name: "Сезон 1", air_date: null, episode_count: 0 },
+			{ name: "no number" },
+		]);
+
+		expect(result.map((season) => season.number)).toEqual([1, 2, 0]);
+		expect(result[0]).toEqual({
+			number: 1,
+			name: "Сезон 1",
+			poster: null,
+			year: null,
+			episodes: null,
+		});
+		expect(result[1]).toMatchObject({
+			year: 2009,
+			episodes: 13,
+			poster: "https://image.tmdb.org/t/p/w500/s2.jpg",
+		});
+	});
+});
+
+describe("parseRecommendations", () => {
+	const page = (ids: number[]) => ({
+		results: ids.map((id) => ({ id, title: `T${id}` })),
+	});
+
+	test("ignores the looser similar list when there are enough recommendations", () => {
+		const result = parseRecommendations(
+			page([1, 2, 3, 4, 5, 6]),
+			page([7]),
+			"films",
+		);
+		expect(result.map((item) => item.titleId)).not.toContain("tmdb:films:7");
+	});
+
+	test("tops a short list up with similar titles, without repeats", () => {
+		const result = parseRecommendations(page([1, 2]), page([2, 3]), "films");
+		expect(result.map((item) => item.titleId)).toEqual([
+			"tmdb:films:1",
+			"tmdb:films:2",
+			"tmdb:films:3",
+		]);
+	});
+});
+
+describe("facts and crew", () => {
+	test("series creators lead the crew and carry a person id", () => {
+		const result = parseTvDetails(
+			{
+				name: "Во все тяжкие",
+				created_by: [{ id: 66633, name: "Винс Гиллиган" }],
+				networks: [{ name: "AMC" }, {}],
+				origin_country: ["US"],
+				number_of_episodes: 62,
+				first_air_date: "2008-01-20",
+				tagline: "",
+			},
+			{ crew: [{ id: 1, name: "Писатель", job: "Writer" }] },
+		);
+
+		expect(result.crew).toEqual([
+			{ id: 66633, name: "Винс Гиллиган", job: "Creator" },
+			{ id: 1, name: "Писатель", job: "Writer" },
+		]);
+		expect(result.facts).toEqual({
+			tagline: null,
+			countries: ["US"],
+			networks: ["AMC"],
+			releaseDate: "2008-01-20",
+			episodes: 62,
+		});
+	});
+
+	test("a film without origin countries falls back to production countries", () => {
+		const result = parseMovieDetails(
+			{ title: "X", production_countries: [{ iso_3166_1: "FR" }, {}] },
+			credits(),
+		);
+		expect(result.facts?.countries).toEqual(["FR"]);
+	});
+
+	test("the cap never drops a director in favour of producers", () => {
+		const producers = Array.from({ length: 9 }, (_, index) => ({
+			id: index + 1,
+			name: `Продюсер ${index + 1}`,
+			job: "Executive Producer",
+		}));
+		const crew = parseKeyCrew([
+			...producers,
+			{ id: 20, name: "Режиссёр", job: "Director" },
+		]);
+		expect(crew).toHaveLength(8);
+		expect(crew[0]?.name).toBe("Режиссёр");
 	});
 });

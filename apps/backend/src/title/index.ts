@@ -8,10 +8,14 @@ import { addFromTracker, engine } from "../engine/index";
 import { resolveTmdbCredentials } from "../settings/provider-settings";
 import { loadWatchlistSettings } from "../settings/watchlist-settings";
 import { createTmdbBrowse } from "../tmdb/browse";
+import { fetchTmdbJson } from "../tmdb/fetch-json";
 import { logger } from "../utils/logger";
 import { createListTopicTorrents } from "./engine-torrents";
 import { createFetchTmdbMeta } from "./fetch-tmdb-meta";
+import { createTitleLibrary } from "./library";
+import { listHeldTorrents, loadRelease } from "./library.repository";
 import { createDefaultRatingsPort } from "./ratings-port";
+import { createRelatedTitles } from "./related";
 import {
 	createTitleModule,
 	TitleAddError,
@@ -105,6 +109,7 @@ const ratingsPort = createDefaultRatingsPort();
 
 export const titleModule = createTitleModule({
 	fetchTmdbMeta: createFetchTmdbMeta(resolveTmdbCredentials),
+	loadRelease,
 	getRatings: ratingsPort.getRatings,
 	searchTorrents: searchTorrentsForTitle,
 	searchTorrentsLive,
@@ -172,6 +177,22 @@ export const tmdbBrowse = createTmdbBrowse({
 	resolveCredentials: resolveTmdbCredentials,
 });
 
+export const relatedTitles = createRelatedTitles({
+	isConfigured: async () => (await resolveTmdbCredentials()) !== undefined,
+	fetchJson: async <T>(path: string, language: string) => {
+		const credentials = await resolveTmdbCredentials();
+		return credentials ? fetchTmdbJson<T>(path, credentials, language) : null;
+	},
+});
+
+export const titleLibrary = createTitleLibrary({
+	listHeldTorrents,
+	loadAllLinks,
+	listTitledWatches,
+	listTopicTorrents,
+	listEngineTorrents,
+});
+
 export const titleStatuses = createTitleStatuses({
 	transferLinks: () => titleModule.transferLinks(),
 	listTopicTorrents,
@@ -179,6 +200,7 @@ export const titleStatuses = createTitleStatuses({
 });
 
 export { createFetchTmdbMeta } from "./fetch-tmdb-meta";
+export { parseTitleId } from "./title";
 export type { WaitingSearchRun } from "./waiting-search";
 export { isWithinNightlyWindow } from "./watch/nightly-worker";
 export type { WatchlistItem } from "./watchlist";

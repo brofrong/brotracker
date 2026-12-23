@@ -6,14 +6,13 @@ import {
 	AddFromTrackerPreconditionError,
 } from "../engine/add-from-tracker";
 import { parseAppLocale, toTmdbLanguage } from "../i18n/locale";
-import {
-	BROWSE_GENRES,
-	BROWSE_SORTS,
-	type BrowseOutcome,
-} from "../tmdb/browse";
+import { BROWSE_GENRES, BROWSE_SORTS } from "../tmdb/browse";
 import { protectedProcedure, router } from "../trpc";
 import {
+	parseTitleId,
+	relatedTitles,
 	TitleAddError,
+	titleLibrary,
 	TitleLinkError,
 	titleModule,
 	titleStatuses,
@@ -23,7 +22,10 @@ import {
 	WatchlistError,
 } from "./index";
 
-function browseOrThrow<T>(outcome: BrowseOutcome<T>): T {
+type TmdbOutcome<T> =
+	{ status: "ok"; data: T } | { status: "unavailable" } | { status: "error" };
+
+function browseOrThrow<T>(outcome: TmdbOutcome<T>): T {
 	if (outcome.status === "unavailable") {
 		throw new TRPCError({
 			code: "PRECONDITION_FAILED",
@@ -165,6 +167,27 @@ export const titleRouter = router({
 				language: toTmdbLanguage(ctx.locale),
 			});
 		}),
+
+	/** Franchise and shared people of a TMDB Title; `null` for `topic:` / `qb:` Titles. */
+	related: protectedProcedure
+		.input(z.object({ id: z.string().min(1) }))
+		.query(async ({ ctx, input }) => {
+			assertTitleId(input.id);
+			const parsed = parseTitleId(input.id);
+			if (parsed?.type !== "tmdb") {
+				return null;
+			}
+			return browseOrThrow(
+				await relatedTitles.get({
+					kind: parsed.kind,
+					tmdbId: parsed.tmdbId,
+					language: toTmdbLanguage(ctx.locale),
+				}),
+			);
+		}),
+
+	/** Which Titles (and series seasons) are already in the downloads. */
+	library: protectedProcedure.query(() => titleLibrary.list()),
 
 	torrents: protectedProcedure
 		.input(

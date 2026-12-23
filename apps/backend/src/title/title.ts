@@ -10,6 +10,7 @@ import type {
 	TitleMeta,
 	TitleMetaStatus,
 	TitleRef,
+	TitleRelease,
 	TitleTorrentBadge,
 	TitleTorrentCandidate,
 	TitleTorrentHit,
@@ -24,6 +25,7 @@ import {
 	findTransferForTopic,
 	topicUrlFromId,
 } from "./topic-tag";
+import { createTransferTitleResolver } from "./transfer-title";
 import type { CheckResult, TitleWatchRecord } from "./watch/check-topic-now";
 import { parseEpisodeProgress } from "./watch/episode-progress";
 import type { EngineTorrentSummary } from "./watch/sync-watches-from-engine";
@@ -37,6 +39,10 @@ export function encodeTopicUrl(topicUrl: string): string {
 		.replace(/\+/g, "-")
 		.replace(/\//g, "_")
 		.replace(/=+$/u, "");
+}
+
+function decodeTopicUrl(encoded: string): string {
+	return Buffer.from(encoded, "base64url").toString("utf8");
 }
 
 export function titleRefToId(ref: TitleRef): string {
@@ -60,15 +66,17 @@ type ParsedTmdbTitleId = {
 
 type ParsedTopicTitleId = {
 	type: "topic";
+	topicUrl: string;
 };
 
 type ParsedQbTitleId = {
 	type: "qb";
+	hash: string;
 };
 
 type ParsedTitleId = ParsedTmdbTitleId | ParsedTopicTitleId | ParsedQbTitleId;
 
-function parseTitleId(id: string): ParsedTitleId | null {
+export function parseTitleId(id: string): ParsedTitleId | null {
 	if (id.startsWith("tmdb:films:")) {
 		const tmdbId = Number(id.slice("tmdb:films:".length));
 		if (!Number.isFinite(tmdbId)) {
@@ -86,11 +94,14 @@ function parseTitleId(id: string): ParsedTitleId | null {
 	}
 
 	if (id.startsWith("topic:")) {
-		return { type: "topic" };
+		return {
+			type: "topic",
+			topicUrl: decodeTopicUrl(id.slice("topic:".length)),
+		};
 	}
 
 	if (id.startsWith("qb:")) {
-		return { type: "qb" };
+		return { type: "qb", hash: id.slice("qb:".length) };
 	}
 
 	return null;
@@ -115,24 +126,26 @@ const emptyMeta = (): TitleMeta => ({
 	lastAirYear: null,
 });
 
-function metaFromTmdb(meta: TmdbMeta): TitleMeta {
+function metaFromTmdb({
+	kind: _kind,
+	voteAverage: _voteAverage,
+	voteCount: _voteCount,
+	...meta
+}: TmdbMeta): TitleMeta {
+	return meta;
+}
+
+/** What a release name alone tells about its Title: names and year, no artwork. */
+function metaFromRelease(release: TitleRelease | null): TitleMeta {
+	if (!release) {
+		return emptyMeta();
+	}
+	const { names, year } = parseReleaseTitle(release.title);
 	return {
-		poster: meta.poster,
-		backdrop: meta.backdrop,
-		name: meta.name,
-		year: meta.year,
-		overview: meta.overview,
-		genres: meta.genres,
-		cast: meta.cast,
-		crew: meta.crew,
-		similar: meta.similar,
-		runtimeMinutes: meta.runtimeMinutes,
-		status: meta.status,
-		seasons: meta.seasons,
-		originalName: meta.originalName,
-		alternativeNames: meta.alternativeNames,
-		seasonAirYears: meta.seasonAirYears,
-		lastAirYear: meta.lastAirYear,
+		...emptyMeta(),
+		name: names[0] ?? release.title,
+		originalName: names[1] ?? null,
+		year,
 	};
 }
 
@@ -471,6 +484,23 @@ export function createTitleModule(deps: TitleDeps) {
 		}
 	}
 
+	/** Best-effort: without a known release the page simply stays unnamed. */
+	async function loadReleaseSafe(
+		ref: ParsedTopicTitleId | ParsedQbTitleId,
+	): Promise<TitleRelease | null> {
+		try {
+			return (
+				(await deps.loadRelease?.(
+					ref.type === "topic"
+						? { topicUrl: ref.topicUrl }
+						: { hash: ref.hash },
+				)) ?? null
+			);
+		} catch {
+			return null;
+		}
+	}
+
 	async function findTopicInQbForTitle(
 		titleId: string,
 	): Promise<{ topicUrl: string; qbHash: string; size: number } | null> {
@@ -526,13 +556,15 @@ export function createTitleModule(deps: TitleDeps) {
 			}
 
 			if (parsed.type === "topic" || parsed.type === "qb") {
+				const release = await loadReleaseSafe(parsed);
 				return {
 					id,
 					facet: null,
 					metaStatus: "empty",
-					meta: emptyMeta(),
+					meta: metaFromRelease(release),
 					ratings: await deps.getRatings({ titleId: id }),
 					watch: null,
+					...(release ? { release } : {}),
 				};
 			}
 
@@ -836,26 +868,10 @@ export function createTitleModule(deps: TitleDeps) {
 				deps.listTitledWatches(),
 			]);
 
-			const watchByHash = new Map<string, string>();
-			const watchByTopicId = new Map<string, string>();
-			for (const watch of watches) {
-				if (watch.qbHash) {
-					watchByHash.set(watch.qbHash, watch.titleId);
-				}
-				const topicId = watch.topicUrl ? extractTopicId(watch.topicUrl) : null;
-				if (topicId) {
-					watchByTopicId.set(topicId, watch.titleId);
-				}
-			}
-
+			const titleIdFor = createTransferTitleResolver(allLinks, watches);
 			const links: Record<string, string> = {};
 			for (const torrent of topicTorrents) {
-				const topicId = torrent.topicId;
-				const titleId =
-					allLinks[`qb:${torrent.hash}`] ??
-					(topicId ? allLinks[`topic:${topicId}`] : undefined) ??
-					watchByHash.get(torrent.hash) ??
-					(topicId ? watchByTopicId.get(topicId) : undefined);
+				const titleId = titleIdFor(torrent.hash, torrent.topicId);
 				if (titleId) {
 					links[torrent.hash] = titleId;
 				}

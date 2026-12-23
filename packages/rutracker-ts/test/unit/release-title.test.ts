@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import { parseReleaseTitle } from "../../src/tracker/release-title";
+import {
+	parseReleaseSeasons,
+	parseReleaseTitle,
+} from "../../src/tracker/release-title";
 
 describe("parseReleaseTitle: names and year", () => {
 	it.each([
@@ -226,5 +229,18 @@ describe("parseReleaseTitle: hasRussianVoice", () => {
 		["ПМ / PM [2024, WEB-DL] Original + Sub", false],
 	])("%p -> hasRussianVoice=%p", (title, expected) => {
 		expect(parseReleaseTitle(title).hasRussianVoice).toBe(expected);
+	});
+});
+
+describe("parseReleaseSeasons", () => {
+	it.each([
+		["Одни из нас / The Last of Us / Сезон: 2 / Серии: 1-7 из 7 [2025]", [2]],
+		["Друзья / Friends / Сезон: 1-4 [1994-2004, BDRip]", [1, 2, 3, 4]],
+		["Офис / The Office / S01-S03 / 2005-2008 / WEB-DL (1080p)", [1, 2, 3]],
+		["Show (Сезон 1, 3) [2020, WEB-DL]", [1, 3]],
+		["Одиссея / The Odyssey [2026, WEB-DL 2160p]", []],
+		["Open.Season.2.2008.BDRip", []],
+	])("%p -> %p", (title, expected) => {
+		expect(parseReleaseSeasons(title)).toEqual(expected);
 	});
 });
