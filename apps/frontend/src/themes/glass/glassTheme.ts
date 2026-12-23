@@ -35,8 +35,6 @@ const lightDark = (inLight: string, inDark: string) =>
 	`light-dark(${inLight}, ${inDark})`;
 
 const [accentLight, accentDark] = brand("accent");
-const [glowLight, glowDark] = brand("glow");
-const [glowAltLight, glowAltDark] = brand("glow-alt");
 const [pressLight, pressDark] = brand("press");
 
 // Safari before 18 reads only the prefixed property, and no variables in it.
@@ -107,16 +105,6 @@ export const glassTheme = defineTheme({
 		/** Hairline around glass, and the lit upper rim inside it. */
 		"--glass-edge": lightDark("#ffffffb3", "#ffffff1a"),
 		"--glass-shine": `inset 0 1px 0 ${lightDark("#ffffffcc", "#ffffff14")}, 0 0 0 1px ${lightDark("#25252a0f", "#00000066")}`,
-		/** The canvas along the top edge, for the bars Safari draws around a page. */
-		"--glass-page-top": lightDark(
-			`color-mix(in srgb, ${glowLight} ${light.glow.alpha * 100}%, ${light.body})`,
-			`color-mix(in srgb, ${glowDark} ${dark.glow.alpha * 100}%, ${dark.body})`,
-		),
-		/** The lit page canvas the glass sits on. */
-		"--glass-canvas": [
-			`radial-gradient(70rem 52rem at 0% 0%, ${lightDark(fade(glowLight, light.glow.alpha), fade(glowDark, dark.glow.alpha))}, transparent)`,
-			`radial-gradient(64rem 56rem at 100% 100%, ${lightDark(fade(glowAltLight, light.glow.alpha), fade(glowAltDark, dark.glow.alpha))}, transparent)`,
-		].join(", "),
 	},
 
 	// A title's backdrop photo puts its page in the dark media context, where
@@ -221,15 +209,6 @@ export const glassTheme = defineTheme({
 		"progress-bar-mark": {
 			"placement:fill+variant:accent": {
 				backgroundColor: "var(--color-on-accent)",
-			},
-		},
-
-		// Fades into the poster: a flat strip would cut the picture with a hard edge.
-		"overlay-scrim": {
-			"position:bottom": {
-				backgroundColor: "transparent",
-				backgroundImage: `linear-gradient(to top, ${fade("#08080d", 0.88)}, ${fade("#08080d", 0.62)} 45%, transparent)`,
-				paddingTop: "var(--spacing-8)",
 			},
 		},
 

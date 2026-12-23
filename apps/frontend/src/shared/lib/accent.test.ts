@@ -10,7 +10,6 @@ import {
 	canvasTones,
 	DEFAULT_ACCENT,
 	deriveAccent,
-	pageTopColor,
 	parseAccent,
 	textTones,
 } from "./accent";
@@ -53,10 +52,7 @@ describe.each(["light", "dark"] as const)("deriveAccent, %s", (side) => {
 	it("keeps switches, bars and rings at 3:1 against every surface", () => {
 		expect(
 			failing(3, (shades) =>
-				canvasTones(side, shades).map((tone) => [
-					hexToRgb(shades.accent),
-					tone,
-				]),
+				canvasTones(side).map((tone) => [hexToRgb(shades.accent), tone]),
 			),
 		).toEqual([]);
 	});
@@ -64,7 +60,7 @@ describe.each(["light", "dark"] as const)("deriveAccent, %s", (side) => {
 	it("keeps accent text readable on every surface, tinted or not", () => {
 		expect(
 			failing(4.5, (shades) =>
-				textTones(side, shades)
+				textTones(side)
 					.flatMap((tone) => [
 						tone,
 						mix(tone, hexToRgb(shades.accent), shades.mutedAlpha),
@@ -74,16 +70,13 @@ describe.each(["light", "dark"] as const)("deriveAccent, %s", (side) => {
 		).toEqual([]);
 	});
 
-	it("keeps body and secondary text readable on the accent glow", () => {
+	it("keeps body and secondary text readable on every surface", () => {
 		const { textPrimary, textSecondary } = GLASS_SURFACES[side];
-		expect(
-			failing(4.5, (shades) =>
-				canvasTones(side, shades).flatMap((tone): [Rgb, Rgb][] => [
-					[hexToRgb(textPrimary), tone],
-					[hexToRgb(textSecondary), tone],
-				]),
-			),
-		).toEqual([]);
+		for (const tone of canvasTones(side)) {
+			for (const text of [textPrimary, textSecondary]) {
+				expect(contrast(hexToRgb(text), tone)).toBeGreaterThanOrEqual(4.5);
+			}
+		}
 	});
 });
 
@@ -122,20 +115,6 @@ describe("accentCssVariables", () => {
 		for (const [name, value] of Object.entries(accentCssVariables("teal"))) {
 			expect(name).toMatch(/^--brand-[a-z-]+-(light|dark)$/);
 			expect(value).toMatch(/^#[0-9a-f]{6}$/);
-		}
-	});
-});
-
-describe("pageTopColor", () => {
-	it("follows the mode and the accent, starting from the page color", () => {
-		const light = pageTopColor("violet", "light");
-		expect(light).not.toBe(pageTopColor("violet", "dark"));
-		expect(light).not.toBe(pageTopColor("teal", "light"));
-		for (const side of ["light", "dark"] as const) {
-			// The bars hold the system's own text: keep them close to the page.
-			const page = hexToRgb(GLASS_SURFACES[side].body);
-			const bar = hexToRgb(pageTopColor("violet", side));
-			expect(contrast(page, bar)).toBeLessThan(1.6);
 		}
 	});
 });

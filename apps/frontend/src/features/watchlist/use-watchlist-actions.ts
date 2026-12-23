@@ -103,6 +103,18 @@ export function useWatchlistActions({
 			? onChooseRelease(item)
 			: restore.mutate({ id: item.id });
 
+	/** Named after what stops: a followed series, a search, or just the row. */
+	const removeLabel = ({ watch }: WatchlistItem): string => {
+		if (watch === "tracking" || watch === "paused") return t("menu.unfollow");
+		return watch === "waiting" ? t("menu.stopWaiting") : t("menu.remove");
+	};
+
+	const togglePause = (item: WatchlistItem) =>
+		setState.mutate({
+			id: item.id,
+			watch: item.watch === "tracking" ? "paused" : "tracking",
+		});
+
 	const menuFor = (item: WatchlistItem): DropdownMenuOption[] => {
 		const { watch } = item;
 		const isFollowed = watch === "tracking" || watch === "paused";
@@ -130,11 +142,10 @@ export function useWatchlistActions({
 			);
 		}
 		if (isFollowed) {
-			const next = watch === "tracking" ? "paused" : "tracking";
 			add(
 				watch === "tracking" ? t("menu.pause") : t("menu.resume"),
 				watch === "tracking" ? Pause : Play,
-				() => setState.mutate({ id: item.id, watch: next }),
+				() => togglePause(item),
 			);
 		}
 		if (isFollowed || watch === "downloading") {
@@ -146,7 +157,7 @@ export function useWatchlistActions({
 			onClick: () => openTitle(item.titleId),
 		});
 		options.push({ type: "divider" });
-		add(t("menu.remove"), Trash2, () => remove.mutate({ id: item.id }));
+		add(removeLabel(item), Trash2, () => remove.mutate({ id: item.id }));
 		return options;
 	};
 
@@ -173,6 +184,9 @@ export function useWatchlistActions({
 		/** The watch the trackers are being asked about right now. */
 		checkingId: check.isPending ? check.variables.id : null,
 		menuFor,
+		removeLabel,
+		remove: (item: WatchlistItem) => remove.mutate({ id: item.id }),
+		togglePause,
 		openTitle,
 		bringBack,
 		submitWanted,

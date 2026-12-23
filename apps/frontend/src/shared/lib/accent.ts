@@ -39,9 +39,6 @@ export type AccentShades = {
 	press: string;
 	/** Links, selected items and icons on a surface. */
 	textAccent: string;
-	/** Two soft lights on the page canvas, which the glass picks up. */
-	glow: string;
-	glowAlt: string;
 	/** Strength of the accent wash behind selected items. */
 	mutedAlpha: number;
 };
@@ -54,8 +51,6 @@ const CONTROL_CONTRAST = 3;
 /** White text is preferred unless it shifts the color this much further. */
 const WHITE_TEXT_BIAS = 0.1;
 const LIGHTNESS_STEP = 0.004;
-/** Second glow: a neighbor on the color wheel, so the canvas is not flat. */
-const GLOW_HUE_SHIFT = 45;
 const MUTED_ALPHA: Record<ThemeSide, number> = { light: 0.12, dark: 0.2 };
 
 /**
@@ -84,48 +79,27 @@ function nearestShade(
 	return null;
 }
 
-function glowColor(color: Rgb, side: ThemeSide, hueShift: number): string {
-	const { lightness, maxChroma } = GLASS_SURFACES[side].glow;
-	const { c, h } = rgbToOklch(color);
-	return rgbToHex(
-		oklchToRgb({
-			l: lightness,
-			c: Math.min(c, maxChroma),
-			h: h + hueShift,
-		}),
-	);
-}
-
-/** Every tone the canvas, cards and glass can take under the given glows. */
-export function canvasTones(
-	side: ThemeSide,
-	{ glow, glowAlt }: Pick<AccentShades, "glow" | "glowAlt">,
-): Rgb[] {
+/**
+ * Every tone the canvas, cards and glass can take. The grain is left out: its
+ * black and white specks even out to the page color.
+ */
+export function canvasTones(side: ThemeSide): Rgb[] {
 	const surfaces = GLASS_SURFACES[side];
 	const body = hexToRgb(surfaces.body);
-	const canvas = [
-		body,
-		...[glow, glowAlt].map((color) =>
-			mix(body, hexToRgb(color), surfaces.glow.alpha),
-		),
-	];
 	return [
 		hexToRgb(surfaces.solid),
-		...canvas,
-		...[surfaces.panel, surfaces.overlay, surfaces.card].flatMap((paint) =>
-			canvas.map((tone) => mix(tone, hexToRgb(paint.color), paint.alpha)),
+		body,
+		...[surfaces.panel, surfaces.overlay, surfaces.card].map((paint) =>
+			mix(body, hexToRgb(paint.color), paint.alpha),
 		),
 	];
 }
 
 /** `canvasTones`, plus the sidebar over a title's backdrop photo. */
-export function textTones(
-	side: ThemeSide,
-	glows: Pick<AccentShades, "glow" | "glowAlt">,
-): Rgb[] {
+export function textTones(side: ThemeSide): Rgb[] {
 	const { panel } = GLASS_SURFACES[side];
 	return [
-		...canvasTones(side, glows),
+		...canvasTones(side),
 		...BACKDROP_PHOTO_RANGE.map((photo) =>
 			mix(hexToRgb(photo), hexToRgb(panel.color), panel.alpha),
 		),
@@ -133,9 +107,7 @@ export function textTones(
 }
 
 function deriveSide(color: Rgb, side: ThemeSide): AccentShades {
-	const glow = glowColor(color, side, 0);
-	const glowAlt = glowColor(color, side, GLOW_HUE_SHIFT);
-	const tones = canvasTones(side, { glow, glowAlt });
+	const tones = canvasTones(side);
 	const mutedAlpha = MUTED_ALPHA[side];
 
 	const fillFor = (text: Rgb) =>
@@ -153,7 +125,7 @@ function deriveSide(color: Rgb, side: ThemeSide): AccentShades {
 	const fill =
 		(isWhite ? withWhite : withInk)?.rgb ?? (side === "light" ? BLACK : WHITE);
 
-	const textBackgrounds = textTones(side, { glow, glowAlt });
+	const textBackgrounds = textTones(side);
 	const text =
 		nearestShade(fill, (candidate) =>
 			textBackgrounds.every(
@@ -168,8 +140,6 @@ function deriveSide(color: Rgb, side: ThemeSide): AccentShades {
 		onAccent: rgbToHex(isWhite ? WHITE : INK),
 		press: rgbToHex(isWhite ? BLACK : WHITE),
 		textAccent: rgbToHex(text),
-		glow,
-		glowAlt,
 		mutedAlpha,
 	};
 }
@@ -206,18 +176,9 @@ const VARIABLES = {
 	"on-accent": "onAccent",
 	press: "press",
 	"text-accent": "textAccent",
-	glow: "glow",
-	"glow-alt": "glowAlt",
 } as const satisfies Record<string, Exclude<keyof AccentShades, "mutedAlpha">>;
 
 export type BrandVariable = keyof typeof VARIABLES;
-
-/** What the page shows along its top edge: the first glow over the page color. */
-export function pageTopColor(choice: AccentChoice, side: ThemeSide): string {
-	const { body, glow } = GLASS_SURFACES[side];
-	const shade = deriveAccent(accentColor(choice))[side].glow;
-	return rgbToHex(mix(hexToRgb(body), hexToRgb(shade), glow.alpha));
-}
 
 /** The variables on <html> that the glass theme's accent tokens read. */
 export function accentCssVariables(

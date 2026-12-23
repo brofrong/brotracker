@@ -118,6 +118,7 @@ export function SimpleView({
 			<StatusChips
 				bucket={bucket}
 				counts={counts}
+				hasIcons={phone === undefined}
 				isScrollable={phone !== undefined}
 				onBucketChange={onBucketChange}
 			/>

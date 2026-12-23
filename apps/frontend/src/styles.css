@@ -5,24 +5,29 @@
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
 @import "./themes/glass/glass.css";
+@import "./shared/ui/title-card.css" layer(components);
 @import "@astryxdesign/core/tailwind-theme.css";
 @import "tailwindcss/utilities.css" layer(utilities);
 
 /*
- * The theme's lit canvas. It is painted on <body>, not on AppShell, so the login
- * page and the session check have it too. Nothing between it and the glass
- * surfaces may paint an opaque page background.
+ * The page canvas: one flat color under a fine grain, which the glass picks up.
+ * It is painted on <body>, not on AppShell, so the login page and the session
+ * check have it too. Nothing between it and the glass surfaces may paint an
+ * opaque page background.
+ *
+ * grain.png holds black and white specks of up to 2%, so one tile serves
+ * both color modes and the average stays the page color.
  */
 body {
-	/* Safari colors its own bars with this; the page itself is all canvas. */
-	background-color: var(--glass-page-top);
-	background-image:
-		var(--glass-canvas),
-		linear-gradient(
-			var(--color-background-body),
-			var(--color-background-body)
-		);
-	background-attachment: fixed;
+	background-color: var(--color-background-body);
+	background-image: url("./themes/glass/grain.png");
+	background-size: 256px;
+}
+/* One speck per device pixel, or the grain turns coarse on dense screens. */
+@media (min-resolution: 1.5dppx) {
+	body {
+		background-size: 128px;
+	}
 }
 
 /* Keep shell chrome above title-page fixed backdrop (content paints after nav in DOM). */
@@ -71,7 +76,9 @@ body {
 		--glass-card: var(--color-background-card);
 		--glass-edge: var(--color-border);
 		--glass-blur: none;
-		--glass-canvas: none;
+	}
+	body {
+		background-image: none;
 	}
 }
 

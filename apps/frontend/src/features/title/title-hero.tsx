@@ -194,6 +194,27 @@ function TitleWatchPanel({
 		},
 	});
 
+	const unfollowMutation = useMutation({
+		...trpc.title.watchlistRemove.mutationOptions(),
+		onSuccess: () =>
+			Promise.all(
+				[
+					trpc.title.get,
+					trpc.title.waitDetails,
+					trpc.title.watchlist,
+					trpc.title.watchlistOverview,
+				].map((procedure) =>
+					queryClient.invalidateQueries({ queryKey: procedure.pathKey() }),
+				),
+			),
+		onError: (error) => {
+			toast({
+				type: "error",
+				body: error.message || t("watch.setFailed"),
+			});
+		},
+	});
+
 	const progressLabel = episodeProgressLabel(watch, t);
 	const segmentValue =
 		watch?.watch === "paused"
@@ -256,6 +277,14 @@ function TitleWatchPanel({
 					onClick={() => checkNowMutation.mutate({ id: titleId })}
 					variant="ghost"
 				/>
+				{watch && segmentValue !== "off" ? (
+					<Button
+						isLoading={unfollowMutation.isPending}
+						label={t("watch.unfollow")}
+						onClick={() => unfollowMutation.mutate({ id: watch.id })}
+						variant="ghost"
+					/>
+				) : null}
 			</HStack>
 			{watch?.lastError ? (
 				<Banner

@@ -13,13 +13,13 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { LocaleProvider } from "#/shared/i18n/locale-provider";
-import { DEFAULT_ACCENT, pageTopColor } from "#/shared/lib/accent";
 import { accentFlashScript } from "#/shared/lib/accent-storage";
 import { queryClient } from "#/shared/lib/trpc";
 import { AuthGate } from "#/shared/ui/AuthGate";
 import { BottomNav } from "#/shared/ui/navigation/bottom-nav";
 import Navigation from "#/shared/ui/navigation/navigation";
 import { ThemeProvider } from "#/shared/ui/theme-provider";
+import { GLASS_SURFACES } from "#/themes/glass/surfaces";
 
 import appCss from "../styles.css?url";
 import "#/shared/i18n";
@@ -50,12 +50,12 @@ export const Route = createRootRoute({
 			// the app, which can differ from the system's.
 			{
 				name: "theme-color",
-				content: pageTopColor(DEFAULT_ACCENT, "light"),
+				content: GLASS_SURFACES.light.body,
 				media: "(prefers-color-scheme: light)",
 			},
 			{
 				name: "theme-color",
-				content: pageTopColor(DEFAULT_ACCENT, "dark"),
+				content: GLASS_SURFACES.dark.body,
 				media: "(prefers-color-scheme: dark)",
 			},
 		],

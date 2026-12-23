@@ -2,6 +2,8 @@ import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
 } from "@astryxdesign/core/DropdownMenu";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Columns3 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -27,7 +29,14 @@ export function ColumnPicker({
 
 	return (
 		<DropdownMenu
-			button={{ label: t("columnPicker"), size: "sm", variant: "ghost" }}
+			button={{
+				icon: <Icon icon={Columns3} size="sm" />,
+				isIconOnly: true,
+				label: t("columnPicker"),
+				size: "sm",
+				tooltip: t("columnPicker"),
+				variant: "ghost",
+			}}
 		>
 			{OPTIONAL_COLUMN_IDS.map((id) => (
 				<DropdownMenuCheckboxItem

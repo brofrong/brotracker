@@ -192,11 +192,11 @@
     --color-syntax-diff-header: transparent;
     --color-syntax-added-marker: light-dark(#354f31, #d5e9d2);
     --color-syntax-removed-marker: light-dark(#603c37, #f7dbd7);
-    --color-accent: light-dark(var(--brand-accent-light, #6d4aff), var(--brand-accent-dark, #7051ff));
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--brand-accent-dark, #7051ff) 20%, transparent));
+    --color-accent: light-dark(var(--brand-accent-light, #6d4aff), var(--brand-accent-dark, #6d4aff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--brand-accent-dark, #6d4aff) 20%, transparent));
     --color-neutral: light-dark(#25252a0f, #f0f0f91a);
     --color-background-surface: light-dark(#ffffff, #1b1b21);
-    --color-background-body: light-dark(#f0f0f7, #0d0d14);
+    --color-background-body: light-dark(#eeeef2, #131318);
     --color-overlay: light-dark(color-mix(in srgb, #25252a 32%, transparent), color-mix(in srgb, #08080d 60%, transparent));
     --color-overlay-hover: light-dark(#25252a0d, #f0f0f90d);
     --color-overlay-pressed: light-dark(#25252a1a, #f0f0f91a);
@@ -204,7 +204,7 @@
     --color-text-primary: light-dark(#25252a, #f0f0f9);
     --color-text-secondary: light-dark(#515157, #bdbdc6);
     --color-text-disabled: light-dark(#d4d3dd, #5e5e64);
-    --color-text-accent: light-dark(var(--brand-text-accent-light, #5011d4), var(--brand-text-accent-dark, #a2a0ff));
+    --color-text-accent: light-dark(var(--brand-text-accent-light, #5011d4), var(--brand-text-accent-dark, #a19eff));
     --color-on-dark: #ffffff;
     --color-on-light: light-dark(#25252a, #25252a);
     --color-on-accent: light-dark(var(--brand-on-accent-light, #ffffff), var(--brand-on-accent-dark, #ffffff));
@@ -222,7 +222,7 @@
     --color-on-success-muted: light-dark(#354f31, #2f412c);
     --color-on-warning-muted: light-dark(#524818, #433b1b);
     --color-on-error-muted: light-dark(#603c37, #50332e);
-    --color-icon-accent: light-dark(var(--brand-text-accent-light, #5011d4), var(--brand-text-accent-dark, #a2a0ff));
+    --color-icon-accent: light-dark(var(--brand-text-accent-light, #5011d4), var(--brand-text-accent-dark, #a19eff));
     --color-icon-primary: light-dark(#25252a, #f0f0f9);
     --color-icon-secondary: light-dark(#848489, #9d9ea5);
     --color-icon-disabled: light-dark(#d4d3dd, #5e5e64);
@@ -311,8 +311,6 @@
     --glass-blur: blur(24px) saturate(1.6);
     --glass-edge: light-dark(#ffffffb3, #ffffff1a);
     --glass-shine: inset 0 1px 0 light-dark(#ffffffcc, #ffffff14), 0 0 0 1px light-dark(#25252a0f, #00000066);
-    --glass-page-top: light-dark(color-mix(in srgb, var(--brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
   }
 
   :scope {
@@ -890,12 +888,6 @@
     background-color: var(--glass-overlay);
   }
 
-  .astryx-overlay-scrim[data-position="bottom"] {
-    background-color: transparent;
-    background-image: linear-gradient(to top, color-mix(in srgb, #08080d 88%, transparent), color-mix(in srgb, #08080d 62%, transparent) 45%, transparent);
-    padding-top: var(--spacing-8);
-  }
-
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }
 
   .astryx-heading[data-color="primary"] { color: var(--color-text-primary); }
@@ -1064,10 +1056,6 @@
   :scope {
     --_theme-root-brand-accent-dark: var(--brand-accent-dark);
     --_theme-root-brand-accent-light: var(--brand-accent-light);
-    --_theme-root-brand-glow-alt-dark: var(--brand-glow-alt-dark);
-    --_theme-root-brand-glow-alt-light: var(--brand-glow-alt-light);
-    --_theme-root-brand-glow-dark: var(--brand-glow-dark);
-    --_theme-root-brand-glow-light: var(--brand-glow-light);
     --_theme-root-brand-on-accent-dark: var(--brand-on-accent-dark);
     --_theme-root-brand-on-accent-light: var(--brand-on-accent-light);
     --_theme-root-brand-text-accent-dark: var(--brand-text-accent-dark);
@@ -1093,17 +1081,17 @@
     --color-syntax-removed: light-dark(#fbdad440, #e0bdb833);
     --color-syntax-added-marker: light-dark(#354f31, #d5e9d2);
     --color-syntax-removed-marker: light-dark(#603c37, #f7dbd7);
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
     --color-neutral: light-dark(#25252a0f, #f0f0f91a);
     --color-background-surface: light-dark(#ffffff, #1b1b21);
-    --color-background-body: light-dark(#f0f0f7, #0d0d14);
+    --color-background-body: light-dark(#eeeef2, #131318);
     --color-overlay: light-dark(color-mix(in srgb, #25252a 32%, transparent), color-mix(in srgb, #08080d 60%, transparent));
     --color-overlay-hover: light-dark(#25252a0d, #f0f0f90d);
     --color-overlay-pressed: light-dark(#25252a1a, #f0f0f91a);
     --color-background-muted: light-dark(#e2e2e8, #3a3a42);
     --color-text-secondary: light-dark(#515157, #bdbdc6);
     --color-text-disabled: light-dark(#d4d3dd, #5e5e64);
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-light: light-dark(#25252a, #25252a);
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
     --color-on-success: light-dark(#ffffff, #1b1b21);
@@ -1120,7 +1108,7 @@
     --color-on-success-muted: light-dark(#354f31, #2f412c);
     --color-on-warning-muted: light-dark(#524818, #433b1b);
     --color-on-error-muted: light-dark(#603c37, #50332e);
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-icon-secondary: light-dark(#848489, #9d9ea5);
     --color-icon-disabled: light-dark(#d4d3dd, #5e5e64);
     --color-background-card: light-dark(#ffffff, #25252a);
@@ -1194,15 +1182,13 @@
     --glass-card: light-dark(color-mix(in srgb, #ffffff 62%, transparent), color-mix(in srgb, #ffffff 5.5%, transparent));
     --glass-edge: light-dark(#ffffffb3, #ffffff1a);
     --glass-shine: inset 0 1px 0 light-dark(#ffffffcc, #ffffff14), 0 0 0 1px light-dark(#25252a0f, #00000066);
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
   }
 
   [data-astryx-media="dark"] {
     color-scheme: dark;
     --color-text-primary: var(--color-on-dark);
     --color-icon-primary: var(--color-on-dark);
-    --color-accent: var(--brand-accent-dark, #7051ff);
+    --color-accent: var(--brand-accent-dark, #6d4aff);
   }
 
   [data-astryx-media="light"] {
@@ -1232,40 +1218,32 @@
 @media (width < 1024px) and (pointer: coarse) {
   @scope ([data-astryx-theme="glass"]) to ([data-astryx-theme]) {
     [data-astryx-media="dark"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
 
     [data-astryx-media="light"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
 
     :where(:scope[data-theme="dark"]) [data-astryx-media-dark-page="light"], :where(:scope:not([data-theme="light"], [data-theme="dark"]):not(:is([data-theme="light"], [data-theme="dark"]) *):where(html[data-astryx-scheme="dark"] *)) [data-astryx-media-dark-page="light"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
 
     @media (prefers-color-scheme: dark) {
   :where(:scope:not([data-theme="light"], [data-theme="dark"]):not(:is([data-theme="light"], [data-theme="dark"]) *):where(html:not([data-astryx-scheme]) *)) [data-astryx-media-dark-page="light"], :where(:is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"])) [data-astryx-media-dark-page="light"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
   }
   }
@@ -1274,40 +1252,32 @@
 @media (pointer: coarse) {
   @scope ([data-astryx-theme="glass"]) to ([data-astryx-theme]) {
     [data-astryx-media="dark"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
 
     [data-astryx-media="light"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
 
     :where(:scope[data-theme="dark"]) [data-astryx-media-dark-page="light"], :where(:scope:not([data-theme="light"], [data-theme="dark"]):not(:is([data-theme="light"], [data-theme="dark"]) *):where(html[data-astryx-scheme="dark"] *)) [data-astryx-media-dark-page="light"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
 
     @media (prefers-color-scheme: dark) {
   :where(:scope:not([data-theme="light"], [data-theme="dark"]):not(:is([data-theme="light"], [data-theme="dark"]) *):where(html:not([data-astryx-scheme]) *)) [data-astryx-media-dark-page="light"], :where(:is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"])) [data-astryx-media-dark-page="light"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
   }
   }
@@ -1316,40 +1286,32 @@
 @media (width < 768px) {
   @scope ([data-astryx-theme="glass"]) to ([data-astryx-theme]) {
     [data-astryx-media="dark"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
 
     [data-astryx-media="light"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
 
     :where(:scope[data-theme="dark"]) [data-astryx-media-dark-page="light"], :where(:scope:not([data-theme="light"], [data-theme="dark"]):not(:is([data-theme="light"], [data-theme="dark"]) *):where(html[data-astryx-scheme="dark"] *)) [data-astryx-media-dark-page="light"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
 
     @media (prefers-color-scheme: dark) {
   :where(:scope:not([data-theme="light"], [data-theme="dark"]):not(:is([data-theme="light"], [data-theme="dark"]) *):where(html:not([data-astryx-scheme]) *)) [data-astryx-media-dark-page="light"], :where(:is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"])) [data-astryx-media-dark-page="light"] {
-    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #7051ff) 20%, transparent));
-    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
+    --color-accent-muted: light-dark(color-mix(in srgb, var(--_theme-root-brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--_theme-root-brand-accent-dark, #6d4aff) 20%, transparent));
+    --color-text-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
     --color-on-accent: light-dark(var(--_theme-root-brand-on-accent-light, #ffffff), var(--_theme-root-brand-on-accent-dark, #ffffff));
-    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a2a0ff));
-    --glass-page-top: light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, #0d0d14));
-    --glass-canvas: radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--_theme-root-brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--_theme-root-brand-glow-alt-dark, #351034) 75%, transparent)), transparent);
+    --color-icon-accent: light-dark(var(--_theme-root-brand-text-accent-light, #5011d4), var(--_theme-root-brand-text-accent-dark, #a19eff));
   }
   }
   }

@@ -1,25 +1,23 @@
 "use client";
 
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { Icon } from "@astryxdesign/core/Icon";
-import { LinkProvider } from "@astryxdesign/core/Link";
-import { Overlay } from "@astryxdesign/core/Overlay";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/Stack";
 import { Link } from "@tanstack/react-router";
 import {
 	CircleCheck,
+	Clock,
 	Download,
-	Hourglass,
 	type LucideIcon,
+	Star,
 } from "lucide-react";
-import { type ComponentPropsWithoutRef, forwardRef } from "react";
+import { type CSSProperties, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { TitlePoster } from "#/shared/ui/title-poster";
-import { TitleRating } from "#/shared/ui/title-rating";
+import { useLocale } from "#/shared/i18n/locale-provider";
+import { accentColor } from "#/shared/lib/accent";
+import { hexToRgb, rgbToOklch } from "#/shared/lib/color";
+import { knownPosterHue, loadPosterHue } from "#/shared/lib/poster-hue";
+import { useAccent } from "#/shared/ui/theme-provider";
 
 export type TitleCardData = {
 	titleId: string;
@@ -47,104 +45,121 @@ type TitleCardProps = {
 const STATUS_ICONS: Record<TitleCardStatus["status"], LucideIcon> = {
 	downloaded: CircleCheck,
 	downloading: Download,
-	waiting: Hourglass,
+	waiting: Clock,
 };
 
 const WIDTH_CLASS = { fixed: "w-44 shrink-0", fill: "w-full" } as const;
 
-/** Router link, so a card opens in a new tab like any link. */
-const CardLink = forwardRef<HTMLAnchorElement, ComponentPropsWithoutRef<"a">>(
-	function CardLink({ href, ...props }, ref) {
-		return <Link ref={ref} {...props} to={href ?? "/"} />;
-	},
-);
+type Hue = number | null | undefined;
 
-function StatusLabel({ status, progress }: TitleCardStatus) {
-	const { t } = useTranslation("title");
-
-	return (
-		<HStack className="min-w-0" gap={1} vAlign="center">
-			<Icon color="primary" icon={STATUS_ICONS[status]} size="xsm" />
-			<Text color="primary" hasTabularNumbers maxLines={1} type="supporting">
-				{status === "downloading" && progress != null
-					? t("card.progress", { percent: Math.floor(progress * 100) })
-					: t(`card.${status}`)}
-			</Text>
-		</HStack>
-	);
+/** The poster's hue: at once when it was measured before, else after it loads. */
+function usePosterHue(poster: string | null): [Hue, () => void] {
+	const [measured, setMeasured] = useState<{ poster: string; hue: Hue }>();
+	if (!poster) {
+		return [undefined, () => undefined];
+	}
+	const hue =
+		measured?.poster === poster ? measured.hue : knownPosterHue(poster);
+	const measure = () => {
+		if (hue === undefined) {
+			void loadPosterHue(poster).then((next) =>
+				setMeasured({ poster, hue: next }),
+			);
+		}
+	};
+	return [hue, measure];
 }
 
+/**
+ * A poster on a plate of its own color. The hue is the card's (`--card-hue`),
+ * lightness and chroma are the theme's, so text reads the same on every card.
+ * The plate doubles as the download bar. Plain elements, because the look is
+ * all in title-card.css and none of it is a surface of the design system.
+ */
 export function TitleCard({ item, status, width = "fixed" }: TitleCardProps) {
 	const { t } = useTranslation("title");
-	const poster = (
-		<TitlePoster
-			emptyLabel={t("card.noPoster")}
-			imageClassName="transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-			kind={item.kind}
-			poster={item.poster}
-		/>
-	);
+	const { bcp47 } = useLocale();
+	const { accent } = useAccent();
+	const [brokenPoster, setBrokenPoster] = useState<string | null>(null);
+	const poster = item.poster !== brokenPoster ? item.poster : null;
+	const [posterHue, measurePoster] = usePosterHue(poster);
+	const hue = poster ? posterHue : rgbToOklch(hexToRgb(accentColor(accent))).h;
+
+	const progress =
+		status?.status === "downloading" ? status.progress : undefined;
+	const filled = status?.status === "downloaded" ? 1 : (progress ?? 0);
+	const StatusIcon = status ? STATUS_ICONS[status.status] : null;
 
 	return (
-		<LinkProvider component={CardLink}>
-			<ClickableCard
-				className={`group overflow-hidden ${WIDTH_CLASS[width]}`}
-				elevation="low"
-				href={`/title/${encodeURIComponent(item.titleId)}`}
-				label={item.name}
-				padding={0}
-			>
-				<VStack gap={0} width="100%">
-					{item.rating != null || status ? (
-						<Overlay
-							content={
-								<VStack gap={1} width="100%">
-									<HStack gap={2} justify="between" vAlign="center">
-										{item.rating != null ? (
-											<TitleRating rating={item.rating} />
-										) : null}
-										{status ? <StatusLabel {...status} /> : null}
-									</HStack>
-									{status?.status === "downloading" &&
-									status.progress != null ? (
-										<ProgressBar
-											isLabelHidden
-											label={t("card.downloading")}
-											value={status.progress * 100}
-										/>
-									) : null}
-								</VStack>
-							}
-							position="bottom"
-						>
-							{poster}
-						</Overlay>
+		<Link
+			className={`title-card ${WIDTH_CLASS[width]}`}
+			data-status={status?.status}
+			style={
+				{
+					"--card-hue": hue ?? 0,
+					// Black and white, or not measured yet: the same plate without color.
+					"--card-tint": hue == null ? 0 : 1,
+					"--card-filled": filled,
+				} as CSSProperties
+			}
+			params={{ id: item.titleId }}
+			to="/title/$id"
+		>
+			<span className="title-card-body">
+				<span className="title-card-art">
+					{poster ? (
+						<img
+							alt=""
+							decoding="async"
+							loading="lazy"
+							onError={() => setBrokenPoster(poster)}
+							onLoad={measurePoster}
+							src={poster}
+						/>
 					) : (
-						poster
+						<span aria-hidden className="title-card-letter">
+							{item.name.trim().charAt(0).toUpperCase()}
+						</span>
 					)}
-					<VStack padding={2} width="100%">
-						{/* Room for a two-line name, so cards of a row or carousel line up. */}
-						<VStack
-							className="min-h-[calc(2*var(--text-body-size)*var(--text-body-leading)+var(--text-supporting-size)*var(--text-supporting-leading)+var(--spacing-0-5))]"
-							gap={0.5}
-							width="100%"
-						>
-							<Text display="block" maxLines={2} type="body" weight="medium">
-								{item.name}
-							</Text>
-							<Text color="secondary" maxLines={1} type="supporting">
-								{[
-									item.kind === "films" ? t("card.film") : t("card.series"),
-									item.year,
-								]
-									.filter(Boolean)
-									.join(" · ")}
-							</Text>
-						</VStack>
-					</VStack>
-				</VStack>
-			</ClickableCard>
-		</LinkProvider>
+				</span>
+				<span className="title-card-plate">
+					{status && StatusIcon ? (
+						<span className="title-card-tab">
+							<StatusIcon aria-hidden />
+							{progress != null ? (
+								<>
+									<span className="sr-only">{t("card.downloading")} </span>
+									{t("card.progress", { percent: Math.floor(progress * 100) })}
+								</>
+							) : (
+								t(`card.${status.status}`)
+							)}
+						</span>
+					) : null}
+					<span className="title-card-name">{item.name}</span>
+					<span className="title-card-meta">
+						<span>
+							{[
+								item.kind === "films" ? t("card.film") : t("card.series"),
+								item.year,
+							]
+								.filter(Boolean)
+								.join(" · ")}
+						</span>
+						{item.rating != null ? (
+							<span className="title-card-rating">
+								<Star aria-hidden fill="currentColor" />
+								<span className="sr-only">{t("card.rating")} </span>
+								{item.rating.toLocaleString(bcp47, {
+									minimumFractionDigits: 1,
+									maximumFractionDigits: 1,
+								})}
+							</span>
+						) : null}
+					</span>
+				</span>
+			</span>
+		</Link>
 	);
 }
 
@@ -157,10 +172,17 @@ export function TitleCardSkeleton({
 	width?: TitleCardProps["width"];
 }) {
 	return (
-		<VStack aria-hidden className={WIDTH_CLASS[width]} gap={2}>
-			<Skeleton className="aspect-2/3" height="auto" index={index} />
-			<Skeleton height={16} index={index} width="80%" />
-			<Skeleton height={12} index={index} width="50%" />
+		<VStack aria-hidden className={`title-card-skeleton ${WIDTH_CLASS[width]}`}>
+			<Skeleton
+				className="aspect-2/3"
+				height="auto"
+				index={index}
+				radius="none"
+			/>
+			<span className="title-card-plate">
+				<Skeleton height={16} index={index} width="80%" />
+				<Skeleton height={12} index={index} width="50%" />
+			</span>
 		</VStack>
 	);
 }

@@ -632,7 +632,7 @@
 			"downloading": "Downloading",
 			"waiting": "Waiting",
 			"progress": "{{percent}}%",
-			"noPoster": "No poster"
+			"rating": "Rating"
 		},
 		"suggest": {
 			"label": "Search movies and TV series",
@@ -711,6 +711,7 @@
 		"watch": {
 			"heading": "Follow",
 			"follow": "Follow",
+			"unfollow": "Unfollow",
 			"statusLabel": "Follow status",
 			"tracking": "Tracking",
 			"paused": "Paused",
@@ -1425,6 +1426,8 @@
 			"label": "Actions",
 			"checkNow": "Check now",
 			"open": "Open",
+			"unfollow": "Unfollow",
+			"stopWaiting": "Stop waiting",
 			"remove": "Remove",
 			"pause": "Pause",
 			"resume": "Resume",
@@ -1602,7 +1605,7 @@
 	"appearance": {
 		"accent": {
 			"label": "Accent color",
-			"description": "Buttons, links, selected items and the glow behind the page. Brightness adjusts so text always stays readable.",
+			"description": "Buttons, links and selected items. Brightness adjusts so text always stays readable.",
 			"presets": {
 				"violet": "Violet",
 				"blue": "Blue",

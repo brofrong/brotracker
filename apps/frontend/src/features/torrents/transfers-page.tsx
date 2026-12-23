@@ -14,7 +14,16 @@ import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Clapperboard, Link2, Trash2 } from "lucide-react";
+import {
+	Clapperboard,
+	Film,
+	Folder,
+	Folders,
+	Link2,
+	type LucideIcon,
+	Trash2,
+	Tv,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -75,6 +84,18 @@ function browserStorage(): Storage | null {
 	} catch {
 		return null;
 	}
+}
+
+const PRESET_ICONS = { films: Film, tv: Tv, other: Folder } as const;
+
+/** Folders of the same kind would get the same icon, so those keep their names. */
+function presetIcon(
+	{ kind }: { kind: keyof typeof PRESET_ICONS },
+	all: readonly { kind: string }[],
+): LucideIcon | undefined {
+	return all.filter((preset) => preset.kind === kind).length > 1
+		? undefined
+		: PRESET_ICONS[kind];
 }
 
 export function TransfersPage() {
@@ -410,15 +431,21 @@ export function TransfersPage() {
 		search.trim().length > 0 || bucketFilter !== "all" || presetId !== null;
 	const isHidden = isLoading || error !== null;
 
+	const presets = downloadsQuery.data?.presets ?? [];
 	const presetChips = (
 		<FilterChips
 			label={t("filters.presetLabel")}
 			onChange={setPresetFilter}
 			options={[
-				{ value: "", label: t("filters.allPresets") },
-				...(downloadsQuery.data?.presets ?? []).map((preset) => ({
+				{
+					value: "",
+					label: t("filters.allPresets"),
+					icon: isMobile ? undefined : Folders,
+				},
+				...presets.map((preset) => ({
 					value: preset.id,
 					label: preset.name,
+					icon: isMobile ? undefined : presetIcon(preset, presets),
 				})),
 			]}
 			resetValue=""
@@ -507,6 +534,7 @@ export function TransfersPage() {
 				{isDetailed ? (
 					<HStack gap={4} vAlign="center" wrap="wrap">
 						<StatusChips
+							hasIcons
 							bucket={bucketFilter}
 							counts={bucketCounts}
 							onBucketChange={setBucketFilter}

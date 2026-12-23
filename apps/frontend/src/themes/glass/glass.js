@@ -114,11 +114,11 @@ export const glassTheme = {
     "--color-syntax-diff-header": "transparent",
     "--color-syntax-added-marker": "light-dark(#354f31, #d5e9d2)",
     "--color-syntax-removed-marker": "light-dark(#603c37, #f7dbd7)",
-    "--color-accent": "light-dark(var(--brand-accent-light, #6d4aff), var(--brand-accent-dark, #7051ff))",
-    "--color-accent-muted": "light-dark(color-mix(in srgb, var(--brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--brand-accent-dark, #7051ff) 20%, transparent))",
+    "--color-accent": "light-dark(var(--brand-accent-light, #6d4aff), var(--brand-accent-dark, #6d4aff))",
+    "--color-accent-muted": "light-dark(color-mix(in srgb, var(--brand-accent-light, #6d4aff) 12%, transparent), color-mix(in srgb, var(--brand-accent-dark, #6d4aff) 20%, transparent))",
     "--color-neutral": "light-dark(#25252a0f, #f0f0f91a)",
     "--color-background-surface": "light-dark(#ffffff, #1b1b21)",
-    "--color-background-body": "light-dark(#f0f0f7, #0d0d14)",
+    "--color-background-body": "light-dark(#eeeef2, #131318)",
     "--color-overlay": "light-dark(color-mix(in srgb, #25252a 32%, transparent), color-mix(in srgb, #08080d 60%, transparent))",
     "--color-overlay-hover": "light-dark(#25252a0d, #f0f0f90d)",
     "--color-overlay-pressed": "light-dark(#25252a1a, #f0f0f91a)",
@@ -126,7 +126,7 @@ export const glassTheme = {
     "--color-text-primary": "light-dark(#25252a, #f0f0f9)",
     "--color-text-secondary": "light-dark(#515157, #bdbdc6)",
     "--color-text-disabled": "light-dark(#d4d3dd, #5e5e64)",
-    "--color-text-accent": "light-dark(var(--brand-text-accent-light, #5011d4), var(--brand-text-accent-dark, #a2a0ff))",
+    "--color-text-accent": "light-dark(var(--brand-text-accent-light, #5011d4), var(--brand-text-accent-dark, #a19eff))",
     "--color-on-dark": "#ffffff",
     "--color-on-light": "light-dark(#25252a, #25252a)",
     "--color-on-accent": "light-dark(var(--brand-on-accent-light, #ffffff), var(--brand-on-accent-dark, #ffffff))",
@@ -144,7 +144,7 @@ export const glassTheme = {
     "--color-on-success-muted": "light-dark(#354f31, #2f412c)",
     "--color-on-warning-muted": "light-dark(#524818, #433b1b)",
     "--color-on-error-muted": "light-dark(#603c37, #50332e)",
-    "--color-icon-accent": "light-dark(var(--brand-text-accent-light, #5011d4), var(--brand-text-accent-dark, #a2a0ff))",
+    "--color-icon-accent": "light-dark(var(--brand-text-accent-light, #5011d4), var(--brand-text-accent-dark, #a19eff))",
     "--color-icon-primary": "light-dark(#25252a, #f0f0f9)",
     "--color-icon-secondary": "light-dark(#848489, #9d9ea5)",
     "--color-icon-disabled": "light-dark(#d4d3dd, #5e5e64)",
@@ -225,9 +225,7 @@ export const glassTheme = {
     "--glass-card": "light-dark(color-mix(in srgb, #ffffff 62%, transparent), color-mix(in srgb, #ffffff 5.5%, transparent))",
     "--glass-blur": "blur(24px) saturate(1.6)",
     "--glass-edge": "light-dark(#ffffffb3, #ffffff1a)",
-    "--glass-shine": "inset 0 1px 0 light-dark(#ffffffcc, #ffffff14), 0 0 0 1px light-dark(#25252a0f, #00000066)",
-    "--glass-page-top": "light-dark(color-mix(in srgb, var(--brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--brand-glow-dark, #1e1a46) 75%, #0d0d14))",
-    "--glass-canvas": "radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--brand-glow-alt-dark, #351034) 75%, transparent)), transparent)"
+    "--glass-shine": "inset 0 1px 0 light-dark(#ffffffcc, #ffffff14), 0 0 0 1px light-dark(#25252a0f, #00000066)"
   },
   __localTokenOwners: {
     "--glass-panel": "glass",
@@ -235,9 +233,7 @@ export const glassTheme = {
     "--glass-card": "glass",
     "--glass-blur": "glass",
     "--glass-edge": "glass",
-    "--glass-shine": "glass",
-    "--glass-page-top": "glass",
-    "--glass-canvas": "glass"
+    "--glass-shine": "glass"
   },
   __localTokenLineage: ["glass"],
   components: {
@@ -775,13 +771,6 @@ export const glassTheme = {
         "boxShadow": "var(--glass-shine), var(--shadow-high)",
         "backgroundColor": "var(--glass-overlay)"
       }
-    },
-    "overlay-scrim": {
-      "position:bottom": {
-        "backgroundColor": "transparent",
-        "backgroundImage": "linear-gradient(to top, color-mix(in srgb, #08080d 88%, transparent), color-mix(in srgb, #08080d 62%, transparent) 45%, transparent)",
-        "paddingTop": "var(--spacing-8)"
-      }
     }
   },
   __onDark: {
@@ -789,7 +778,7 @@ export const glassTheme = {
       "color-scheme": "dark",
       "--color-text-primary": "var(--color-on-dark)",
       "--color-icon-primary": "var(--color-on-dark)",
-      "--color-accent": "var(--brand-accent-dark, #7051ff)"
+      "--color-accent": "var(--brand-accent-dark, #6d4aff)"
     }
   },
   __onLight: {

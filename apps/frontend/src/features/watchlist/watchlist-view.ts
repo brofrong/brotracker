@@ -356,18 +356,19 @@ export function eventDisplay(
 				detail: null,
 				variant,
 			};
-		case "torrent-updated":
+		case "torrent-updated": {
+			const from = event.previousSize && formatBytes(event.previousSize);
+			const to = event.newSize && formatBytes(event.newSize);
 			return {
 				text:
-					event.previousSize && event.newSize
-						? t("event.torrent-updated-size", {
-								from: formatBytes(event.previousSize),
-								to: formatBytes(event.newSize),
-							})
+					// A few megabytes on a big pack round to the same number.
+					from && to && from !== to
+						? t("event.torrent-updated-size", { from, to })
 						: t("event.torrent-updated"),
 				detail: event.message,
 				variant,
 			};
+		}
 		default:
 			return { text: t(`event.${event.kind}`), detail: event.message, variant };
 	}

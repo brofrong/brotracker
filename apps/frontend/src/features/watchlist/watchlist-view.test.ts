@@ -515,6 +515,19 @@ describe("eventDisplay", () => {
 			eventDisplay({ ...plain, kind: "add-failed", message: "boom" }, keyT),
 		).toEqual({ text: "event.add-failed", detail: "boom", variant: "error" });
 	});
+
+	it("names the sizes of an update only when they read differently", () => {
+		const updated = (previousSize: number, newSize: number) =>
+			eventDisplay(
+				{ kind: "torrent-updated", message: null, previousSize, newSize },
+				keyT,
+			).text;
+		const GB = 1024 ** 3;
+		expect(updated(55.1 * GB, 55.1 * GB + 1024)).toBe("event.torrent-updated");
+		expect(updated(8.4 * GB, 11.2 * GB)).toContain(
+			"event.torrent-updated-size",
+		);
+	});
 });
 
 describe("calendarNote", () => {

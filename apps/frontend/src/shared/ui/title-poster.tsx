@@ -3,8 +3,6 @@
 import { AspectRatio } from "@astryxdesign/core/AspectRatio";
 import { Center } from "@astryxdesign/core/Center";
 import { Icon } from "@astryxdesign/core/Icon";
-import { VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
 import { Clapperboard, Tv } from "lucide-react";
 import { useState } from "react";
 
@@ -13,19 +11,10 @@ type TitlePosterProps = {
 	kind: "films" | "tv";
 	/** Empty when the name is written next to the poster. */
 	alt?: string;
-	/** Caption of the placeholder; leave out where there is no room for it. */
-	emptyLabel?: string;
-	imageClassName?: string;
 };
 
 /** 2:3 poster; a missing or broken image becomes a placeholder with the kind's icon. */
-export function TitlePoster({
-	poster,
-	kind,
-	alt = "",
-	emptyLabel,
-	imageClassName,
-}: TitlePosterProps) {
+export function TitlePoster({ poster, kind, alt = "" }: TitlePosterProps) {
 	const [brokenPoster, setBrokenPoster] = useState<string | null>(null);
 
 	return (
@@ -33,7 +22,6 @@ export function TitlePoster({
 			{poster && poster !== brokenPoster ? (
 				<img
 					alt={alt}
-					className={imageClassName}
 					decoding="async"
 					loading="lazy"
 					onError={() => setBrokenPoster(poster)}
@@ -41,18 +29,11 @@ export function TitlePoster({
 				/>
 			) : (
 				<Center height="100%" width="100%">
-					<VStack gap={2} hAlign="center">
-						<Icon
-							color="secondary"
-							icon={kind === "films" ? Clapperboard : Tv}
-							size={emptyLabel ? "lg" : "sm"}
-						/>
-						{emptyLabel ? (
-							<Text color="secondary" type="supporting">
-								{emptyLabel}
-							</Text>
-						) : null}
-					</VStack>
+					<Icon
+						color="secondary"
+						icon={kind === "films" ? Clapperboard : Tv}
+						size="sm"
+					/>
 				</Center>
 			)}
 		</AspectRatio>

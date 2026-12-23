@@ -73,10 +73,8 @@ function WatchDetails({
 	onChooseRelease,
 }: Props & { item: WatchlistItem }) {
 	const { t } = useTranslation("watchlist");
-	const canCheck =
-		item.watch === "waiting" ||
-		item.watch === "tracking" ||
-		item.watch === "paused";
+	const isFollowed = item.watch === "tracking" || item.watch === "paused";
+	const canCheck = isFollowed || item.watch === "waiting";
 	return (
 		<Layout
 			content={
@@ -95,6 +93,23 @@ function WatchDetails({
 			footer={
 				<LayoutFooter hasDivider>
 					<HStack gap={2} hAlign="end" wrap="wrap">
+						<Button
+							className="me-auto"
+							isDisabled={actions.isPending}
+							label={actions.removeLabel(item)}
+							onClick={() => actions.remove(item)}
+							variant="ghost"
+						/>
+						{isFollowed ? (
+							<Button
+								isDisabled={actions.isPending}
+								label={
+									item.watch === "tracking" ? t("menu.pause") : t("menu.resume")
+								}
+								onClick={() => actions.togglePause(item)}
+								variant="secondary"
+							/>
+						) : null}
 						<Button
 							label={t("details.open")}
 							onClick={() => actions.openTitle(item.titleId)}
