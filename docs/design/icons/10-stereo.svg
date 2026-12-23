@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Стерео">
+  <path fill="#F3EEE3" d="M0 0h512v512H0z"/>
+  <g transform="rotate(-10 256 256)">
+    <path fill="#15161A" d="M90 156h332a34 34 0 0 1 34 34v124a44 44 0 0 1-44 44h-76c-20 0-34-10-42-28l-14-32c-9-20-39-20-48 0l-14 32c-8 18-22 28-42 28h-76a44 44 0 0 1-44-44V190a34 34 0 0 1 34-34z"/>
+    <rect x="94" y="194" width="130" height="122" rx="20" fill="#FF3B30"/>
+    <rect x="288" y="194" width="130" height="122" rx="20" fill="#1FC8F0"/>
+  </g>
+</svg>

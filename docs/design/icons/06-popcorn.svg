@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Попкорн">
+  <path fill="#E8322A" d="M0 0h512v512H0z"/>
+  <g fill="#FFD978"><circle cx="168" cy="186" r="50"/><circle cx="344" cy="186" r="50"/><circle cx="256" cy="140" r="62"/></g>
+  <path fill="#FFEDB8" d="M206 178a50 50 0 0 1 100 0v40H206z"/>
+  <path fill="#fff" d="M126 204h260a18 18 0 0 1 18 21l-30 186a24 24 0 0 1-24 20H162a24 24 0 0 1-24-20l-30-186a18 18 0 0 1 18-21z"/>
+  <path fill="#E8322A" d="M222 204h68v92h44c14 0 20 16 11 26l-76 80c-7 8-19 8-26 0l-76-80c-9-10-3-26 11-26h44z"/>
+</svg>

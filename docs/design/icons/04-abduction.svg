@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Похищение">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#15103A"/><stop offset="1" stop-color="#2B1F6B"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5CF5B4"/><stop offset="1" stop-color="#5CF5B4" stop-opacity=".28"/></linearGradient>
+    <linearGradient id="dome" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h512v512H0z"/>
+  <path fill="url(#beam)" d="M186 220h140l74 214c-90 26-198 26-288 0z"/>
+  <path fill="url(#dome)" d="M168 176a88 88 0 0 1 176 0z"/>
+  <ellipse cx="256" cy="200" rx="184" ry="52" fill="#F4F2FF"/>
+  <path fill="#15103A" stroke="#15103A" stroke-width="28" stroke-linejoin="round" d="M218 302v96l84-48z"/>
+</svg>
