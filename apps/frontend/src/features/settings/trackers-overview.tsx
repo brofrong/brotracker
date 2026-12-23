@@ -1,78 +1,94 @@
 "use client";
 
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { StatusDot } from "@astryxdesign/core/StatusDot";
-import { Text } from "@astryxdesign/core/Text";
-import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Grid } from "@astryxdesign/core/Grid";
+import {
+	MetadataList,
+	MetadataListItem,
+} from "@astryxdesign/core/MetadataList";
+import { HStack } from "@astryxdesign/core/Stack";
+import { PlugZap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { ConnectionSummary } from "./connection-panel";
+import { RouterLinks } from "./settings-link";
+import { SettingsPage, SettingsPanel } from "./settings-page";
+import { useTrackerFailure } from "./tracker-diagnostics";
 import {
 	type TrackerEntry,
 	TRACKERS,
-	trackerSettingsApi,
 	type TrackerSettingsData,
 } from "./tracker-registry";
+import { useTrackerStatus } from "./use-provider-status";
 
-type TrackerStatus = "enabled" | "disabled" | "notConfigured";
-
-function trackerStatus(
-	tracker: TrackerEntry,
-	data: TrackerSettingsData | undefined,
-): TrackerStatus | null {
-	if (!data) {
-		return null;
-	}
-	if (tracker.credentials && !data.password) {
-		return "notConfigured";
-	}
-	return data.enabled ? "enabled" : "disabled";
+function TrackerFacts({
+	tracker,
+	data,
+}: {
+	tracker: TrackerEntry;
+	data: TrackerSettingsData;
+}) {
+	const { t } = useTranslation("settings");
+	return (
+		<MetadataList>
+			<MetadataListItem label={t("trackers.facts.login")}>
+				{tracker.credentials
+					? data.login || t("trackers.facts.loginNone")
+					: t("trackers.facts.loginNotNeeded")}
+			</MetadataListItem>
+			{/* The address may hold a password, so it is never shown here. */}
+			<MetadataListItem label={t("trackers.facts.proxy")}>
+				{t(
+					data.proxyUrl
+						? "trackers.facts.proxySet"
+						: "trackers.facts.proxyNone",
+				)}
+			</MetadataListItem>
+			{tracker.mirrors ? (
+				<MetadataListItem label={t("trackers.facts.mirror")}>
+					{data.autoHost || !data.host
+						? t("trackers.facts.mirrorAuto")
+						: new URL(data.host).host}
+				</MetadataListItem>
+			) : null}
+		</MetadataList>
+	);
 }
 
-function TrackerRow({ tracker }: { tracker: TrackerEntry }) {
-	const { t } = useTranslation("settings");
-	const navigate = useNavigate();
-	const settingsQuery = useQuery<TrackerSettingsData>(
-		trackerSettingsApi(tracker.id).queryOptions(),
-	);
-	const status = trackerStatus(tracker, settingsQuery.data);
-	const statusLabel = status ? t(`trackers.status.${status}`) : null;
+function TrackerCard({ tracker }: { tracker: TrackerEntry }) {
+	const { t } = useTranslation(["settings", "common"]);
+	const { data, status, connection } = useTrackerStatus(tracker);
+	const failure = useTrackerFailure(connection.check);
+	const canCheck =
+		data !== undefined && (!tracker.credentials || Boolean(data.password));
 
 	return (
-		<ListItem
-			label={t(`${tracker.id}.title`)}
+		<SettingsPanel
+			title={t(`${tracker.id}.title`)}
 			description={t(`${tracker.id}.description`)}
-			endContent={
-				<HStack gap={3} vAlign="center">
-					{status && statusLabel ? (
-						<HStack gap={2} vAlign="center">
-							<StatusDot
-								label={statusLabel}
-								variant={
-									status === "enabled"
-										? "success"
-										: status === "notConfigured"
-											? "warning"
-											: "neutral"
-								}
-							/>
-							<Text type="supporting">{statusLabel}</Text>
-						</HStack>
-					) : null}
-					<ChevronRight aria-hidden size={16} />
+			footer={
+				<HStack gap={2} wrap="wrap">
+					<Button
+						href={`/settings/trackers/${tracker.id}`}
+						label={t("trackers.setUp")}
+						variant="secondary"
+					/>
+					<Button
+						icon={<PlugZap size={16} />}
+						isDisabled={!canCheck || connection.isChecking}
+						isLoading={connection.isChecking}
+						label={t("test", { ns: "common" })}
+						onClick={connection.run}
+						variant="ghost"
+					/>
 				</HStack>
 			}
-			onClick={() =>
-				void navigate({
-					to: "/settings/trackers/$tracker",
-					params: { tracker: tracker.id },
-				})
-			}
-		/>
+		>
+			<ConnectionSummary status={status} check={connection.check} />
+			{failure ? <Banner status="error" title={failure} /> : null}
+			{data ? <TrackerFacts tracker={tracker} data={data} /> : null}
+		</SettingsPanel>
 	);
 }
 
@@ -80,18 +96,17 @@ export function TrackersOverview() {
 	const { t } = useTranslation("settings");
 
 	return (
-		<Card elevation="low" padding={5} width="100%">
-			<VStack gap={4} width="100%">
-				<VStack gap={1}>
-					<Heading level={2}>{t("trackers.title")}</Heading>
-					<Text type="supporting">{t("trackers.description")}</Text>
-				</VStack>
-				<List density="compact" hasDividers>
+		<SettingsPage
+			title={t("trackers.title")}
+			description={t("trackers.description")}
+		>
+			<RouterLinks>
+				<Grid columns={{ minWidth: 260, max: 3 }} gap={4}>
 					{TRACKERS.map((tracker) => (
-						<TrackerRow key={tracker.id} tracker={tracker} />
+						<TrackerCard key={tracker.id} tracker={tracker} />
 					))}
-				</List>
-			</VStack>
-		</Card>
+				</Grid>
+			</RouterLinks>
+		</SettingsPage>
 	);
 }

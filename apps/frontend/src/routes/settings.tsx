@@ -4,30 +4,20 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import z from "zod";
 
 import { SettingsLayout } from "#/features/settings/settings-layout";
+import { legacySectionPath } from "#/features/settings/settings-location";
 
 const settingsSearchSchema = z.object({
-	section: z
-		.enum(["account", "appearance", "rutracker", "kinozal", "rutor", "tmdb"])
-		.optional(),
+	section: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/settings")({
 	validateSearch: settingsSearchSchema,
 	// Old single-page links (`/settings?section=kinozal`) open the matching module.
 	beforeLoad: ({ search: { section } }) => {
-		if (!section) {
-			return;
+		const path = section ? legacySectionPath(section) : null;
+		if (path) {
+			throw redirect({ to: path });
 		}
-		if (section === "account" || section === "appearance") {
-			throw redirect({ to: "/settings/profile" });
-		}
-		if (section === "tmdb") {
-			throw redirect({ to: "/settings/metadata" });
-		}
-		throw redirect({
-			to: "/settings/trackers/$tracker",
-			params: { tracker: section },
-		});
 	},
 	component: SettingsLayoutRoute,
 });

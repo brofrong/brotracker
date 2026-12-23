@@ -136,7 +136,7 @@
 		"enabled": "Enabled",
 		"account": {
 			"title": "Account",
-			"description": "Current user info and sign out",
+			"description": "Who is signed in on this device",
 			"name": "Name",
 			"email": "Email",
 			"signOut": "Sign out",
@@ -147,18 +147,22 @@
 		},
 		"appearance": {
 			"title": "Appearance",
-			"description": "Interface theme: light, dark, or match the system",
+			"description": "Applies at once and is remembered in this browser",
 			"locale": {
 				"title": "Interface language",
 				"label": "Interface language",
 				"description": "Changes the app language and TMDB data language",
 				"ru": "Русский",
 				"en": "English"
+			},
+			"theme": {
+				"title": "Theme",
+				"description": "Light, dark, or the same as your system"
 			}
 		},
 		"rutracker": {
 			"title": "RuTracker",
-			"description": "Credentials and proxy for tracker search",
+			"description": "Needs an account on the tracker site",
 			"login": "Login",
 			"password": "Password",
 			"enabledDescription": "Include RuTracker in search and torrent lists",
@@ -166,7 +170,7 @@
 		},
 		"kinozal": {
 			"title": "Kinozal",
-			"description": "Credentials and proxy for Kinozal tracker search",
+			"description": "Needs an account on the tracker site",
 			"login": "Login",
 			"password": "Password",
 			"enabledDescription": "Include Kinozal in search and torrent lists",
@@ -180,19 +184,19 @@
 		},
 		"rutor": {
 			"title": "RuTor",
-			"description": "Public tracker, no account needed: only access, through a proxy if it is blocked",
+			"description": "Public tracker, no account needed",
 			"enabledDescription": "Include RuTor in search and torrent lists",
 			"loadFailed": "Failed to load RuTor settings"
 		},
 		"downloads": {
 			"title": "Downloads",
-			"description": "Download folder, save-path presets, and speed limits for the built-in engine",
+			"description": "Where files are saved and how fast they download",
 			"root": "Root folder",
 			"port": "BitTorrent port",
 			"loadFailed": "Failed to load download settings",
 			"presetsTitle": "Folder presets",
 			"presetName": "Name",
-			"presetPath": "Path (relative to the root folder)",
+			"presetPath": "Folder",
 			"subfolderTemplate": "Subfolder template",
 			"presetKind": "Kind",
 			"kindFilms": "Movies",
@@ -203,14 +207,29 @@
 			"limitDownload": "Download limit",
 			"limitUpload": "Upload limit",
 			"limitUnit": "MB/s",
-			"limitUnlimited": "Unlimited"
+			"limitUnlimited": "Unlimited",
+			"presetsDescription": "A new release goes to the first preset of a matching kind. You can pick another folder when adding it.",
+			"presetUntitled": "New preset",
+			"presetPathDescription": "Inside the root folder",
+			"subfolderDescription": "{title}: name, {year}: year. Empty: no subfolder.",
+			"example": "Example",
+			"sampleFilm": "Dune",
+			"sampleTv": "Dark",
+			"incomplete": "Fill in the name and folder of every preset",
+			"limitsTitle": "Speed",
+			"limitsDescription": "Overall limits for all torrents. An empty field removes the limit.",
+			"engineTitle": "Engine",
+			"engineDescription": "Set when the server starts, cannot be changed here"
 		},
 		"tmdb": {
-			"title": "TMDB",
-			"description": "API key and proxy for Title metadata and the Discover widget on Home",
+			"title": "TMDB access",
+			"description": "The API key from your themoviedb.org account settings",
 			"apiKeyLeaveBlank": "Leave blank to keep unchanged",
 			"loadFailed": "Failed to load TMDB settings",
-			"testSuccess": "Connected to TMDB successfully"
+			"pageDescription": "Where titles, descriptions, posters and the Home picks come from",
+			"apiKey": "API key",
+			"missingKey": "Enter the API key to save",
+			"aboutTitle": "Data source"
 		},
 		"diagnostics": {
 			"title": "Connection check",
@@ -232,30 +251,110 @@
 		"trackers": {
 			"title": "Trackers",
 			"description": "Where releases are searched. Enable the trackers you want and set up access to them.",
-			"status": {
-				"enabled": "Enabled",
-				"disabled": "Disabled",
-				"notConfigured": "Not configured"
-			},
 			"notFoundTitle": "Tracker not found",
 			"notFoundDescription": "There is no such tracker.",
-			"back": "All trackers"
+			"back": "All trackers",
+			"accessTitle": "Access",
+			"accessDescription": "Login and password for the tracker site. They are stored on your server.",
+			"accessDescriptionPublic": "Turn the tracker on to include it in search.",
+			"missingCredentials": "Fill in the login and password to save",
+			"setUp": "Set up",
+			"facts": {
+				"login": "Login",
+				"loginNone": "Not set",
+				"loginNotNeeded": "Not needed",
+				"proxy": "Proxy",
+				"proxySet": "Set",
+				"proxyNone": "None",
+				"mirror": "Mirror",
+				"mirrorAuto": "Fastest"
+			}
 		},
 		"sections": {
 			"profile": "Profile",
 			"trackers": "Trackers",
 			"downloads": "Downloads",
 			"watchlist": "Watchlist",
-			"metadata": "Metadata"
+			"metadata": "Metadata",
+			"appearance": "Appearance",
+			"workers": "Workers"
 		},
 		"watchlist": {
-			"interval": "Check every",
+			"interval": "Check interval, h",
 			"minResolution": "Minimum resolution",
 			"hdrOnly": "HDR only",
 			"requireVoice": "Require Russian voice-over",
-			"camripNote": "Screen recordings (CAMRip, TS, TC) are always skipped",
 			"hours": "{{count}} h",
-			"loadFailed": "Failed to load watchlist settings"
+			"loadFailed": "Failed to load watchlist settings",
+			"description": "How often to look for Watchlist releases and which ones qualify",
+			"scheduleTitle": "Schedule",
+			"scheduleDescription": "How often to check the trackers",
+			"rulesTitle": "Release quality",
+			"rulesDescription": "Releases that do not qualify are skipped",
+			"hdrOnlyDescription": "Skip releases without HDR",
+			"requireVoiceDescription": "Skip releases with only original audio or subtitles",
+			"summary": {
+				"title": "What we look for",
+				"interval": "A check every {{hours}}",
+				"resolution": "{{resolution}} or higher",
+				"hdrOnly": "HDR only",
+				"hdrAny": "HDR is optional",
+				"voiceRequired": "With Russian voice-over",
+				"voiceAny": "Any audio",
+				"camrip": "No screen recordings (CAMRip, TS, TC)"
+			}
+		},
+		"back": "Back: {{section}}",
+		"groups": {
+			"personal": "Personal",
+			"sources": "Sources",
+			"library": "Downloading",
+			"system": "System"
+		},
+		"sectionHints": {
+			"profile": "Account and sign out",
+			"appearance": "Theme and language",
+			"trackers": "Where to search for releases",
+			"metadata": "Descriptions and posters from TMDB",
+			"downloads": "Folders and speed",
+			"watchlist": "Which releases to wait for",
+			"workers": "Background tasks"
+		},
+		"form": {
+			"clean": "All changes are saved",
+			"dirty": "You have unsaved changes",
+			"saving": "Saving…",
+			"discard": "Discard changes"
+		},
+		"leave": {
+			"title": "Leave without saving?",
+			"description": "Changes in this section are not saved and will be lost.",
+			"confirm": "Leave without saving",
+			"stay": "Stay"
+		},
+		"connection": {
+			"title": "Connection",
+			"status": {
+				"checking": "Checking…",
+				"connected": "Connected",
+				"failed": "No connection",
+				"ready": "Set up, not checked",
+				"disabled": "Disabled",
+				"notConfigured": "Not configured",
+				"unknown": "Status unknown"
+			},
+			"checkedAt": "Checked at {{time}}",
+			"checkHint": "The check runs on the server and takes a few seconds.",
+			"savedOnly": "The check uses the saved settings. Save your changes first.",
+			"needsCredentials": "Save the login and password to run the check.",
+			"needsKey": "Save the API key to run the check.",
+			"notSaved": "The settings are not saved yet. Save them and check again."
+		},
+		"network": {
+			"title": "Network",
+			"description": "Needed only if the server cannot open the site directly.",
+			"proxy": "Proxy",
+			"proxyDescription": "An http://, https:// or socks5:// address. It can include a login and password."
 		}
 	},
 	"home": {

@@ -5,11 +5,7 @@ import { InputGroup, InputGroupText } from "@astryxdesign/core/InputGroup";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
-
-export type StatusMessage = {
-	status: "success" | "error";
-	text: string;
-} | null;
+import { useTranslation } from "react-i18next";
 
 export function SecretInput({
 	label,
@@ -55,4 +51,30 @@ export function SecretInput({
 			</InputGroupText>
 		</InputGroup>
 	);
+}
+
+export function ProxyInput({
+	value,
+	onChange,
+}: {
+	value: string;
+	onChange: (value: string) => void;
+}) {
+	const { t } = useTranslation(["settings", "common"]);
+	return (
+		<TextInput
+			label={t("network.proxy")}
+			value={value}
+			onChange={onChange}
+			isOptional
+			placeholder={t("proxyPlaceholder", { ns: "common" })}
+			description={t("network.proxyDescription")}
+			width="100%"
+		/>
+	);
+}
+
+/** An empty proxy field means "no proxy". */
+export function proxyToSave(proxyUrl: string): string | null {
+	return proxyUrl.trim() === "" ? null : proxyUrl.trim();
 }

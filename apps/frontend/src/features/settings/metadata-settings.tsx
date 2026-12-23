@@ -1,22 +1,27 @@
 "use client";
 
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Spinner } from "@astryxdesign/core/Spinner";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { TextInput } from "@astryxdesign/core/TextInput";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { trpc } from "#/shared/lib/trpc";
 import { TmdbAttribution } from "#/shared/ui/tmdb-attribution";
 
-import { SecretInput, type StatusMessage } from "./settings-shared";
+import { ConnectionPanel } from "./connection-panel";
+import { SaveBar } from "./save-bar";
+import {
+	SettingsGroup,
+	SettingsPage,
+	SettingsPanel,
+	SettingsPending,
+} from "./settings-page";
+import { ProxyInput, proxyToSave, SecretInput } from "./settings-shared";
+import { useTmdbStatus } from "./use-provider-status";
+import { useSettingsDraft } from "./use-settings-draft";
+
+function toDraft(data: { apiKey: string; proxyUrl: string | null }) {
+	return { apiKey: data.apiKey, proxyUrl: data.proxyUrl ?? "" };
+}
 
 export function MetadataSettings() {
 	const { t } = useTranslation(["settings", "common"]);
@@ -24,143 +29,103 @@ export function MetadataSettings() {
 	const settingsQuery = useQuery(
 		trpc.settings.providers.tmdb.get.queryOptions(),
 	);
-
-	const [apiKey, setApiKey] = useState("");
-	const [proxyUrl, setProxyUrl] = useState("");
-	const [message, setMessage] = useState<StatusMessage>(null);
-
-	useEffect(() => {
-		if (!settingsQuery.data) {
-			return;
-		}
-		setApiKey(settingsQuery.data.apiKey);
-		setProxyUrl(settingsQuery.data.proxyUrl ?? "");
-	}, [settingsQuery.data]);
+	const { status, connection } = useTmdbStatus();
+	const { draft, isDirty, update, reset } = useSettingsDraft(
+		settingsQuery.data,
+		toDraft,
+	);
 
 	const saveMutation = useMutation({
 		...trpc.settings.providers.tmdb.set.mutationOptions(),
 		onSuccess: async (data) => {
-			await queryClient.invalidateQueries({
-				queryKey: trpc.settings.providers.tmdb.get.queryKey(),
-			});
-			setApiKey(data.apiKey);
-			setProxyUrl(data.proxyUrl ?? "");
-			setMessage({ status: "success", text: t("saved", { ns: "common" }) });
-		},
-		onError: (error) => {
-			setMessage({
-				status: "error",
-				text: error.message || t("saveFailed", { ns: "common" }),
-			});
+			const queryKey = trpc.settings.providers.tmdb.get.queryKey();
+			queryClient.setQueryData(queryKey, data);
+			reset();
+			connection.clear();
+			await queryClient.invalidateQueries({ queryKey });
 		},
 	});
 
-	const testMutation = useMutation({
-		...trpc.settings.providers.tmdb.test.mutationOptions(),
-		onSuccess: () => {
-			setMessage({
-				status: "success",
-				text: t("tmdb.testSuccess"),
-			});
-		},
-		onError: (error) => {
-			setMessage({
-				status: "error",
-				text: error.message || t("testFailed", { ns: "common" }),
-			});
-		},
-	});
-
-	const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-		event.preventDefault();
-		setMessage(null);
-		saveMutation.mutate({
-			apiKey,
-			proxyUrl: proxyUrl.trim() === "" ? null : proxyUrl.trim(),
-		});
+	const page = {
+		title: t("sections.metadata"),
+		description: t("tmdb.pageDescription"),
 	};
 
-	if (settingsQuery.isLoading) {
-		return <Spinner label={t("loading", { ns: "common" })} />;
-	}
-
-	if (settingsQuery.isError) {
+	if (!draft || settingsQuery.isError) {
 		return (
-			<Banner
-				status="error"
-				title={t("tmdb.loadFailed")}
-				description={settingsQuery.error.message}
-			/>
+			<SettingsPage {...page}>
+				<SettingsPending
+					error={settingsQuery.error}
+					errorTitle={t("tmdb.loadFailed")}
+				/>
+			</SettingsPage>
 		);
 	}
 
-	const canTest = Boolean(settingsQuery.data?.isConfigured);
-	const isBusy = saveMutation.isPending || testMutation.isPending;
-	const canSave =
-		Boolean(apiKey.trim()) || Boolean(settingsQuery.data?.isConfigured);
+	const isConfigured = Boolean(settingsQuery.data?.isConfigured);
+
+	const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		saveMutation.mutate({
+			apiKey: draft.apiKey,
+			proxyUrl: proxyToSave(draft.proxyUrl),
+		});
+	};
 
 	return (
-		<form onSubmit={onSubmit}>
-			<Card elevation="low" padding={5} width="100%">
-				<VStack gap={4} width="100%">
-					<VStack gap={1}>
-						<Heading level={2}>{t("tmdb.title")}</Heading>
-						<Text type="supporting">{t("tmdb.description")}</Text>
-					</VStack>
-
-					<FormLayout>
-						<SecretInput
-							label={t("apiKey", { ns: "common" })}
-							value={apiKey}
-							onChange={setApiKey}
-							isRequired={!settingsQuery.data?.isConfigured}
-							revealLabel={t("showKey", { ns: "common" })}
-							hideLabel={t("hideKey", { ns: "common" })}
-							placeholder={
-								settingsQuery.data?.isConfigured
-									? t("tmdb.apiKeyLeaveBlank")
-									: undefined
-							}
+		<form className="h-full" onSubmit={onSubmit}>
+			<SettingsPage
+				{...page}
+				aside={
+					<>
+						<ConnectionPanel
+							status={status}
+							connection={connection}
+							canCheck={isConfigured}
+							cannotCheckReason={t("connection.needsKey")}
+							isBusy={saveMutation.isPending}
+							isDirty={isDirty}
 						/>
-						<TextInput
-							label={t("proxy", { ns: "common" })}
-							value={proxyUrl}
-							onChange={setProxyUrl}
-							isOptional
-							placeholder={t("proxyPlaceholder", { ns: "common" })}
-							description={t("proxyDescription", { ns: "common" })}
-							width="100%"
-						/>
-					</FormLayout>
-
-					{message ? (
-						<Banner status={message.status} title={message.text} />
-					) : null}
-
-					<TmdbAttribution />
-
-					<HStack gap={2} wrap="wrap">
-						<Button
-							label={t("save", { ns: "common" })}
-							type="submit"
-							variant="primary"
-							isLoading={saveMutation.isPending}
-							isDisabled={!canSave || isBusy}
-						/>
-						<Button
-							label={t("test", { ns: "common" })}
-							type="button"
-							variant="secondary"
-							isLoading={testMutation.isPending}
-							isDisabled={!canTest || isBusy}
-							onClick={() => {
-								setMessage(null);
-								testMutation.mutate();
-							}}
-						/>
-					</HStack>
-				</VStack>
-			</Card>
+						<SettingsPanel title={t("tmdb.aboutTitle")}>
+							<TmdbAttribution />
+						</SettingsPanel>
+					</>
+				}
+				footer={
+					<SaveBar
+						isDirty={isDirty}
+						canSave={Boolean(draft.apiKey.trim()) || isConfigured}
+						blockedReason={t("tmdb.missingKey")}
+						isBusy={connection.isChecking}
+						save={saveMutation}
+						onDiscard={reset}
+					/>
+				}
+			>
+				<SettingsGroup
+					title={t("tmdb.title")}
+					description={t("tmdb.description")}
+				>
+					<SecretInput
+						label={t("tmdb.apiKey")}
+						value={draft.apiKey}
+						onChange={(apiKey) => update({ apiKey })}
+						isRequired={!isConfigured}
+						revealLabel={t("showKey", { ns: "common" })}
+						hideLabel={t("hideKey", { ns: "common" })}
+						placeholder={isConfigured ? t("tmdb.apiKeyLeaveBlank") : undefined}
+					/>
+				</SettingsGroup>
+				<SettingsGroup
+					title={t("network.title")}
+					description={t("network.description")}
+				>
+					<ProxyInput
+						value={draft.proxyUrl}
+						onChange={(proxyUrl) => update({ proxyUrl })}
+					/>
+				</SettingsGroup>
+			</SettingsPage>
 		</form>
 	);
 }

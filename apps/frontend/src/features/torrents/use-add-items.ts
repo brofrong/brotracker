@@ -1,12 +1,12 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 
+import { renderSubfolder } from "#/shared/lib/subfolder-template";
 import { bytesToBase64 } from "#/shared/lib/torrent-file";
 import { trpc, trpcClient } from "#/shared/lib/trpc";
 import type { TitleCardData } from "#/shared/ui/title-card";
 
 import { quickSelect, type QuickSelectMode } from "./file-tree";
 import { guessTitleQuery } from "./guess-title-query";
-import { renderSubfolder } from "./subfolder-template";
 
 /** The backend refuses bigger `.torrent` files. */
 export const MAX_TORRENT_FILE_BYTES = 10 * 1024 * 1024;

@@ -136,7 +136,7 @@
 		"enabled": "Включено",
 		"account": {
 			"title": "Аккаунт",
-			"description": "Информация о текущем пользователе и выход из системы",
+			"description": "Кто вошёл в приложение на этом устройстве",
 			"name": "Имя",
 			"email": "Email",
 			"signOut": "Выйти",
@@ -146,29 +146,33 @@
 			"userNotFoundDescription": "Сессия активна, но данные пользователя недоступны"
 		},
 		"appearance": {
-			"title": "Оформление",
-			"description": "Тема интерфейса: светлая, тёмная или как в системе",
+			"title": "Внешний вид",
+			"description": "Меняется сразу и запоминается в этом браузере",
 			"locale": {
 				"title": "Язык интерфейса",
 				"label": "Язык интерфейса",
 				"description": "Меняет язык приложения и данных TMDB",
 				"ru": "Русский",
 				"en": "English"
+			},
+			"theme": {
+				"title": "Тема",
+				"description": "Светлая, тёмная или как в системе"
 			}
 		},
 		"rutracker": {
 			"title": "RuTracker",
-			"description": "Учётные данные и прокси для поиска на трекере",
-			"login": "Login",
-			"password": "Password",
+			"description": "Нужен аккаунт на сайте трекера",
+			"login": "Логин",
+			"password": "Пароль",
 			"enabledDescription": "Учитывать RuTracker в поиске и списках торрентов",
 			"loadFailed": "Не удалось загрузить настройки RuTracker"
 		},
 		"kinozal": {
 			"title": "Kinozal",
-			"description": "Учётные данные и прокси для поиска на Kinozal",
-			"login": "Login",
-			"password": "Password",
+			"description": "Нужен аккаунт на сайте трекера",
+			"login": "Логин",
+			"password": "Пароль",
 			"enabledDescription": "Учитывать Kinozal в поиске и списках торрентов",
 			"autoHost": "Автовыбор зеркала",
 			"autoHostDescription": "Проверять все зеркала Kinozal и использовать самое быстрое",
@@ -180,19 +184,19 @@
 		},
 		"rutor": {
 			"title": "RuTor",
-			"description": "Открытый трекер без регистрации: нужен только доступ, при блокировке — через прокси",
+			"description": "Открытый трекер, аккаунт не нужен",
 			"enabledDescription": "Учитывать RuTor в поиске и списках торрентов",
 			"loadFailed": "Не удалось загрузить настройки RuTor"
 		},
 		"downloads": {
 			"title": "Загрузки",
-			"description": "Папка загрузок, пресеты сохранения и ограничения скорости встроенного движка",
+			"description": "Куда сохранять файлы и с какой скоростью качать",
 			"root": "Корневая папка",
 			"port": "BitTorrent-порт",
 			"loadFailed": "Не удалось загрузить настройки загрузок",
 			"presetsTitle": "Пресеты папок",
 			"presetName": "Название",
-			"presetPath": "Путь (относительно корневой папки)",
+			"presetPath": "Папка",
 			"subfolderTemplate": "Шаблон подпапки",
 			"presetKind": "Тип",
 			"kindFilms": "Фильмы",
@@ -203,14 +207,29 @@
 			"limitDownload": "Лимит скачивания",
 			"limitUpload": "Лимит отдачи",
 			"limitUnit": "МБ/с",
-			"limitUnlimited": "Без лимита"
+			"limitUnlimited": "Без лимита",
+			"presetsDescription": "Новая раздача попадает в первый пресет подходящего типа. При добавлении папку можно сменить.",
+			"presetUntitled": "Новый пресет",
+			"presetPathDescription": "Внутри корневой папки",
+			"subfolderDescription": "{title}: название, {year}: год. Пусто: без подпапки.",
+			"example": "Пример",
+			"sampleFilm": "Дюна",
+			"sampleTv": "Тьма",
+			"incomplete": "Укажите название и папку у каждого пресета",
+			"limitsTitle": "Скорость",
+			"limitsDescription": "Общие лимиты для всех раздач. Пустое поле снимает лимит.",
+			"engineTitle": "Движок",
+			"engineDescription": "Задаётся при запуске сервера, здесь не меняется"
 		},
 		"tmdb": {
-			"title": "TMDB",
-			"description": "API key и прокси для метаданных Title и виджета Discover на главной",
+			"title": "Доступ к TMDB",
+			"description": "Ключ API из настроек аккаунта на themoviedb.org",
 			"apiKeyLeaveBlank": "Оставьте пустым, чтобы не менять",
 			"loadFailed": "Не удалось загрузить настройки TMDB",
-			"testSuccess": "Подключение к TMDB успешно"
+			"pageDescription": "Откуда берутся названия, описания, постеры и подборки на главной",
+			"apiKey": "Ключ API",
+			"missingKey": "Укажите ключ API, чтобы сохранить",
+			"aboutTitle": "Источник данных"
 		},
 		"diagnostics": {
 			"title": "Проверка подключения",
@@ -232,30 +251,110 @@
 		"trackers": {
 			"title": "Трекеры",
 			"description": "Откуда искать раздачи. Включите нужные трекеры и укажите доступ к ним.",
-			"status": {
-				"enabled": "Включён",
-				"disabled": "Выключен",
-				"notConfigured": "Не настроен"
-			},
 			"notFoundTitle": "Трекер не найден",
 			"notFoundDescription": "Такого трекера нет в списке.",
-			"back": "Все трекеры"
+			"back": "Все трекеры",
+			"accessTitle": "Доступ",
+			"accessDescription": "Логин и пароль от сайта трекера. Хранятся на вашем сервере.",
+			"accessDescriptionPublic": "Включите трекер, чтобы он участвовал в поиске.",
+			"missingCredentials": "Заполните логин и пароль, чтобы сохранить",
+			"setUp": "Настроить",
+			"facts": {
+				"login": "Логин",
+				"loginNone": "Не указан",
+				"loginNotNeeded": "Не нужен",
+				"proxy": "Прокси",
+				"proxySet": "Указан",
+				"proxyNone": "Без прокси",
+				"mirror": "Зеркало",
+				"mirrorAuto": "Самое быстрое"
+			}
 		},
 		"sections": {
 			"profile": "Профиль",
 			"trackers": "Трекеры",
 			"downloads": "Загрузки",
 			"watchlist": "Жду",
-			"metadata": "Метаданные"
+			"metadata": "Метаданные",
+			"appearance": "Внешний вид",
+			"workers": "Воркеры"
 		},
 		"watchlist": {
-			"interval": "Проверять каждые",
+			"interval": "Интервал проверки, ч",
 			"minResolution": "Минимальное разрешение",
 			"hdrOnly": "Только HDR",
 			"requireVoice": "Нужна русская озвучка",
-			"camripNote": "Экранки (CAMRip, TS, TC) отсекаются всегда",
 			"hours": "{{count}} ч",
-			"loadFailed": "Не удалось загрузить настройки «Жду»"
+			"loadFailed": "Не удалось загрузить настройки «Жду»",
+			"description": "Как часто искать раздачи для списка «Жду» и какие из них подходят",
+			"scheduleTitle": "Расписание",
+			"scheduleDescription": "Как часто проверять трекеры",
+			"rulesTitle": "Качество раздачи",
+			"rulesDescription": "Раздачи, которые не подходят, пропускаются",
+			"hdrOnlyDescription": "Пропускать раздачи без HDR",
+			"requireVoiceDescription": "Пропускать раздачи, где есть только оригинал или субтитры",
+			"summary": {
+				"title": "Что будем искать",
+				"interval": "Проверка каждые {{hours}}",
+				"resolution": "{{resolution}} и выше",
+				"hdrOnly": "Только HDR",
+				"hdrAny": "HDR не обязателен",
+				"voiceRequired": "С русской озвучкой",
+				"voiceAny": "Озвучка любая",
+				"camrip": "Без экранок (CAMRip, TS, TC)"
+			}
+		},
+		"back": "Назад: {{section}}",
+		"groups": {
+			"personal": "Личное",
+			"sources": "Источники",
+			"library": "Скачивание",
+			"system": "Система"
+		},
+		"sectionHints": {
+			"profile": "Аккаунт и выход",
+			"appearance": "Тема и язык",
+			"trackers": "Где искать раздачи",
+			"metadata": "Описания и постеры из TMDB",
+			"downloads": "Папки и скорость",
+			"watchlist": "Какие раздачи ждать",
+			"workers": "Фоновые задачи"
+		},
+		"form": {
+			"clean": "Все изменения сохранены",
+			"dirty": "Есть несохранённые изменения",
+			"saving": "Сохраняем…",
+			"discard": "Отменить изменения"
+		},
+		"leave": {
+			"title": "Уйти без сохранения?",
+			"description": "Изменения в этом разделе не сохранены и пропадут.",
+			"confirm": "Уйти без сохранения",
+			"stay": "Остаться"
+		},
+		"connection": {
+			"title": "Подключение",
+			"status": {
+				"checking": "Проверяем…",
+				"connected": "Подключён",
+				"failed": "Нет подключения",
+				"ready": "Настроен, не проверен",
+				"disabled": "Выключен",
+				"notConfigured": "Не настроен",
+				"unknown": "Состояние неизвестно"
+			},
+			"checkedAt": "Проверено в {{time}}",
+			"checkHint": "Проверка идёт с сервера и занимает несколько секунд.",
+			"savedOnly": "Проверка возьмёт сохранённые настройки. Сначала сохраните изменения.",
+			"needsCredentials": "Чтобы проверить, сохраните логин и пароль.",
+			"needsKey": "Чтобы проверить, сохраните ключ API.",
+			"notSaved": "Настройки ещё не сохранены. Сохраните их и проверьте снова."
+		},
+		"network": {
+			"title": "Сеть",
+			"description": "Нужна, только если сервер не открывает сайт напрямую.",
+			"proxy": "Прокси",
+			"proxyDescription": "Адрес http://, https:// или socks5://. Логин и пароль можно указать прямо в нём."
 		}
 	},
 	"home": {

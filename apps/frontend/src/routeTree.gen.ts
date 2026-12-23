@@ -19,6 +19,7 @@ import { Route as WatchlistRouteImport } from './routes/watchlist'
 import { Route as WorkersRouteImport } from './routes/workers'
 import { Route as PersonIdRouteImport } from './routes/person.$id'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
+import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as SettingsDownloadsRouteImport } from './routes/settings.downloads'
 import { Route as SettingsMetadataRouteImport } from './routes/settings.metadata'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
@@ -78,6 +79,11 @@ const PersonIdRoute = PersonIdRouteImport.update({
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsDownloadsRoute = SettingsDownloadsRouteImport.update({
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/watchlist': typeof WatchlistRoute
   '/workers': typeof WorkersRouteWithChildren
   '/person/$id': typeof PersonIdRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/downloads': typeof SettingsDownloadsRoute
   '/settings/metadata': typeof SettingsMetadataRoute
   '/settings/profile': typeof SettingsProfileRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/watchlist': typeof WatchlistRoute
   '/workers': typeof WorkersRouteWithChildren
   '/person/$id': typeof PersonIdRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/downloads': typeof SettingsDownloadsRoute
   '/settings/metadata': typeof SettingsMetadataRoute
   '/settings/profile': typeof SettingsProfileRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/watchlist': typeof WatchlistRoute
   '/workers': typeof WorkersRouteWithChildren
   '/person/$id': typeof PersonIdRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/downloads': typeof SettingsDownloadsRoute
   '/settings/metadata': typeof SettingsMetadataRoute
   '/settings/profile': typeof SettingsProfileRoute
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/workers'
     | '/person/$id'
+    | '/settings/appearance'
     | '/settings/downloads'
     | '/settings/metadata'
     | '/settings/profile'
@@ -229,6 +239,7 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/workers'
     | '/person/$id'
+    | '/settings/appearance'
     | '/settings/downloads'
     | '/settings/metadata'
     | '/settings/profile'
@@ -250,6 +261,7 @@ export interface FileRouteTypes {
     | '/watchlist'
     | '/workers'
     | '/person/$id'
+    | '/settings/appearance'
     | '/settings/downloads'
     | '/settings/metadata'
     | '/settings/profile'
@@ -349,6 +361,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/appearance': {
+      id: '/settings/appearance'
+      path: '/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof SettingsAppearanceRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/downloads': {
       id: '/settings/downloads'
       path: '/downloads'
@@ -436,6 +455,7 @@ const SettingsTrackersRouteWithChildren =
   SettingsTrackersRoute._addFileChildren(SettingsTrackersRouteChildren)
 
 interface SettingsRouteChildren {
+  SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsDownloadsRoute: typeof SettingsDownloadsRoute
   SettingsMetadataRoute: typeof SettingsMetadataRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
@@ -445,6 +465,7 @@ interface SettingsRouteChildren {
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsDownloadsRoute: SettingsDownloadsRoute,
   SettingsMetadataRoute: SettingsMetadataRoute,
   SettingsProfileRoute: SettingsProfileRoute,
