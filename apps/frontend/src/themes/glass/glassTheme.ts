@@ -58,6 +58,13 @@ const OVERLAY = {
 	backgroundColor: "var(--glass-overlay)",
 } as const;
 
+/** Control heights a finger can hit; the default ones are for a mouse. */
+const TOUCH_SIZES = {
+	"--size-element-sm": "36px",
+	"--size-element-md": "44px",
+	"--size-element-lg": "48px",
+} as const;
+
 export const colorModes = ["light", "dark"] as const;
 
 export const glassTheme = defineTheme({
@@ -105,6 +112,20 @@ export const glassTheme = defineTheme({
 	// the accent would turn white. It is fitted to dark surfaces, so it stays.
 	onDark: { tokens: { "--color-accent": accentDark } },
 	onLight: { tokens: { "--color-accent": accentLight } },
+
+	adaptations: {
+		rules: [
+			{ when: { pointer: "coarse" }, value: { tokens: TOUCH_SIZES } },
+			{
+				when: { width: { below: "md" } },
+				value: {
+					tokens: TOUCH_SIZES,
+					// A phone's GPU pays for the blur radius on every frame.
+					localTokens: { "--glass-blur": "blur(12px) saturate(1.4)" },
+				},
+			},
+		],
+	},
 
 	components: {
 		// The canvas is painted once on <body> (styles.css), so the login page and
@@ -164,7 +185,14 @@ export const glassTheme = defineTheme({
 			"variant:fullscreen": { borderWidth: "0" },
 		},
 		drawer: { base: OVERLAY },
-		"bottom-sheet": { base: OVERLAY },
+		// The sheet's scrolling body paints an opaque surface over the whole sheet,
+		// so a blur here would only cost frames while it slides and scrolls.
+		"bottom-sheet": {
+			base: {
+				borderColor: "var(--glass-edge)",
+				boxShadow: "var(--shadow-high)",
+			},
+		},
 		popover: { base: OVERLAY },
 		"hover-card": { base: OVERLAY },
 		"context-menu": { base: OVERLAY },

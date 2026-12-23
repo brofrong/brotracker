@@ -194,6 +194,7 @@ export function TrackerForm({ tracker }: { tracker: TrackerEntry }) {
 								labelSpacing="spread"
 							/>
 							<Selector
+								presentation="adaptive"
 								label={t("kinozal.host")}
 								options={KINOZAL_MIRRORS.map((mirror) => ({
 									value: mirror.url,

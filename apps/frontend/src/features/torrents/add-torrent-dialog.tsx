@@ -2,7 +2,7 @@
 
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { DialogHeader } from "@astryxdesign/core/Dialog";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { List, ListItem } from "@astryxdesign/core/List";
@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 
 import { formatBytes } from "#/shared/lib/format";
 import { queryClient, trpc, trpcClient } from "#/shared/lib/trpc";
+import { AdaptiveDialog } from "#/shared/ui/adaptive-dialog";
 
 import { magnetFromPaste } from "./add-entry";
 import { AddTorrentPreview } from "./add-torrent-preview";
@@ -45,6 +46,7 @@ const OWN_ENTER =
 	'button, a, textarea, input:not([type="checkbox"]), [role="combobox"], [role="listbox"], [role="option"], [role="treeitem"]';
 
 export function AddTorrentDialog({ open, initial, onOpenChange }: Props) {
+	const { t } = useTranslation("transfers");
 	const submitRef = useRef<(() => void) | null>(null);
 
 	const handleKeyDown = (event: KeyboardEvent) => {
@@ -62,7 +64,9 @@ export function AddTorrentDialog({ open, initial, onOpenChange }: Props) {
 	};
 
 	return (
-		<Dialog
+		<AdaptiveDialog
+			label={t("addDialog.title")}
+			sheetHeight="tall"
 			isOpen={open}
 			maxHeight="85dvh"
 			onKeyDown={handleKeyDown}
@@ -77,7 +81,7 @@ export function AddTorrentDialog({ open, initial, onOpenChange }: Props) {
 					submitRef={submitRef}
 				/>
 			) : null}
-		</Dialog>
+		</AdaptiveDialog>
 	);
 }
 

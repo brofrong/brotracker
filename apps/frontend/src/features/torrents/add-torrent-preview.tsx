@@ -130,6 +130,7 @@ export function AddTorrentPreview({
 			) : null}
 
 			<Selector
+				presentation="adaptive"
 				label={t("addDialog.preset")}
 				onChange={(presetId) => {
 					if (presetId) onChange({ presetId });

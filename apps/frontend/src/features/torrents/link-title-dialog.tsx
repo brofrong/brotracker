@@ -1,12 +1,13 @@
 "use client";
 
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { queryClient, trpc } from "#/shared/lib/trpc";
+import { AdaptiveDialog } from "#/shared/ui/adaptive-dialog";
 import type { TitleCardData } from "#/shared/ui/title-card";
 
 import { guessTitleQuery } from "./guess-title-query";
@@ -56,7 +57,9 @@ export function LinkTitleDialog({ target, onOpenChange }: Props) {
 	};
 
 	return (
-		<Dialog
+		<AdaptiveDialog
+			label={t("link.dialogTitle")}
+			sheetHeight="tall"
 			isOpen={target !== null}
 			maxHeight="80vh"
 			onOpenChange={onOpenChange}
@@ -83,6 +86,6 @@ export function LinkTitleDialog({ target, onOpenChange }: Props) {
 					}
 				/>
 			) : null}
-		</Dialog>
+		</AdaptiveDialog>
 	);
 }

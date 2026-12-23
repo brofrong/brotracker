@@ -1,11 +1,13 @@
 "use client";
 
+import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { IconButton } from "@astryxdesign/core/IconButton";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { Link } from "@astryxdesign/core/Link";
 import { List, ListItem } from "@astryxdesign/core/List";
 import {
@@ -25,7 +27,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLocale } from "#/shared/i18n/locale-provider";
@@ -67,19 +69,26 @@ type Props = {
 
 export function SidePanel({ hash, onClose, ...props }: Props) {
 	const { t } = useTranslation("transfers");
+	const { isMobile } = useAppShellMobile();
+	const shared = {
+		isOpen: hash !== null,
+		label: props.transfer?.name ?? t("panel.label"),
+		onOpenChange: (open: boolean) => {
+			if (!open) onClose();
+		},
+	};
+	const body =
+		hash !== null ? (
+			<PanelBody hash={hash} key={hash} onClose={onClose} {...props} />
+		) : null;
 
-	return (
-		<Drawer
-			isOpen={hash !== null}
-			label={props.transfer?.name ?? t("panel.label")}
-			onOpenChange={(open) => {
-				if (!open) onClose();
-			}}
-			width={WIDTH}
-		>
-			{hash !== null ? (
-				<PanelBody hash={hash} key={hash} onClose={onClose} {...props} />
-			) : null}
+	return isMobile ? (
+		<BottomSheet height="tall" {...shared}>
+			{body}
+		</BottomSheet>
+	) : (
+		<Drawer width={WIDTH} {...shared}>
+			{body}
 		</Drawer>
 	);
 }
@@ -137,11 +146,20 @@ function PanelBody({
 	onPlay,
 }: Omit<Props, "hash"> & { hash: string }) {
 	const { t } = useTranslation("transfers");
+	const { isMobile } = useAppShellMobile();
 	const [tab, setTab] = useState<PanelTab>("files");
 	const detail = useDetail(hash, transfer);
 	const data = detail.data;
 	const name = transfer?.name ?? data?.name ?? hash;
 	const savePath = data?.savePath ?? transfer?.savePath;
+	const actions = (
+		<TorrentActions
+			hash={hash}
+			onPauseAction={onPauseAction}
+			onRequestDelete={onRequestDelete}
+			transfer={transfer}
+		/>
+	);
 
 	return (
 		<Layout
@@ -174,16 +192,24 @@ function PanelBody({
 								{tab === "trackers" ? <TrackersTab hash={hash} /> : null}
 								{tab === "general" ? (
 									<GeneralTab
+										// A phone keeps them in the footer, on every tab.
+										actions={isMobile ? null : actions}
 										detail={data}
-										onPauseAction={onPauseAction}
-										onRequestDelete={onRequestDelete}
-										transfer={transfer}
 									/>
 								) : null}
 							</>
 						) : null}
 					</VStack>
 				</LayoutContent>
+			}
+			footer={
+				isMobile ? (
+					<LayoutFooter hasDivider>
+						<HStack gap={2} hAlign="between" width="100%">
+							{actions}
+						</HStack>
+					</LayoutFooter>
+				) : undefined
 			}
 			header={
 				<DrawerHeader
@@ -205,7 +231,12 @@ function PanelBody({
 						</>
 					}
 					title={
-						<Text type="inherit" wordBreak="break-all">
+						<Text
+							maxLines={isMobile ? 3 : 0}
+							type={isMobile ? "body" : "inherit"}
+							weight={isMobile ? "semibold" : undefined}
+							wordBreak="break-all"
+						>
 							{name}
 						</Text>
 					}
@@ -277,6 +308,34 @@ function FilesTab({
 	);
 }
 
+function TorrentActions({
+	hash,
+	transfer,
+	onPauseAction,
+	onRequestDelete,
+}: Pick<Props, "transfer" | "onPauseAction" | "onRequestDelete"> & {
+	hash: string;
+}) {
+	const { t } = useTranslation("transfers");
+	const paused = transfer ? isTransferPaused(transfer.stateKind) : false;
+
+	return (
+		<>
+			{transfer ? (
+				<Button
+					clickAction={() => onPauseAction(paused ? "resume" : "pause", [hash])}
+					label={paused ? t("resume") : t("pause")}
+				/>
+			) : null}
+			<Button
+				label={t("panel.delete")}
+				onClick={() => onRequestDelete([hash])}
+				variant="destructive"
+			/>
+		</>
+	);
+}
+
 type PeerRow = {
 	address: string;
 	client: string | null;
@@ -287,6 +346,7 @@ type PeerRow = {
 
 function PeersTab({ hash }: { hash: string }) {
 	const { t } = useTranslation("transfers");
+	const { isMobile } = useAppShellMobile();
 	// Mounted only while the tab is open, which is what stops the polling.
 	const peers = useQuery({
 		...trpc.engine.peers.queryOptions({ id: hash }),
@@ -297,6 +357,27 @@ function PeersTab({ hash }: { hash: string }) {
 	if (!peers.data) return <Spinner />;
 	if (peers.data.length === 0) {
 		return <EmptyState title={t("panel.noPeers")} />;
+	}
+
+	if (isMobile) {
+		return (
+			<List density="compact" hasDividers>
+				{peers.data.map((peer) => (
+					<ListItem
+						description={[peer.client, peer.connKind]
+							.filter(Boolean)
+							.join(" · ")}
+						endContent={
+							<Text hasTabularNumbers type="supporting">
+								{`↓ ${formatBytes(peer.downloadedBytes)} · ↑ ${formatBytes(peer.uploadedBytes)}`}
+							</Text>
+						}
+						key={peer.address}
+						label={peer.address}
+					/>
+				))}
+			</List>
+		);
 	}
 
 	const bytes = (value: number) => (
@@ -379,19 +460,15 @@ function TrackersTab({ hash }: { hash: string }) {
 
 function GeneralTab({
 	detail,
-	transfer,
-	onPauseAction,
-	onRequestDelete,
+	actions,
 }: {
 	detail: Detail;
-	transfer: LiveTransfer | undefined;
-	onPauseAction: Props["onPauseAction"];
-	onRequestDelete: Props["onRequestDelete"];
+	/** Pause and delete, shown next to the playlist button. */
+	actions: ReactNode;
 }) {
 	const { t } = useTranslation("transfers");
 	const { bcp47 } = useLocale();
 	const toast = useToast();
-	const paused = transfer ? isTransferPaused(transfer.stateKind) : false;
 
 	const copyHash = async () => {
 		try {
@@ -461,20 +538,8 @@ function GeneralTab({
 				) : null}
 			</MetadataList>
 			<HStack gap={2} wrap="wrap">
-				{transfer ? (
-					<Button
-						clickAction={() =>
-							onPauseAction(paused ? "resume" : "pause", [detail.id])
-						}
-						label={paused ? t("resume") : t("pause")}
-					/>
-				) : null}
 				<Button clickAction={downloadPlaylist} label={t("panel.playlist")} />
-				<Button
-					label={t("panel.delete")}
-					onClick={() => onRequestDelete([detail.id])}
-					variant="destructive"
-				/>
+				{actions}
 			</HStack>
 		</VStack>
 	);

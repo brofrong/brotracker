@@ -133,6 +133,8 @@
 		"torrents": "Торренты",
 		"stats": "Статистика",
 		"settings": "Настройки",
+		"more": "Ещё",
+		"back": "Назад",
 		"ariaLabel": "Навигация",
 		"brand": "Torrent Manager"
 	},
@@ -957,7 +959,7 @@
 		"addDialog": {
 			"title": "Добавить торрент",
 			"dropLabel": "Торрент-файлы",
-			"chooseFile": "Выбрать файл на компьютере…",
+			"chooseFile": "Выбрать файл…",
 			"or": "или",
 			"magnetLabel": "Magnet-ссылка или хеш",
 			"magnetPlaceholder": "magnet:?xt=urn:btih:…",
@@ -1035,6 +1037,27 @@
 		},
 		"card": {
 			"downloaded": "{{done}} из {{total}}"
+		},
+		"phone": {
+			"more": "Ещё действия",
+			"select": "Выбрать несколько",
+			"selectAll": "Все",
+			"stopSelecting": "Закончить выбор",
+			"filters": "Порядок и фильтры",
+			"filtersActive": "Порядок и фильтры, изменено: {{count}}",
+			"sortLabel": "Сначала показывать",
+			"sort": {
+				"added": "Новые",
+				"name": "По алфавиту",
+				"size": "Большие",
+				"speed": "Быстрые",
+				"progress": "Незавершённые"
+			},
+			"reset": "Сбросить",
+			"show_one": "Показать {{count}} торрент",
+			"show_few": "Показать {{count}} торрента",
+			"show_many": "Показать {{count}} торрентов",
+			"show_other": "Показать {{count}} торрента"
 		},
 		"columnPicker": "Колонки",
 		"panel": {

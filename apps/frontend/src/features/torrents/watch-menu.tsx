@@ -127,6 +127,7 @@ export function WatchMenu({ hash, name, onPlay }: Props) {
 				tooltip: isUnwatchable ? t("watch.noFiles") : undefined,
 			}}
 			isMenuOpen={isOpen}
+			presentation="adaptive"
 			items={
 				isLoading
 					? [{ id: "loading", label: t("watch.loading"), isDisabled: true }]

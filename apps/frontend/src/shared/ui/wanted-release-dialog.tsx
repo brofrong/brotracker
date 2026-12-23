@@ -1,12 +1,11 @@
 "use client";
 
-import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Button } from "@astryxdesign/core/Button";
 import {
 	CheckboxList,
 	CheckboxListItem,
 } from "@astryxdesign/core/CheckboxList";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { DialogHeader } from "@astryxdesign/core/Dialog";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
@@ -34,6 +33,7 @@ import {
 	type WantedPreset,
 	type WantedRelease,
 } from "#/shared/lib/wanted-release";
+import { AdaptiveDialog } from "#/shared/ui/adaptive-dialog";
 
 import { RuleTokens } from "./rule-tokens";
 
@@ -62,21 +62,22 @@ type Props = {
 
 /** "Which release to wait for": the general rules with the person's own on top. */
 export function WantedReleaseDialog({ isOpen, onOpenChange, ...form }: Props) {
-	const { isMobile } = useAppShellMobile();
+	const { t } = useTranslation("watchlist");
 	return (
-		<Dialog
+		<AdaptiveDialog
+			label={t("wanted.title")}
+			sheetHeight="tall"
 			isOpen={isOpen}
 			maxHeight="90dvh"
 			onOpenChange={onOpenChange}
 			purpose="form"
-			variant={isMobile ? "fullscreen" : "standard"}
 			width={600}
 		>
 			{/* Mounted only while open, so every opening starts from the saved rules. */}
 			{isOpen ? (
 				<WantedReleaseForm onClose={() => onOpenChange(false)} {...form} />
 			) : null}
-		</Dialog>
+		</AdaptiveDialog>
 	);
 }
 
@@ -140,6 +141,7 @@ function WantedReleaseForm({
 
 						<FormLayout>
 							<Selector
+								presentation="adaptive"
 								label={t("wanted.resolution")}
 								onChange={(value) =>
 									patch({ resolution: value as WantedForm["resolution"] })
@@ -152,6 +154,7 @@ function WantedReleaseForm({
 							/>
 							<Grid columns={{ minWidth: 220, max: 2 }} gap={4}>
 								<Selector
+									presentation="adaptive"
 									label={t("wanted.hdr")}
 									onChange={(value) =>
 										patch({ hdr: value as WantedForm["hdr"] })
@@ -174,6 +177,7 @@ function WantedReleaseForm({
 									value={form.hdr}
 								/>
 								<Selector
+									presentation="adaptive"
 									label={t("wanted.voice")}
 									onChange={(value) =>
 										patch({ voice: value as WantedForm["voice"] })

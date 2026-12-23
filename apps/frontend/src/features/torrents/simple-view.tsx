@@ -3,7 +3,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLocale } from "#/shared/i18n/locale-provider";
@@ -20,6 +20,8 @@ import {
 	maxEta,
 	type StatusBucket,
 } from "./torrent-filters";
+
+type CardProps = ComponentProps<typeof TorrentCard>;
 
 /** One column on a phone, two where both fit. */
 const COLUMNS = { minWidth: 340, max: 2 };
@@ -45,6 +47,7 @@ export function SimpleView({
 	onOpen,
 	onPlay,
 	onPauseAction,
+	phone,
 }: {
 	/** Already narrowed by search; the status chips filter it further. */
 	torrents: LiveTransfer[];
@@ -55,12 +58,24 @@ export function SimpleView({
 	onOpen: (hash: string) => void;
 	onPlay: (hash: string, fileIdx: number, name: string) => void;
 	onPauseAction: (action: PauseAction, ids: string[]) => Promise<void>;
+	/**
+	 * Set on a phone, where these cards stand in for the table too: they come
+	 * sorted, with a menu of row actions, or with checkboxes while selecting.
+	 */
+	phone?: {
+		/** Shown between the status chips and the cards. */
+		summary: ReactNode;
+		menuFor: (torrent: LiveTransfer) => CardProps["menuItems"];
+		/** null while nothing is being picked. */
+		selectedKeys: ReadonlySet<string> | null;
+		onToggleSelected: (hash: string) => void;
+	};
 }) {
 	const { t } = useTranslation("transfers");
 	const { bcp47 } = useLocale();
 
 	const counts = countBuckets(torrents);
-	const groups = groupForSimpleView(torrents);
+	const groups = groupForSimpleView(torrents, phone !== undefined);
 	const downloadingEta = maxEta(groups.downloading);
 
 	const grid = (items: LiveTransfer[]) => (
@@ -68,9 +83,18 @@ export function SimpleView({
 			{items.map((torrent) => (
 				<TorrentCard
 					key={torrent.id}
+					menuItems={phone?.menuFor(torrent)}
 					onOpen={onOpen}
 					onPauseAction={onPauseAction}
 					onPlay={onPlay}
+					selection={
+						phone?.selectedKeys
+							? {
+									isSelected: phone.selectedKeys.has(torrent.id),
+									onToggle: () => phone.onToggleSelected(torrent.id),
+								}
+							: undefined
+					}
 					title={cards?.[torrent.id]}
 					torrent={torrent}
 				/>
@@ -94,8 +118,10 @@ export function SimpleView({
 			<StatusChips
 				bucket={bucket}
 				counts={counts}
+				isScrollable={phone !== undefined}
 				onBucketChange={onBucketChange}
 			/>
+			{phone?.summary}
 
 			{bucket === "all" ? (
 				<>

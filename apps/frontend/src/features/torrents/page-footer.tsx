@@ -5,13 +5,10 @@ import { LayoutFooter } from "@astryxdesign/core/Layout";
 import { HStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
-import { useQuery } from "@tanstack/react-query";
-import type { TFunction } from "i18next";
 import {
 	ArrowDown,
 	ArrowUp,
 	Clapperboard,
-	HardDrive,
 	Pause,
 	Play,
 	Trash2,
@@ -20,31 +17,10 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { formatBytes, formatSpeed } from "#/shared/lib/format";
-import { trpc } from "#/shared/lib/trpc";
+import { formatSpeed } from "#/shared/lib/format";
 
 import type { PauseAction } from "./detailed-view";
-
-const GIB = 1024 ** 3;
-const DISK_FREE_WARNING_GIB = 500;
-const DISK_FREE_CRITICAL_GIB = 200;
-
-function diskFreeIconColor(freeBytes: number): "success" | "warning" | "error" {
-	if (freeBytes < DISK_FREE_CRITICAL_GIB * GIB) return "error";
-	if (freeBytes < DISK_FREE_WARNING_GIB * GIB) return "warning";
-	return "success";
-}
-
-function diskFreeTooltip(freeBytes: number, t: TFunction<"transfers">): string {
-	const amount = formatBytes(freeBytes);
-	if (freeBytes < DISK_FREE_CRITICAL_GIB * GIB) {
-		return t("disk.critical", { amount });
-	}
-	if (freeBytes < DISK_FREE_WARNING_GIB * GIB) {
-		return t("disk.warning", { amount });
-	}
-	return t("disk.ok", { amount });
-}
+import { DiskFree } from "./disk-free";
 
 export function PageFooter({
 	count,
@@ -74,12 +50,6 @@ export function PageFooter({
 }) {
 	const { t } = useTranslation("transfers");
 
-	const freeSpaceQuery = useQuery({
-		...trpc.engine.freeSpace.queryOptions(),
-		refetchInterval: 5000,
-	});
-	const freeSpaceOnDisk = freeSpaceQuery.data?.freeSpaceOnDisk ?? null;
-
 	const connectionStatus = isConnected
 		? "success"
 		: error
@@ -104,10 +74,6 @@ export function PageFooter({
 			: connectionStatus === "error"
 				? "error"
 				: "tertiary";
-
-	const diskUnknown = t("disk.unknown");
-	const freeSpaceTooltip =
-		freeSpaceOnDisk != null ? diskFreeTooltip(freeSpaceOnDisk, t) : diskUnknown;
 
 	const selectionBar = (
 		<HStack gap={2} vAlign="center" wrap="wrap">
@@ -190,30 +156,7 @@ export function PageFooter({
 		<LayoutFooter hasDivider padding={3}>
 			<HStack gap={4} hAlign="between" vAlign="center" wrap="wrap">
 				<HStack gap={3} vAlign="center" wrap="wrap">
-					{freeSpaceOnDisk != null ? (
-						<Tooltip content={freeSpaceTooltip} placement="above">
-							<HStack gap={1.5} vAlign="center">
-								<Icon
-									color={diskFreeIconColor(freeSpaceOnDisk)}
-									icon={HardDrive}
-									label={freeSpaceTooltip}
-									size="sm"
-								/>
-								<Text hasTabularNumbers type="supporting">
-									{formatBytes(freeSpaceOnDisk)}
-								</Text>
-							</HStack>
-						</Tooltip>
-					) : (
-						<Tooltip content={diskUnknown} placement="above">
-							<Icon
-								color="tertiary"
-								icon={HardDrive}
-								label={diskUnknown}
-								size="sm"
-							/>
-						</Tooltip>
-					)}
+					<DiskFree />
 					<HStack gap={1} vAlign="center">
 						<IconButton
 							clickAction={() => onPauseAction("pause", "all")}

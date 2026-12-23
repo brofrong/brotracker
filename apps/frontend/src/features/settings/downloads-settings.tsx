@@ -103,6 +103,7 @@ function PresetCard({
 						width="100%"
 					/>
 					<Selector
+						presentation="adaptive"
 						label={t("downloads.presetKind")}
 						onChange={(value) => onChange({ kind: value as PresetKind })}
 						options={kindOptions}

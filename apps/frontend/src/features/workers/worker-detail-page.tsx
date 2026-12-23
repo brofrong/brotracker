@@ -36,7 +36,14 @@ function WorkerOverview({ worker }: { worker: Worker }) {
 }
 
 /** Settings subpage: it fills whatever width the settings layout gives it. */
-export function WorkerDetailPage({ id }: { id: string }) {
+export function WorkerDetailPage({
+	id,
+	hasBackLink,
+}: {
+	id: string;
+	/** Off where the settings layout already has a back bar above the page. */
+	hasBackLink: boolean;
+}) {
 	const { t } = useTranslation("workers");
 	const navigate = useNavigate();
 	const workerQuery = useWorker(id);
@@ -44,14 +51,16 @@ export function WorkerDetailPage({ id }: { id: string }) {
 
 	return (
 		<VStack gap={4} width="100%">
-			<HStack>
-				<Button
-					icon={<ChevronLeft aria-hidden size={16} />}
-					label={t("detail.back")}
-					onClick={() => void navigate({ to: "/settings/workers" })}
-					variant="ghost"
-				/>
-			</HStack>
+			{hasBackLink ? (
+				<HStack>
+					<Button
+						icon={<ChevronLeft aria-hidden size={16} />}
+						label={t("detail.back")}
+						onClick={() => void navigate({ to: "/settings/workers" })}
+						variant="ghost"
+					/>
+				</HStack>
+			) : null}
 
 			{workerQuery.isLoading ? <Spinner label={t("detail.loading")} /> : null}
 

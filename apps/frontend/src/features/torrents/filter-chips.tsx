@@ -8,13 +8,14 @@ import type { StatusBucket } from "./torrent-filters";
 
 const STATUS_BUCKETS: readonly StatusBucket[] = ["all", ...TRANSFER_BUCKETS];
 
-/** A wrapping row of single-choice filter chips. */
+/** A row of single-choice filter chips. */
 export function FilterChips<T extends string>({
 	label,
 	options,
 	value,
 	resetValue,
 	onChange,
+	isScrollable = false,
 }: {
 	/** Accessible name of the group. */
 	label: string;
@@ -23,11 +24,22 @@ export function FilterChips<T extends string>({
 	/** The "everything" option. */
 	resetValue: T;
 	onChange: (value: T) => void;
+	/** One line that scrolls sideways instead of wrapping. */
+	isScrollable?: boolean;
 }) {
 	return (
-		<HStack aria-label={label} gap={2} role="group" wrap="wrap">
+		<HStack
+			aria-label={label}
+			// Room for the focus ring, which a scroll container would clip.
+			className={isScrollable ? "-m-1 p-1 scrollbar-none" : undefined}
+			gap={2}
+			isScrollable={isScrollable}
+			role="group"
+			wrap={isScrollable ? "nowrap" : "wrap"}
+		>
 			{options.map((option) => (
 				<ToggleButton
+					className="shrink-0"
 					isPressed={value === option.value}
 					key={option.value}
 					label={option.label}
@@ -47,15 +59,18 @@ export function StatusChips({
 	counts,
 	bucket,
 	onBucketChange,
+	isScrollable,
 }: {
 	counts: Record<StatusBucket, number>;
 	bucket: StatusBucket;
 	onBucketChange: (bucket: StatusBucket) => void;
+	isScrollable?: boolean;
 }) {
 	const { t } = useTranslation("transfers");
 
 	return (
 		<FilterChips
+			isScrollable={isScrollable}
 			label={t("filters.label")}
 			onChange={onBucketChange}
 			options={STATUS_BUCKETS.map((item) => ({

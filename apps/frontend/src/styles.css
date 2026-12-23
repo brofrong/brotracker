@@ -26,6 +26,32 @@ body {
 }
 
 /*
+ * The page and the phone's bottom bar share the screen: the shell takes what the
+ * bar leaves, and each screen edge's safe area is padded once, by whoever
+ * touches it.
+ */
+.app-frame {
+	padding-block-start: env(safe-area-inset-top, 0px);
+}
+.app-frame > .astryx-app-shell {
+	flex: 1;
+	height: auto;
+	min-height: 0;
+}
+.app-bottom-nav {
+	flex-shrink: 0;
+	padding-block-end: env(safe-area-inset-bottom, 0px);
+	background-color: var(--glass-panel);
+	-webkit-tap-highlight-color: transparent;
+	user-select: none;
+}
+@media (width < 48rem) {
+	.app-frame [role="main"] {
+		padding-block-end: 0;
+	}
+}
+
+/*
  * Glass turns opaque when the reader asks for it, or when the browser cannot
  * blur. A theme's adaptations have no such conditions, so the switch is here;
  * the values are still the theme's own opaque tokens.

@@ -1,8 +1,7 @@
 "use client";
 
-import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { DialogHeader } from "@astryxdesign/core/Dialog";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { Link } from "@astryxdesign/core/Link";
@@ -24,6 +23,7 @@ import { formatBytes } from "#/shared/lib/format";
 import { formatRelativeTime } from "#/shared/lib/relative-time";
 import { trpc } from "#/shared/lib/trpc";
 import { describeRules, type GeneralRules } from "#/shared/lib/wanted-release";
+import { AdaptiveDialog } from "#/shared/ui/adaptive-dialog";
 import { RuleTokens } from "#/shared/ui/rule-tokens";
 
 import type { WatchlistActions } from "./use-watchlist-actions";
@@ -48,19 +48,20 @@ type Props = {
 
 /** Everything known about one watch: rules, checks, what was turned down and the history. */
 export function WatchDetailsDialog({ item, ...rest }: Props) {
-	const { isMobile } = useAppShellMobile();
+	const { t } = useTranslation("watchlist");
 	return (
-		<Dialog
+		<AdaptiveDialog
+			label={item?.name ?? t("untitled")}
+			sheetHeight="tall"
 			isOpen={item !== null}
 			maxHeight="90dvh"
 			onOpenChange={(open) => {
 				if (!open) rest.onClose();
 			}}
-			variant={isMobile ? "fullscreen" : "standard"}
 			width={640}
 		>
 			{item ? <WatchDetails item={item} {...rest} /> : null}
-		</Dialog>
+		</AdaptiveDialog>
 	);
 }
 

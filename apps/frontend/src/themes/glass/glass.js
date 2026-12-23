@@ -736,13 +736,8 @@ export const glassTheme = {
     },
     "bottom-sheet": {
       "base": {
-        "WebkitBackdropFilter": "blur(24px) saturate(1.6)",
-        "backdropFilter": "var(--glass-blur)",
-        "borderWidth": "1px",
-        "borderStyle": "solid",
         "borderColor": "var(--glass-edge)",
-        "boxShadow": "var(--glass-shine), var(--shadow-high)",
-        "backgroundColor": "var(--glass-overlay)"
+        "boxShadow": "var(--shadow-high)"
       }
     },
     "popover": {
@@ -817,6 +812,35 @@ export const glassTheme = {
               "base": 16,
               "ratio": 1.2225
             }
+          }
+        }
+      },
+      {
+        "when": {
+          "pointer": "coarse"
+        },
+        "value": {
+          "tokens": {
+            "--size-element-sm": "36px",
+            "--size-element-md": "44px",
+            "--size-element-lg": "48px"
+          }
+        }
+      },
+      {
+        "when": {
+          "width": {
+            "below": "md"
+          }
+        },
+        "value": {
+          "tokens": {
+            "--size-element-sm": "36px",
+            "--size-element-md": "44px",
+            "--size-element-lg": "48px"
+          },
+          "localTokens": {
+            "--glass-blur": "blur(12px) saturate(1.4)"
           }
         }
       }
