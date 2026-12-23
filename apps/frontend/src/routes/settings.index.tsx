@@ -1,11 +1,9 @@
 "use client";
 
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+
+import { SettingsIndexPage } from "#/features/settings/settings-index-page";
 
 export const Route = createFileRoute("/settings/")({
-	beforeLoad: () => {
-		throw redirect({
-			to: "/settings/profile",
-		});
-	},
+	component: SettingsIndexPage,
 });

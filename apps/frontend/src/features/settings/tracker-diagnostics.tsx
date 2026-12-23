@@ -8,6 +8,8 @@ import type { AppRouter } from "@brotracker/backend/appRouter";
 import type { inferRouterOutputs } from "@trpc/server";
 import { useTranslation } from "react-i18next";
 
+import type { ConnectionCheck } from "./connection-status";
+
 export type TrackerDiagnosticsResult =
 	inferRouterOutputs<AppRouter>["settings"]["providers"]["rutracker"]["test"];
 
@@ -54,6 +56,22 @@ function useStepText() {
 	};
 
 	return { t, label, description, targets };
+}
+
+/** One line about why the last check failed, or `null` when it did not. */
+export function useTrackerFailure(
+	check: Pick<ConnectionCheck, "ok" | "error" | "diagnostics"> | null,
+): string | null {
+	const { t, label, description } = useStepText();
+	if (!check || check.ok) {
+		return null;
+	}
+	const step = check.diagnostics?.steps.find(
+		(candidate) => candidate.status === "failed",
+	);
+	return step
+		? `${label(step)}: ${description(step)}`
+		: (check.error ?? t("diagnostics.failed"));
 }
 
 export function TrackerDiagnostics({

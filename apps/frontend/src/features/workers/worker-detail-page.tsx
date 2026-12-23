@@ -23,7 +23,7 @@ function WorkerOverview({ worker }: { worker: Worker }) {
 		<Card elevation="low" padding={5} width="100%">
 			<VStack gap={4} width="100%">
 				<VStack gap={1} width="100%">
-					<Heading level={2}>{name}</Heading>
+					<Heading level={1}>{name}</Heading>
 					<Text type="supporting">{description}</Text>
 				</VStack>
 				<WorkerFacts worker={worker} />

@@ -1,64 +1,78 @@
 "use client";
 
-import { Center } from "@astryxdesign/core/Center";
+import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
-import { Section } from "@astryxdesign/core/Section";
+import {
+	Layout,
+	LayoutContent,
+	LayoutHeader,
+	LayoutPanel,
+} from "@astryxdesign/core/Layout";
 import { VStack } from "@astryxdesign/core/Stack";
-import { Tab, TabList } from "@astryxdesign/core/TabList";
-import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-const SECTIONS = [
-	{ id: "profile", to: "/settings/profile" },
-	{ id: "trackers", to: "/settings/trackers" },
-	{ id: "downloads", to: "/settings/downloads" },
-	{ id: "watchlist", to: "/settings/watchlist" },
-	{ id: "metadata", to: "/settings/metadata" },
-	{ id: "workers", to: "/settings/workers" },
-] as const;
+import { RouterLinks } from "./settings-link";
+import { backTarget, findSection } from "./settings-location";
+import { SettingsNav } from "./settings-nav";
+import { SETTINGS_SECTIONS } from "./settings-sections";
+import { useSettingsCompact } from "./use-settings-compact";
 
-type SectionId = (typeof SECTIONS)[number]["id"];
+/** Structural width of the list of sections. */
+const NAV_WIDTH = 264;
 
-function activeSection(pathname: string): SectionId {
-	return (
-		SECTIONS.find((section) => pathname.startsWith(section.to))?.id ?? "profile"
-	);
-}
-
+/**
+ * Full-width settings frame. Wide: list of sections | section. Narrow
+ * (`useSettingsCompact`): one of them at a time, with a back bar above a section.
+ */
 export function SettingsLayout({ children }: { children: ReactNode }) {
 	const { t } = useTranslation("settings");
-	const navigate = useNavigate();
+	const isCompact = useSettingsCompact();
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
 	});
+	const back = isCompact ? backTarget(SETTINGS_SECTIONS, pathname) : null;
+	const backTitle = back?.section
+		? t(`sections.${back.section.id}`)
+		: t("title");
 
 	return (
-		<Section padding={4} variant="transparent" height="100%">
-			<Center axis="horizontal" height="100%" width="100%">
-				<VStack gap={4} maxWidth={520} width="100%">
-					<Heading level={1}>{t("title")}</Heading>
-					<TabList
+		<Layout
+			height="fill"
+			start={
+				isCompact ? undefined : (
+					<LayoutPanel
 						hasDivider
-						value={activeSection(pathname)}
-						onChange={(value) => {
-							const section = SECTIONS.find((s) => s.id === value);
-							if (section) {
-								void navigate({ to: section.to });
-							}
-						}}
+						label={t("title")}
+						padding={4}
+						role="navigation"
+						width={NAV_WIDTH}
 					>
-						{SECTIONS.map((section) => (
-							<Tab
-								key={section.id}
-								value={section.id}
-								label={t(`sections.${section.id}`)}
+						<VStack gap={5} width="100%">
+							<Heading level={2}>{t("title")}</Heading>
+							<SettingsNav active={findSection(SETTINGS_SECTIONS, pathname)} />
+						</VStack>
+					</LayoutPanel>
+				)
+			}
+			header={
+				back ? (
+					<LayoutHeader hasDivider padding={2}>
+						<RouterLinks>
+							<Button
+								aria-label={t("back", { section: backTitle })}
+								href={back.to}
+								icon={<ChevronLeft size={16} />}
+								label={backTitle}
+								variant="ghost"
 							/>
-						))}
-					</TabList>
-					{children}
-				</VStack>
-			</Center>
-		</Section>
+						</RouterLinks>
+					</LayoutHeader>
+				) : undefined
+			}
+			content={<LayoutContent padding={0}>{children}</LayoutContent>}
+		/>
 	);
 }

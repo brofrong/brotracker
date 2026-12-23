@@ -1,5 +1,7 @@
 "use client";
 
+import { InternationalizationProvider } from "@astryxdesign/core/i18n";
+import ruRU from "@astryxdesign/core/locales/ru-RU.generated.js";
 import {
 	createContext,
 	type ReactNode,
@@ -97,7 +99,14 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 		<LocaleContext.Provider
 			value={{ locale, setLocale, bcp47: toBcp47(locale) }}
 		>
-			<I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+			<I18nextProvider i18n={i18n}>
+				<InternationalizationProvider
+					locale={toBcp47(locale)}
+					messages={{ "ru-RU": ruRU }}
+				>
+					{children}
+				</InternationalizationProvider>
+			</I18nextProvider>
 		</LocaleContext.Provider>
 	);
 }

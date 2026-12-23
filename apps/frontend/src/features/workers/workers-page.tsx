@@ -25,7 +25,7 @@ function WorkerCard({ worker }: { worker: Worker }) {
 		<Card elevation="low" height="100%" padding={5} width="100%">
 			<VStack gap={4} height="100%" width="100%">
 				<VStack gap={1} width="100%">
-					<Heading level={3}>{name}</Heading>
+					<Heading level={2}>{name}</Heading>
 					<Text type="supporting">{description}</Text>
 				</VStack>
 				<StackItem size="fill">
@@ -58,7 +58,7 @@ export function WorkersPage() {
 	return (
 		<VStack gap={4} width="100%">
 			<VStack gap={1} width="100%">
-				<Heading level={2}>{t("list.title")}</Heading>
+				<Heading level={1}>{t("list.title")}</Heading>
 				<Text type="supporting">{t("list.subtitle")}</Text>
 			</VStack>
 
