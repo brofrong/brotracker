@@ -70,7 +70,7 @@ function toUtcDay(date: Date): string {
 /**
  * Builds a full day range ending at `today` from all-time counter snapshots.
  * A day gets traffic values only when both it and the previous calendar day
- * have snapshots and the counters didn't decrease (qBittorrent resets
+ * have snapshots and the counters didn't decrease (the engine resets
  * all-time counters on reinstall, which would otherwise produce garbage).
  */
 export function buildTransferDays(

@@ -25,7 +25,7 @@ Watch pipeline: keep under `title/watch/` with its own entry — don’t scatter
 ```
 router / worker
   → feature core (via createX)
-    → adapters (db/*, qbittorrent, storage, tracker)
+    → adapters (db/*, engine, storage, tracker)
       → infra (http, env)
 ```
 
@@ -45,4 +45,3 @@ router / worker
 ## Naming
 
 - Prefer `<entity>.<role>.ts` (`title.repository.ts`, `torrent.router.ts`)
-- Folder `qbittorent` is legacy spelling — when renaming, use `qbittorrent` only

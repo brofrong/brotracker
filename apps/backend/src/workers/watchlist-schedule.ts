@@ -21,7 +21,7 @@ export function isWatchlistSearchDue(input: {
 }
 
 export type RunWatchlistTickDeps = {
-	/** Marks finished film downloads completed; throws when qB is unreachable. */
+	/** Marks finished film downloads completed; throws when the engine is unreachable. */
 	syncDownloads: () => Promise<unknown>;
 	onSyncError: (err: unknown) => void;
 	loadLastRun: () => Promise<{
@@ -37,7 +37,7 @@ export type WatchlistTickOutcome = "skipped-running" | "not-due" | "ran";
 
 /**
  * One scheduler tick: sync finished downloads, then start the search when it
- * is due. A failed sync (qB down) is reported and never blocks the search, so
+ * is due. A failed sync (engine down) is reported and never blocks the search, so
  * the scheduled run — and its WorkerRun trace — still happens.
  */
 export async function runWatchlistTickOnce(

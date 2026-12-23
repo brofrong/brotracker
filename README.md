@@ -1,6 +1,6 @@
 # BroTracker
 
-Self-hosted torrent search and download helper. Search RuTracker, cache results locally, fetch covers, and monitor downloads in qBittorrent — from one UI.
+Self-hosted torrent search and download helper. Search RuTracker, cache results locally, fetch covers, and download with the built-in torrent client — from one UI.
 
 > **Intended for personal / local use.** Sign-in is always required. Without `OIDC_CLIENT_ID`, the first visitor registers with email/password (then login-only). With OIDC configured, any OpenID Connect IdP is used instead — Authentik is documented as a local example in [docker/AUTHENTIK.md](docker/AUTHENTIK.md). Do not expose the app without TLS.
 
@@ -8,8 +8,8 @@ Self-hosted torrent search and download helper. Search RuTracker, cache results 
 
 - **Local-first search** — query cached torrents in Postgres (`pg_trgm`), fall back to live RuTracker when needed
 - **Cover images** — background fetch + MinIO/S3 storage
-- **qBittorrent** — live status over WebSocket subscriptions
-- **In-app settings** — RuTracker credentials, proxy, qBittorrent URL / API key
+- **Built-in torrent client** — [rqbit](https://github.com/ikatson/rqbit) runs inside the app, with live status over WebSocket subscriptions
+- **In-app settings** — RuTracker credentials, proxy, download folders, speed limits
 - **Cloudflare bypass** — [Byparr](https://github.com/thephaseless/byparr) (FlareSolverr-compatible) for RuTracker access
 
 ## Stack
@@ -37,7 +37,6 @@ docker/                  # Compose files for infra (+ full stack)
 
 - [Bun](https://bun.sh) `>= 1.5`
 - [Docker](https://docs.docker.com/get-docker/) (Postgres, MinIO, Byparr)
-- A [qBittorrent](https://www.qbittorrent.org/) instance with Web UI / API enabled (optional but needed for the Torrents page)
 
 ## Quick start (development)
 
@@ -81,7 +80,7 @@ bun run dev
 - Frontend: http://localhost:3100
 - Backend (tRPC): http://localhost:3101/trpc
 
-Open **Settings** in the UI and configure RuTracker + qBittorrent, then use **Test** before searching.
+Open **Settings** in the UI and configure RuTracker, then use **Test** before searching.
 
 Database migrations run automatically when the backend starts.
 
@@ -124,9 +123,9 @@ Compose uses demo credentials (`brotracker` / `minioadmin`). Change them before 
 | `RQBIT_LISTEN_PORT`  | `6881`                                                         | BitTorrent TCP+UDP port rqbit listens on; published in compose        |
 | `RQBIT_STATE_DIR`    | `/data/rqbit`                                                  | Where rqbit stores its session/resume state                           |
 
-RuTracker and qBittorrent credentials are stored in the database via the Settings UI, not via env. The Better Auth signing secret is auto-generated into `app_settings` on first boot. Example IdP setup (Authentik): [docker/AUTHENTIK.md](docker/AUTHENTIK.md).
+RuTracker credentials are stored in the database via the Settings UI, not via env. The Better Auth signing secret is auto-generated into `app_settings` on first boot. Example IdP setup (Authentik): [docker/AUTHENTIK.md](docker/AUTHENTIK.md).
 
-The bundled compose file (`docker/docker-compose.yml`) publishes `RQBIT_LISTEN_PORT` (default `6881`) on the host for both TCP and UDP, and mounts `${DOWNLOADS_HOST_DIR:-./downloads}` at `/downloads` plus a `rqbit-state` volume for the engine's resume state. If another torrent client (e.g. qBittorrent) is still using port 6881 on the same host during a migration, set `RQBIT_LISTEN_PORT` to a free port (for example `6882`) and forward that port on your router instead.
+The bundled compose file (`docker/docker-compose.yml`) publishes `RQBIT_LISTEN_PORT` (default `6881`) on the host for both TCP and UDP, and mounts `${DOWNLOADS_HOST_DIR:-./downloads}` at `/downloads` plus a `rqbit-state` volume for the engine's resume state. If another torrent client already uses port 6881 on the same host, set `RQBIT_LISTEN_PORT` to a free port (for example `6882`) and forward that port on your router instead.
 
 ### Frontend (`apps/frontend`)
 
@@ -204,7 +203,7 @@ bun run db:studio
 - Auth protects all tRPC procedures and WebSocket subscriptions; unauthenticated requests receive `UNAUTHORIZED`.
 - Without OIDC: local email/password with one-time bootstrap registration (first user only).
 - With OIDC: any OpenID Connect IdP — restrict who can sign in via that IdP’s policies. Local Authentik: [docker/AUTHENTIK.md](docker/AUTHENTIK.md).
-- Settings still store RuTracker / qBittorrent credentials in the database.
+- Settings still store RuTracker credentials in the database.
 - Never commit `.env`, `.env.local`, `docker/authentik.env`, or real OIDC client secrets.
 - Default Docker passwords are for local demos only.
 

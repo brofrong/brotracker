@@ -110,7 +110,7 @@ export function seriesPathFor(
 /**
  * Placement for a user-initiated add: the first preset matching `kind`, else the first preset
  * overall. Only for choosing where a new torrent lands; anything that decides what a folder
- * *means* (series detection, migration defaults) must use `findPresetForKind` instead.
+ * *means* (series detection) must use `findPresetForKind` instead.
  */
 export function presetForKind(
 	config: DownloadsConfig,
@@ -139,9 +139,9 @@ function sanitizeName(name: string): string {
 
 /**
  * Where a torrent's files land under `root`, given its output folder preset.
- * Single-file torrents go straight into the preset folder (matching qB's
- * default layout); multi-file torrents get a sanitized subfolder named after
- * the torrent. Throws if the resolved path would escape `root`.
+ * Single-file torrents go straight into the preset folder; multi-file torrents
+ * get a sanitized subfolder named after the torrent. Throws if the resolved
+ * path would escape `root`.
  */
 export function resolveOutputFolder(
 	root: string,

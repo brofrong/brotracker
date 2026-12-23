@@ -33,7 +33,7 @@ export function formatProgress(progress: number): string {
 	return `${pct.toFixed(1)}%`;
 }
 
-/** Formats a qBittorrent `added_on` unix timestamp (seconds). */
+/** Formats an `addedOn` unix timestamp (seconds). */
 export function formatAddedOn(unixSeconds: number, locale = "ru-RU"): string {
 	if (unixSeconds <= 0) return "—";
 	const date = new Date(unixSeconds * 1000);

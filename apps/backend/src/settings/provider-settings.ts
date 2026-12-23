@@ -10,7 +10,6 @@ import type { DownloadsConfig } from "./downloads-config";
 import {
 	loadDownloadsConfig,
 	loadKinozalConfig,
-	loadQbittorrentConfig,
 	loadRutorConfig,
 	loadRutrackerConfig,
 	loadTmdbConfig,
@@ -20,7 +19,6 @@ import {
 export {
 	loadDownloadsConfig,
 	loadKinozalConfig,
-	loadQbittorrentConfig,
 	loadRutorConfig,
 	loadRutrackerConfig,
 	loadTmdbConfig,

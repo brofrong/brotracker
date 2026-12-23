@@ -16,9 +16,6 @@ function memoryStore(
 		save: async (provider, config) => {
 			data[provider] = config;
 		},
-		delete: async (provider) => {
-			delete data[provider];
-		},
 	};
 }
 
@@ -234,39 +231,6 @@ describe("provider-config kinozal", () => {
 		await expect(providers.getRutracker()).resolves.toMatchObject({
 			enabled: true,
 		});
-	});
-});
-
-describe("provider-config qbittorrent", () => {
-	test("loadQbittorrent returns the stored, normalized config", async () => {
-		const store = memoryStore({
-			qbittorrent: {
-				url: "http://qb:8080/",
-				apiKey: "key",
-				filmsPath: "/films/",
-				seriesPath: "/series/",
-			},
-		});
-		const providers = createProviderConfig(store);
-
-		await expect(providers.loadQbittorrent()).resolves.toEqual({
-			url: "http://qb:8080",
-			apiKey: "key",
-			filmsPath: "/films",
-			seriesPath: "/series",
-		});
-	});
-
-	test("deleteQbittorrent removes the stored row", async () => {
-		const store = memoryStore({
-			qbittorrent: { url: "http://qb:8080", apiKey: "key" },
-		});
-		const providers = createProviderConfig(store);
-
-		await providers.deleteQbittorrent();
-
-		expect(store.data.qbittorrent).toBeUndefined();
-		await expect(providers.loadQbittorrent()).resolves.toBeNull();
 	});
 });
 

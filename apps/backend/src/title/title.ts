@@ -320,7 +320,7 @@ export function createTitleModule(deps: TitleDeps) {
 	/**
 	 * The Title's watch. `known` fills a watch's missing name/poster/year only
 	 * from a `ru-RU` request, the language rows created by «Жду» use.
-	 * qB is asked only when there is a watch to show progress for, or a series
+	 * The engine is asked only when there is a watch to show progress for, or a series
 	 * to auto-link.
 	 */
 	async function resolveWatchForTitle(
@@ -678,7 +678,7 @@ export function createTitleModule(deps: TitleDeps) {
 				const found = await findTopicInQbForTitle(input.id);
 				if (!found) {
 					throw new TitleWatchError(
-						"Нет раздачи сериала в qBittorrent для follow",
+						"Нет раздачи сериала в загрузках для follow",
 					);
 				}
 				topicUrl = found.topicUrl;
@@ -710,7 +710,7 @@ export function createTitleModule(deps: TitleDeps) {
 					return {
 						status: "failed",
 						checkedAt: deps.now(),
-						message: "Нет follow или раздачи в qBittorrent",
+						message: "Нет follow или раздачи в загрузках",
 					};
 				}
 				record = {
@@ -770,7 +770,7 @@ export function createTitleModule(deps: TitleDeps) {
 		/**
 		 * Map live qB hash → Title id. Priority: manual `qb:<hash>` link, then a
 		 * `topic:<id>` link recorded on add, then a TitleWatch for the same
-		 * qB hash or Topic.
+		 * torrent hash or Topic.
 		 */
 		async transferLinks(): Promise<{ links: Record<string, string> }> {
 			const [allLinks, topicTorrents, watches] = await Promise.all([

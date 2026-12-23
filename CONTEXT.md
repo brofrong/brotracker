@@ -1,6 +1,6 @@
 # BroTracker
 
-Self-hosted torrent search and download helper: search enabled torrent trackers (RuTracker, Kinozal), cache locally, resolve Title metadata, and watch downloads in qBittorrent.
+Self-hosted torrent search and download helper: search enabled torrent trackers (RuTracker, Kinozal), cache locally, resolve Title metadata, and download with the built-in torrent engine (rqbit).
 
 ## Language
 
@@ -12,7 +12,7 @@ _Avoid_: Search service, torrent search module (when meaning the orchestration l
 
 **Torrent** (cached row):
 A persisted tracker hit (topic, title text, size, seeds, quality signals) stored for local search and covers.
-_Avoid_: Download, transfer (those are qBittorrent runtime state)
+_Avoid_: Download, transfer (those are engine runtime state)
 
 **Topic**:
 A tracker-side torrent listing identified by topic URL / namespaced torrent id (`rutracker:…` / `kinozal:…`).
@@ -29,8 +29,8 @@ Either `films` or `tv`.
 _Avoid_: movie/series as type names in code
 
 **TitleWatch**:
-The user's follow/tracking link between a Title and a Topic / qBittorrent torrent. One TitleWatch per Title; the Topic is attached once a release is found (a watch may start without one).
-States: `waiting` (searching for a release that passes the rules), `downloading` (film release added to qBittorrent), `tracking` (series Topic re-checked nightly), `paused`, `completed`, `off` (switched off; kept so qB sync doesn't recreate it).
+The user's follow/tracking link between a Title and a Topic / engine torrent. One TitleWatch per Title; the Topic is attached once a release is found (a watch may start without one).
+States: `waiting` (searching for a release that passes the rules), `downloading` (film release added to the engine), `tracking` (series Topic re-checked nightly), `paused`, `completed`, `off` (switched off; kept so the engine sync doesn't recreate it).
 _Avoid_: Follow, subscription (except UI copy)
 
 **WatchTask**:
@@ -58,9 +58,9 @@ _Avoid_: Job run, cron execution (prefer WorkerRun)
 ### Downloads
 
 **Transfer**:
-Live qBittorrent download/session state (progress, speeds, pause).
-_Avoid_: Torrent (when meaning runtime qb state — use Transfer)
+Live torrent engine download/session state (progress, speeds, pause).
+_Avoid_: Torrent (when meaning runtime engine state — use Transfer)
 
 **Provider**:
-A configured external system: RuTracker, Kinozal, qBittorrent, TMDB (credentials, proxy, enabled flag where applicable).
+A configured external system: RuTracker, Kinozal, TMDB (credentials, proxy, enabled flag where applicable).
 _Avoid_: Integration, connector

@@ -1,5 +1,4 @@
 import type { PresetKind } from "../settings/downloads-config";
-import type { RqbitStats } from "./rqbit.types";
 import type { EngineStatus } from "./supervisor";
 
 export type EngineStateKind =
@@ -103,11 +102,10 @@ export type ManualAddInput = {
 
 export type AddTorrentInput = {
 	source: TorrentSource;
-	target: { presetKind: PresetKind } | { outputFolder: string }; // outputFolder is absolute, used by migration and watch replace
+	target: { presetKind: PresetKind } | { outputFolder: string }; // outputFolder is absolute, used by watch replace
 	topicId: string | null;
 	onlyFiles?: number[];
 	paused?: boolean;
-	addedAt?: Date;
 };
 
 export type TorrentFileDetail = {
@@ -170,12 +168,6 @@ export type Engine = {
 	pause(hashes: string[] | "all"): Promise<void>;
 	resume(hashes: string[] | "all"): Promise<void>;
 	remove(hashes: string[], opts: { deleteFiles: boolean }): Promise<void>;
-	torrentStats(hash: string): Promise<{
-		state: RqbitStats["state"];
-		progressBytes: number;
-		totalBytes: number;
-		finished: boolean;
-	} | null>;
 	getTransferStats(): Promise<TransferStats>;
 	getFreeSpace(dir?: string): Promise<number | null>;
 	getLimits(): Promise<SpeedLimits>;

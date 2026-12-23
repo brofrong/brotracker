@@ -1,7 +1,7 @@
 import { bigint, index, pgTable, timestamp } from "drizzle-orm/pg-core";
 
 /**
- * Instantaneous qBittorrent transfer speeds (B/s), sampled on the home page
+ * Instantaneous torrent engine transfer speeds (B/s), sampled on the home page
  * polling interval plus an hourly scheduler tick. Feeds per-day average
  * speed stats.
  */

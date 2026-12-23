@@ -16,7 +16,7 @@ export type EnqueueNightlyWatchTasksDeps = {
 };
 
 /**
- * After a qB sync, creates pending WatchTask rows for every `watch=tracking`
+ * After an engine sync, creates pending WatchTask rows for every `watch=tracking`
  * title. Skips topics that already have a pending task so a slow night
  * (or repeated ticks) never stacks duplicate pending work for the same topic.
  */

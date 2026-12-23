@@ -122,7 +122,7 @@ async function upsertDailySpeedStats(
 		});
 }
 
-/** Logs one instantaneous speed reading; skipped when qB reports no speeds. */
+/** Logs one instantaneous speed reading; skipped when the engine reports no speeds. */
 export async function recordSpeedSample(
 	stats: TransferStats,
 	now = new Date(),

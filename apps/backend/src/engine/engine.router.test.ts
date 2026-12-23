@@ -35,7 +35,6 @@ function fakeEngine(overrides: Partial<Engine> = {}): Engine {
 		pause: () => notImplemented("pause"),
 		resume: () => notImplemented("resume"),
 		remove: () => notImplemented("remove"),
-		torrentStats: () => notImplemented("torrentStats"),
 		getTransferStats: () => notImplemented("getTransferStats"),
 		getFreeSpace: () => notImplemented("getFreeSpace"),
 		getLimits: () => notImplemented("getLimits"),

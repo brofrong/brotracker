@@ -53,8 +53,8 @@ export function groupByStage<T extends StageInput>(
 }
 
 /**
- * The page polls while anything is downloading in qB. A downloading film whose
- * torrent is gone from qB has no transfer to watch, so it doesn't keep polling.
+ * The page polls while anything is downloading. A downloading film whose
+ * torrent is gone from the engine has no transfer to watch, so it doesn't keep polling.
  */
 export function hasActiveDownload(items: StageInput[]): boolean {
 	return items.some(
@@ -67,7 +67,7 @@ export type WaitingStatus =
 	| { kind: "error"; message: string }
 	| { kind: "unchecked" };
 
-/** Status line of a waiting row; a failed qB add clears the outcome, so the error shows instead. */
+/** Status line of a waiting row; a failed add clears the outcome, so the error shows instead. */
 export function waitingStatus(
 	item: Pick<
 		WatchlistItem,

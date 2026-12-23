@@ -256,58 +256,6 @@
 			"camripNote": "Экранки (CAMRip, TS, TC) отсекаются всегда",
 			"hours": "{{count}} ч",
 			"loadFailed": "Не удалось загрузить настройки «Жду»"
-		},
-		"qbMigration": {
-			"title": "Перенос из qBittorrent",
-			"scanFailedTitle": "Не удалось получить данные qBittorrent",
-			"foundCount_one": "Найден {{count}} торрент в qBittorrent",
-			"foundCount_few": "Найдено {{count}} торрента в qBittorrent",
-			"foundCount_many": "Найдено {{count}} торрентов в qBittorrent",
-			"foundCount_other": "Найдено {{count}} торрента в qBittorrent",
-			"mappingsTitle": "Путь в qBittorrent → Папка в brotracker",
-			"mappingFrom": "Путь в qBittorrent",
-			"mappingTo": "Папка в brotracker",
-			"addMapping": "＋ Добавить сопоставление",
-			"removeMapping": "Удалить сопоставление",
-			"columns": {
-				"name": "Название",
-				"path": "Путь",
-				"status": "Статус",
-				"actions": "Действия"
-			},
-			"itemStatus": {
-				"ready": "Готов к переносу",
-				"no_mapping": "нет сопоставления пути",
-				"already_in_engine": "уже перенесён"
-			},
-			"migrateButton": "Перенести ({{count}})",
-			"migrateFailed": "Не удалось начать перенос",
-			"progressTitle": "Перенос торрентов",
-			"progressStatus": {
-				"checking": "Проверка данных…",
-				"done": "Готово",
-				"partial": "Найдено {{percent}} %",
-				"missing": "Данные не найдены",
-				"failed": "Ошибка: {{error}}",
-				"skipped": "Пропущено"
-			},
-			"resume": "Запустить",
-			"resumeFailed": "Не удалось запустить",
-			"remove": "Убрать",
-			"removeFailed": "Не удалось убрать",
-			"removeFromQb": "Удалить из qBittorrent (файлы останутся)",
-			"removeFromQbFailed": "Не удалось удалить из qBittorrent",
-			"removeFromQbDialog": {
-				"title": "Удалить из qBittorrent?",
-				"description_one": "{{count}} торрент будет удалён из qBittorrent. Файлы на диске останутся.",
-				"description_few": "{{count}} торрента будут удалены из qBittorrent. Файлы на диске останутся.",
-				"description_many": "{{count}} торрентов будут удалены из qBittorrent. Файлы на диске останутся.",
-				"description_other": "{{count}} торрента будут удалены из qBittorrent. Файлы на диске останутся.",
-				"action": "Удалить",
-				"cancel": "Отмена"
-			},
-			"finish": "Завершить перенос",
-			"finishFailed": "Не удалось завершить перенос"
 		}
 	},
 	"home": {

@@ -1,7 +1,7 @@
 import { bigint, date, pgTable, timestamp } from "drizzle-orm/pg-core";
 
 /**
- * Daily snapshot of qBittorrent all-time transfer counters.
+ * Daily snapshot of torrent engine all-time transfer counters.
  * One row per UTC day; per-day traffic is derived as a diff between days.
  */
 export const transferSnapshots = pgTable("transfer_daily_snapshots", {

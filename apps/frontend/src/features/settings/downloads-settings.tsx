@@ -21,7 +21,6 @@ import { useTranslation } from "react-i18next";
 import { bpsToMb, mbToBpsPreserving } from "#/shared/lib/speed-limit";
 import { trpc } from "#/shared/lib/trpc";
 
-import { QbMigrationWizard } from "./qb-migration-wizard";
 import type { StatusMessage } from "./settings-shared";
 
 type PresetKind = "films" | "tv" | "other";
@@ -257,7 +256,6 @@ export function DownloadsSettings() {
 					</HStack>
 				</VStack>
 			</Card>
-			<QbMigrationWizard />
 		</VStack>
 	);
 }

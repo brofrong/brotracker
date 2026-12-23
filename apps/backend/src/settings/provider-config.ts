@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import type {
 	KinozalProviderConfig,
-	QbittorrentProviderConfig,
 	RutorProviderConfig,
 	RutrackerProviderConfig,
 	TmdbProviderConfig,
@@ -18,7 +17,6 @@ import { proxyUrlSchema, rutrackerConfigSchema } from "./rutracker-config";
 export const RUTRACKER_PROVIDER = "rutracker";
 export const KINOZAL_PROVIDER = "kinozal";
 export const RUTOR_PROVIDER = "rutor";
-export const QBITTORRENT_PROVIDER = "qbittorrent";
 export const TMDB_PROVIDER = "tmdb";
 export const DOWNLOADS_PROVIDER = "downloads";
 
@@ -32,7 +30,6 @@ export class MissingSecretError extends Error {
 export type ProviderStore = {
 	load: (provider: string) => Promise<unknown | null>;
 	save: (provider: string, config: unknown) => Promise<void>;
-	delete: (provider: string) => Promise<void>;
 };
 
 export type RutrackerPublic = {
@@ -96,13 +93,6 @@ const rutorConfigSchema = z.object({
 	enabled: z.boolean(),
 });
 
-const qbittorrentStoredSchema = z.object({
-	url: z.string(),
-	apiKey: z.string(),
-	filmsPath: z.string().optional().default(""),
-	seriesPath: z.string().optional().default(""),
-});
-
 const tmdbStoredSchema = z.object({
 	apiKey: z.string(),
 	proxyUrl: z.string().nullable().optional(),
@@ -112,10 +102,6 @@ const tmdbConfigSchema = z.object({
 	apiKey: z.string().min(1, "API key is required"),
 	proxyUrl: proxyUrlSchema,
 });
-
-function normalizePath(value: string): string {
-	return value.replace(/\/+$/, "");
-}
 
 function toRutrackerPublic(
 	config: RutrackerProviderConfig | null,
@@ -212,22 +198,6 @@ function parseRutor(raw: unknown): RutorProviderConfig | null {
 	};
 }
 
-function parseQbittorrent(raw: unknown): QbittorrentProviderConfig | null {
-	const parsed = qbittorrentStoredSchema.safeParse(raw);
-	if (!parsed.success) {
-		return null;
-	}
-	if (!parsed.data.url || !parsed.data.apiKey) {
-		return null;
-	}
-	return {
-		url: normalizePath(parsed.data.url),
-		apiKey: parsed.data.apiKey,
-		filmsPath: normalizePath(parsed.data.filmsPath),
-		seriesPath: normalizePath(parsed.data.seriesPath),
-	};
-}
-
 function parseTmdb(raw: unknown): TmdbProviderConfig | null {
 	const parsed = tmdbStoredSchema.safeParse(raw);
 	if (!parsed.success || !parsed.data.apiKey) {
@@ -247,10 +217,6 @@ function parseDownloads(raw: unknown): DownloadsConfig {
 export function createProviderConfig(store: ProviderStore) {
 	async function loadRutracker(): Promise<RutrackerProviderConfig | null> {
 		return parseRutracker(await store.load(RUTRACKER_PROVIDER));
-	}
-
-	async function loadQbittorrent(): Promise<QbittorrentProviderConfig | null> {
-		return parseQbittorrent(await store.load(QBITTORRENT_PROVIDER));
 	}
 
 	async function loadKinozal(): Promise<KinozalProviderConfig | null> {
@@ -278,7 +244,6 @@ export function createProviderConfig(store: ProviderStore) {
 		loadRutracker,
 		loadKinozal,
 		loadRutor,
-		loadQbittorrent,
 		loadTmdb,
 		loadDownloads,
 
@@ -455,11 +420,6 @@ export function createProviderConfig(store: ProviderStore) {
 			const config = downloadsConfigSchema.parse(input);
 			await store.save(DOWNLOADS_PROVIDER, config);
 			return config;
-		},
-
-		/** Called once the qB -> engine migration wizard finishes; qB is no longer used after this. */
-		deleteQbittorrent: async (): Promise<void> => {
-			await store.delete(QBITTORRENT_PROVIDER);
 		},
 	};
 }

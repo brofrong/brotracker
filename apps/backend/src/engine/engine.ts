@@ -188,7 +188,6 @@ export function createEngine(deps: EngineDeps): Engine {
 			topicId: string | null;
 			onlyFiles?: number[];
 			paused?: boolean;
-			addedAt?: Date;
 		},
 	): Promise<{ infoHash: string }> {
 		inFlightAddHashes.add(hash);
@@ -204,7 +203,6 @@ export function createEngine(deps: EngineDeps): Engine {
 			await deps.repo.upsertMeta(hash, {
 				topicId,
 				folderPresetId: resolvedFolderPresetId,
-				...(request.addedAt ? { addedAt: request.addedAt } : {}),
 			});
 
 			try {
@@ -231,7 +229,7 @@ export function createEngine(deps: EngineDeps): Engine {
 			if (request.paused) {
 				// Caveat: rqbit's initial hash check stays frozen while the torrent is paused (it
 				// sits in `initializing` until resumed), so never pause right after add and then
-				// wait for the check to finish; the qB migration adds unpaused for this reason.
+				// wait for the check to finish.
 				// The torrent is now added to rqbit with a correct meta row; a pause failure here
 				// must not undo either of those, so it's outside the add's try/catch above.
 				await deps.client.pause(hash);
@@ -323,7 +321,6 @@ export function createEngine(deps: EngineDeps): Engine {
 				topicId: input.topicId,
 				onlyFiles: input.onlyFiles,
 				paused: input.paused,
-				addedAt: input.addedAt,
 			});
 		},
 
@@ -423,22 +420,6 @@ export function createEngine(deps: EngineDeps): Engine {
 				}
 			}
 			await deps.repo.deleteMeta(hashes);
-		},
-
-		async torrentStats(hash) {
-			ensureReady();
-			const target = hash.toLowerCase();
-			const list = await deps.client.listTorrents();
-			const details = list.find((t) => t.info_hash.toLowerCase() === target);
-			if (!details?.stats) {
-				return null;
-			}
-			return {
-				state: details.stats.state,
-				progressBytes: details.stats.progress_bytes,
-				totalBytes: details.stats.total_bytes,
-				finished: details.stats.finished,
-			};
 		},
 
 		async getTransferStats(): Promise<TransferStats> {

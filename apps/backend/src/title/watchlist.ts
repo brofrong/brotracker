@@ -247,7 +247,7 @@ export function createWatchlist(deps: WatchlistDeps) {
 			return viewOf(record);
 		},
 
-		/** A series watch with a topic is switched off (qB sync would recreate it); anything else is deleted. */
+		/** A series watch with a topic is switched off (the engine sync would recreate it); anything else is deleted. */
 		async remove(input: { id: string }): Promise<void> {
 			const record = await deps.loadWatchById(input.id);
 			if (!record) return;
@@ -263,12 +263,12 @@ export function createWatchlist(deps: WatchlistDeps) {
 		},
 
 		async list(): Promise<WatchlistItem[]> {
-			const [records, qb] = await Promise.all([
+			const [records, torrents] = await Promise.all([
 				deps.listWatchlistRecords(),
 				loadEngine(),
 			]);
 			const listed = await backfillNames(records.filter(isListed));
-			return listed.map((record) => toItem(record, qb));
+			return listed.map((record) => toItem(record, torrents));
 		},
 
 		/** Pause/resume this row (not "the Title's watch": a Title may have several rows). */
