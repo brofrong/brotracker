@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Сид">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0F4A38"/><stop offset="1" stop-color="#06231B"/></linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#A6FF7A"/><stop offset="1" stop-color="#34D65C"/></linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h512v512H0z"/>
+  <path fill="none" stroke="#34D65C" stroke-width="26" stroke-linecap="round" d="M256 320V170"/>
+  <path fill="url(#leaf)" stroke="url(#leaf)" stroke-width="36" stroke-linejoin="round" d="M276 92v124l110-62z"/>
+  <path fill="url(#leaf)" stroke="url(#leaf)" stroke-width="30" stroke-linejoin="round" d="M236 186v88l-80-44z"/>
+  <path fill="#fff" d="M144 366h224l-20 62a26 26 0 0 1-25 18H189a26 26 0 0 1-25-18z"/>
+  <rect x="124" y="304" width="264" height="58" rx="14" fill="#fff"/>
+  <path fill="#06231B" d="M160 304h40l-26 58h-40zM240 304h40l-26 58h-40zM320 304h40l-26 58h-40z"/>
+</svg>

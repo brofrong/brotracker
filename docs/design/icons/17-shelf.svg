@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Полка">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8D6BFF"/><stop offset="1" stop-color="#4322C4"/></linearGradient>
+    <clipPath id="spines"><rect x="90" y="118" width="62" height="272" rx="16"/><rect x="162" y="150" width="62" height="240" rx="16"/><rect x="234" y="118" width="62" height="272" rx="16"/></clipPath>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h512v512H0z"/>
+  <g fill="#fff">
+    <path clip-path="url(#spines)" opacity=".32" d="M80 110h230v290H80z"/>
+    <path clip-path="url(#spines)" d="M90 196h62v204H90zM162 296h62v104h-62zM234 240h62v160h-62z"/>
+    <rect x="364" y="134" width="70" height="256" rx="16" transform="rotate(-14 364 390)"/>
+    <rect x="78" y="402" width="356" height="24" rx="12"/>
+  </g>
+  <path fill="#4322C4" stroke="#4322C4" stroke-width="12" stroke-linejoin="round" transform="rotate(-14 364 390)" d="M386 178v40l28-20z"/>
+</svg>

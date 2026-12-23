@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Осьминог">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2A2350"/><stop offset="1" stop-color="#110D26"/></linearGradient>
+    <linearGradient id="skin" gradientUnits="userSpaceOnUse" x1="116" y1="70" x2="396" y2="440"><stop stop-color="#FF9A6B"/><stop offset="1" stop-color="#FF3D6E"/></linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h512v512H0z"/>
+  <path stroke="#fff" stroke-opacity=".22" stroke-width="46" stroke-linecap="round" d="M139 270v138M197.500 270v138M256 270v138M314.500 270v138M373 270v138"/>
+  <path fill="url(#skin)" d="M116 216a140 140 0 0 1 280 0v132a23 23 0 0 1-46 0v-46h-12.500v90a23 23 0 0 1-46 0v-90H279v20a23 23 0 0 1-46 0v-20h-12.500v106a23 23 0 0 1-46 0v-106H162v72a23 23 0 0 1-46 0z"/>
+  <circle cx="200" cy="208" r="44" fill="#fff"/><circle cx="312" cy="208" r="44" fill="#fff"/>
+  <path fill="#1B1538" stroke="#1B1538" stroke-width="12" stroke-linejoin="round" d="M190 190v36l30-18zM302 190v36l30-18z"/>
+</svg>

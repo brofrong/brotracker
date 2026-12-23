@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Последний кусочек">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#23302C"/><stop offset="1" stop-color="#0A110F"/></linearGradient>
+    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="92" y1="210" x2="420" y2="430"><stop stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>
+    <linearGradient id="hot" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5DFFB4"/><stop offset="1" stop-color="#12C97A"/></linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h512v512H0z"/>
+  <g fill="url(#glass)"><path d="M116 212h56a24 24 0 0 1 24 24v80H92v-80a24 24 0 0 1 24-24zM340 212h56a24 24 0 0 1 24 24v80H316v-80a24 24 0 0 1 24-24zM92 328h104v104h-80a24 24 0 0 1-24-24zM204 328h104v104H204zM316 328h104v80a24 24 0 0 1-24 24h-80z"/></g>
+  <path fill="none" stroke="#5DFFB4" stroke-opacity=".5" stroke-width="6" stroke-dasharray="14 12" d="M208 232v84h96v-84"/>
+  <rect x="196" y="82" width="120" height="120" rx="26" fill="url(#hot)"/>
+  <path fill="#0A110F" stroke="#0A110F" stroke-width="16" stroke-linejoin="round" d="M228 126h56l-28 38z"/>
+</svg>
