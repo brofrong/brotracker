@@ -6,19 +6,24 @@ import {
 	AddFromTrackerPreconditionError,
 } from "../engine/add-from-tracker";
 import { toTmdbLanguage } from "../i18n/locale";
-import type { BrowseOutcome } from "../tmdb/browse";
+import {
+	BROWSE_GENRES,
+	BROWSE_SORTS,
+	type BrowseOutcome,
+} from "../tmdb/browse";
 import { protectedProcedure, router } from "../trpc";
 import {
 	TitleAddError,
 	TitleLinkError,
 	titleModule,
+	titleStatuses,
 	TitleWatchError,
 	tmdbBrowse,
 	watchlist,
 	WatchlistError,
 } from "./index";
 
-function browseOrThrow(outcome: BrowseOutcome) {
+function browseOrThrow<T>(outcome: BrowseOutcome<T>): T {
 	if (outcome.status === "unavailable") {
 		throw new TRPCError({
 			code: "PRECONDITION_FAILED",
@@ -35,6 +40,9 @@ function browseOrThrow(outcome: BrowseOutcome) {
 }
 
 const cursorSchema = z.number().int().min(1).nullish();
+
+const kindSchema = z.enum(["films", "tv"]);
+const yearSchema = z.number().int().min(1870).max(2100);
 
 const titleRefSchema = z.discriminatedUnion("type", [
 	z.object({
@@ -82,6 +90,8 @@ export const titleRouter = router({
 		.input(
 			z.object({
 				query: z.string().min(1),
+				kind: kindSchema.optional(),
+				year: yearSchema.optional(),
 				cursor: cursorSchema,
 			}),
 		)
@@ -95,9 +105,56 @@ export const titleRouter = router({
 			}
 			const language = toTmdbLanguage(ctx.locale);
 			return browseOrThrow(
-				await tmdbBrowse.searchMulti(query, input.cursor ?? 1, language),
+				await tmdbBrowse.search(
+					{ query, kind: input.kind, year: input.year },
+					input.cursor ?? 1,
+					language,
+				),
 			);
 		}),
+
+	/** Search-box suggestions: the first few Titles for a half-typed query. */
+	suggest: protectedProcedure
+		.input(
+			z.object({
+				query: z.string().trim().min(1).max(200),
+				limit: z.number().int().min(1).max(20).default(8),
+			}),
+		)
+		.query(async ({ ctx, input }) => ({
+			items: browseOrThrow(
+				await tmdbBrowse.suggest(
+					input.query,
+					input.limit,
+					toTmdbLanguage(ctx.locale),
+				),
+			),
+		})),
+
+	/** Browse by filters; with none of them it is today's trending. */
+	discover: protectedProcedure
+		.input(
+			z.object({
+				kind: kindSchema.optional(),
+				genre: z.enum(BROWSE_GENRES).optional(),
+				years: z.object({ from: yearSchema, to: yearSchema }).optional(),
+				sort: z.enum(BROWSE_SORTS).optional(),
+				cursor: cursorSchema,
+			}),
+		)
+		.query(async ({ ctx, input }) => {
+			const { cursor, ...filters } = input;
+			return browseOrThrow(
+				await tmdbBrowse.discover(
+					filters,
+					cursor ?? 1,
+					toTmdbLanguage(ctx.locale),
+				),
+			);
+		}),
+
+	/** Downloaded / downloading / waiting per Title id, for poster cards. */
+	statuses: protectedProcedure.query(() => titleStatuses()),
 
 	get: protectedProcedure
 		.input(z.object({ id: z.string().min(1) }))

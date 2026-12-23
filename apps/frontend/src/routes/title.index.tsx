@@ -1,20 +1,15 @@
 "use client";
 
 import { createFileRoute } from "@tanstack/react-router";
-import z from "zod";
 
+import { browseSearchSchema } from "#/features/title/browse-filters";
 import { TitleBrowsePage } from "#/features/title/title-browse-page";
-
-const titleSearchSchema = z.object({
-	q: z.string().optional(),
-});
 
 export const Route = createFileRoute("/title/")({
 	component: TitleBrowseRoute,
-	validateSearch: titleSearchSchema,
+	validateSearch: browseSearchSchema,
 });
 
 function TitleBrowseRoute() {
-	const { q } = Route.useSearch();
-	return <TitleBrowsePage q={q} />;
+	return <TitleBrowsePage filters={Route.useSearch()} />;
 }
