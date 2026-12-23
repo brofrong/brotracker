@@ -1,296 +1,139 @@
 "use client";
 
-import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Carousel } from "@astryxdesign/core/Carousel";
+import { Card } from "@astryxdesign/core/Card";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
-import { List, ListItem } from "@astryxdesign/core/List";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Section } from "@astryxdesign/core/Section";
-import { Spinner } from "@astryxdesign/core/Spinner";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { VStack } from "@astryxdesign/core/Stack";
-import { StatusDot } from "@astryxdesign/core/StatusDot";
-import { Text } from "@astryxdesign/core/Text";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { Clapperboard, CloudOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import {
-	type TransferStatsData,
-	TransferStatsWidget,
-} from "#/features/home/transfer-stats-widget";
-import { useLocale } from "#/shared/i18n/locale-provider";
 import { trpc } from "#/shared/lib/trpc";
-import { EngineBanner } from "#/shared/ui/engine-banner";
-import { TitleCard, type TitleCardData } from "#/shared/ui/title-card";
+import { useTitleStatuses } from "#/shared/lib/use-title-statuses";
 import { TmdbAttribution } from "#/shared/ui/tmdb-attribution";
 
-type TitleWatchEventKind =
-	| "torrent-updated"
-	| "progress-changed"
-	| "completed"
-	| "check-failed"
-	| "download-started"
-	| "downloaded"
-	| "add-failed";
+import { DiscoverRail, type Rail } from "./discover-rail";
+import { isTmdbDown } from "./home-view";
+import { Spotlight } from "./spotlight";
+import { TransferPulse } from "./transfer-pulse";
+import { WatchUpdates } from "./watch-updates";
 
-type TitleWatchFeedItemData = {
-	id: string;
-	titleId: string;
-	kind: TitleWatchEventKind;
-	message: string | null;
-	createdAt: string;
-};
+/** The backend caches TMDB for an hour; asking it more often than this gains nothing. */
+const DISCOVER_STALE_MS = 10 * 60_000;
+const SPOTLIGHT_HEIGHT = 480;
 
-const TITLE_WATCH_EVENT_KEYS: Record<TitleWatchEventKind, string> = {
-	"torrent-updated": "titleWatchFeed.events.torrentUpdated",
-	"progress-changed": "titleWatchFeed.events.progressChanged",
-	completed: "titleWatchFeed.events.completed",
-	"check-failed": "titleWatchFeed.events.checkFailed",
-	"download-started": "titleWatchFeed.events.downloadStarted",
-	downloaded: "titleWatchFeed.events.downloaded",
-	"add-failed": "titleWatchFeed.events.addFailed",
-};
+const RAILS: readonly Rail[] = [
+	{ id: "trending", feeds: ["trendingDay", "trendingWeek"] },
+	{ id: "films", feeds: ["filmsCinema", "filmsDigital"] },
+	{ id: "series", feeds: ["seriesNew", "seriesOnAir"] },
+	{ id: "soon", feeds: ["filmsSoon", "seriesSoon"], showsDates: true },
+];
 
-function titleWatchEventVariant(
-	kind: TitleWatchEventKind,
-): "success" | "error" | "accent" {
-	if (kind === "check-failed" || kind === "add-failed") return "error";
-	if (kind === "progress-changed") return "accent";
-	return "success";
-}
-
-function formatEventTimestamp(createdAt: string, bcp47: string): string {
-	return new Date(createdAt).toLocaleString(bcp47, {
-		day: "2-digit",
-		month: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-	});
-}
-
-function TitleWatchFeedWidget({ items }: { items: TitleWatchFeedItemData[] }) {
+/** Stands in for the whole TMDB part of the page: no key yet, or TMDB is out of reach. */
+function DiscoverNotice({
+	reason,
+	isRetrying,
+	onRetry,
+}: {
+	reason: "noKey" | "down";
+	isRetrying: boolean;
+	onRetry: () => void;
+}) {
 	const navigate = useNavigate();
 	const { t } = useTranslation("home");
-	const { bcp47 } = useLocale();
-
+	const { t: tCommon } = useTranslation("common");
 	return (
-		<VStack gap={3} width="100%">
-			<Heading level={2}>{t("titleWatchFeed.heading")}</Heading>
-			<List hasDividers>
-				{items.map((item) => {
-					const label = t(TITLE_WATCH_EVENT_KEYS[item.kind]);
-					return (
-						<ListItem
-							key={item.id}
-							description={
-								item.message ?? formatEventTimestamp(item.createdAt, bcp47)
-							}
-							endContent={
-								item.message ? (
-									<Text type="supporting">
-										{formatEventTimestamp(item.createdAt, bcp47)}
-									</Text>
-								) : null
-							}
-							label={label}
-							onClick={() =>
-								void navigate({
-									to: "/title/$id",
-									params: { id: item.titleId },
-								})
-							}
-							startContent={
-								<StatusDot
-									label={label}
-									variant={titleWatchEventVariant(item.kind)}
-								/>
-							}
+		<Card padding={6} width="100%">
+			<EmptyState
+				actions={
+					<>
+						{reason === "down" ? (
+							<Button
+								isLoading={isRetrying}
+								label={t("retry")}
+								onClick={onRetry}
+								variant="primary"
+							/>
+						) : null}
+						<Button
+							label={tCommon("openSettings")}
+							onClick={() => void navigate({ to: "/settings/metadata" })}
+							variant={reason === "noKey" ? "primary" : "secondary"}
 						/>
-					);
-				})}
-			</List>
-		</VStack>
-	);
-}
-
-function DiscoverWidget({ items }: { items: TitleCardData[] }) {
-	const { t } = useTranslation("home");
-
-	return (
-		<VStack gap={3} width="100%">
-			<Heading level={2}>{t("discover.heading")}</Heading>
-			<Carousel aria-label={t("discover.carouselAria")} gap={3} hasSnap>
-				{items.map((item) => (
-					<TitleCard key={item.titleId} item={item} />
-				))}
-			</Carousel>
-			<TmdbAttribution compact />
-		</VStack>
-	);
-}
-
-type ComposeWidgetDataUnion =
-	| TransferStatsData
-	| { items: TitleCardData[] }
-	| { items: TitleWatchFeedItemData[] };
-
-function isTransferStats(
-	data: ComposeWidgetDataUnion,
-): data is TransferStatsData {
-	return "downloadedBytes" in data;
-}
-
-function isDiscoverFeed(
-	data: ComposeWidgetDataUnion,
-): data is { items: TitleCardData[] } {
-	return (
-		"items" in data && (data.items.length === 0 || "poster" in data.items[0])
-	);
-}
-
-function isTitleWatchFeed(
-	data: ComposeWidgetDataUnion,
-): data is { items: TitleWatchFeedItemData[] } {
-	return (
-		"items" in data && (data.items.length === 0 || "kind" in data.items[0])
+					</>
+				}
+				description={t(`notice.${reason}.description`)}
+				headingLevel={2}
+				icon={
+					<Icon icon={reason === "noKey" ? Clapperboard : CloudOff} size="lg" />
+				}
+				title={t(`notice.${reason}.title`)}
+			/>
+		</Card>
 	);
 }
 
 export function HomePage() {
-	const navigate = useNavigate();
 	const { t } = useTranslation("home");
-	const { t: tCommon } = useTranslation("common");
-	const transferQuery = useQuery({
-		...trpc.home.compose.queryOptions({
-			widgets: [{ key: "transfer", widget: "transferStats" }],
-		}),
-		refetchOnWindowFocus: false,
-		refetchInterval: 5000,
-	});
 	const discoverQuery = useQuery({
-		...trpc.home.compose.queryOptions({
-			widgets: [{ key: "discover", widget: "discoverFeed" }],
-		}),
-		refetchOnWindowFocus: false,
+		...trpc.home.discover.queryOptions(),
+		staleTime: DISCOVER_STALE_MS,
 	});
-	const feedQuery = useQuery({
-		...trpc.home.compose.queryOptions({
-			widgets: [{ key: "feed", widget: "titleWatchFeed" }],
-		}),
-		refetchOnWindowFocus: false,
-	});
+	const statuses = useTitleStatuses();
+	const retry = () => void discoverQuery.refetch();
 
-	const transfer = transferQuery.data?.widgets.transfer;
-	const discover = discoverQuery.data?.widgets.discover;
-	const feed = feedQuery.data?.widgets.feed;
+	const discover = discoverQuery.data;
+	const notice =
+		discover?.status === "unavailable"
+			? "noKey"
+			: discoverQuery.isError ||
+				  (discover?.status === "ok" && isTmdbDown(discover))
+				? "down"
+				: null;
+	const lists = discover?.status === "ok" ? discover : undefined;
 
 	return (
 		<Section padding={4} variant="transparent">
 			<VStack gap={6} width="100%">
-				<Heading level={1}>{t("title")}</Heading>
-
-				<EngineBanner />
-
-				{transferQuery.isLoading ? (
-					<Spinner label={t("transferStats.loading")} />
-				) : null}
-
-				{transferQuery.isError ? (
-					<EmptyState
-						description={transferQuery.error.message}
-						title={t("transferStats.loadFailed")}
-					/>
-				) : null}
-
-				{!transferQuery.isLoading &&
-				!transferQuery.isError &&
-				transfer?.status === "empty" ? (
-					<EmptyState
-						description={t("transferStats.emptyDescription")}
-						title={t("transferStats.emptyTitle")}
-					/>
-				) : null}
-
-				{!transferQuery.isLoading &&
-				!transferQuery.isError &&
-				transfer?.status === "ok" &&
-				isTransferStats(transfer.data) ? (
-					<TransferStatsWidget
-						stats={transfer.data}
-						updatedAt={transferQuery.dataUpdatedAt}
-					/>
-				) : null}
+				<VisuallyHidden as="h1">{t("title")}</VisuallyHidden>
 
 				{discoverQuery.isLoading ? (
-					<Spinner label={t("discover.loading")} />
+					<Skeleton height={SPOTLIGHT_HEIGHT} />
+				) : null}
+				{lists && !notice ? (
+					<Spotlight items={lists.spotlight} statuses={statuses} />
+				) : null}
+				{notice ? (
+					<DiscoverNotice
+						isRetrying={discoverQuery.isFetching}
+						onRetry={retry}
+						reason={notice}
+					/>
 				) : null}
 
-				{!discoverQuery.isLoading &&
-				!discoverQuery.isError &&
-				discover?.status === "unavailable" ? (
-					<Banner
-						container="section"
-						description={t("discover.unavailableDescription")}
-						endContent={
-							<Button
-								label={tCommon("openSettings")}
-								onClick={() =>
-									void navigate({
-										to: "/settings",
-										search: { section: "tmdb" },
-									})
-								}
-								variant="secondary"
+				<TransferPulse />
+
+				{notice
+					? null
+					: RAILS.map((rail) => (
+							<DiscoverRail
+								feeds={lists?.feeds}
+								isRetrying={discoverQuery.isFetching}
+								key={rail.id}
+								statuses={statuses}
+								onRetry={retry}
+								rail={rail}
 							/>
-						}
-						status="warning"
-						title={t("discover.unavailableTitle")}
-					/>
-				) : null}
+						))}
 
-				{!discoverQuery.isLoading &&
-				!discoverQuery.isError &&
-				discover?.status === "empty" ? (
-					<EmptyState
-						description={t("discover.emptyDescription")}
-						title={t("discover.emptyTitle")}
-					/>
-				) : null}
+				<WatchUpdates />
 
-				{!discoverQuery.isLoading &&
-				!discoverQuery.isError &&
-				discover?.status === "ok" &&
-				isDiscoverFeed(discover.data) ? (
-					<DiscoverWidget items={discover.data.items} />
-				) : null}
-
-				{feedQuery.isLoading ? (
-					<Spinner label={t("titleWatchFeed.loading")} />
-				) : null}
-
-				{!feedQuery.isLoading && feedQuery.isError ? (
-					<EmptyState
-						description={feedQuery.error.message}
-						title={t("titleWatchFeed.loadFailed")}
-					/>
-				) : null}
-
-				{!feedQuery.isLoading &&
-				!feedQuery.isError &&
-				feed?.status === "empty" ? (
-					<EmptyState
-						description={t("titleWatchFeed.emptyDescription")}
-						title={t("titleWatchFeed.emptyTitle")}
-					/>
-				) : null}
-
-				{!feedQuery.isLoading &&
-				!feedQuery.isError &&
-				feed?.status === "ok" &&
-				isTitleWatchFeed(feed.data) ? (
-					<TitleWatchFeedWidget items={feed.data.items} />
-				) : null}
+				{lists && !notice ? <TmdbAttribution compact /> : null}
 			</VStack>
 		</Section>
 	);

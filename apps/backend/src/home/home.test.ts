@@ -28,7 +28,6 @@ describe("home.compose", () => {
 				freeSpaceBytes: 100_000_000_000,
 				ratio: 0.5,
 			}),
-			getDiscoverFeed: async () => [],
 			getTitleWatchEvents: async () => [],
 		});
 
@@ -56,7 +55,6 @@ describe("home.compose", () => {
 	test("returns unavailable when qB is missing", async () => {
 		const home = createHome({
 			getTransferStats: async () => null,
-			getDiscoverFeed: async () => [],
 			getTitleWatchEvents: async () => [],
 		});
 
@@ -71,89 +69,12 @@ describe("home.compose", () => {
 		});
 	});
 
-	test("returns discoverFeed ok with title cards", async () => {
-		const home = createHome({
-			getTransferStats: async () => null,
-			getDiscoverFeed: async () => [
-				{
-					titleId: "tmdb:films:1",
-					name: "Dune",
-					poster: "https://image.tmdb.org/t/p/w342/dune.jpg",
-					year: 2021,
-					kind: "films",
-					rating: 8.4,
-				},
-			],
-			getTitleWatchEvents: async () => [],
-		});
-
-		const response = await home.compose({
-			widgets: [{ key: "discover", widget: "discoverFeed" }],
-		});
-
-		expect(response).toEqual({
-			widgets: {
-				discover: {
-					status: "ok",
-					data: {
-						items: [
-							{
-								titleId: "tmdb:films:1",
-								name: "Dune",
-								poster: "https://image.tmdb.org/t/p/w342/dune.jpg",
-								year: 2021,
-								kind: "films",
-								rating: 8.4,
-							},
-						],
-					},
-				},
-			},
-		});
-	});
-
-	test("returns discoverFeed unavailable when TMDB is missing", async () => {
-		const home = createHome({
-			getTransferStats: async () => ({
-				downloadedBytes: 100,
-				uploadedBytes: 50,
-			}),
-			getDiscoverFeed: async () => null,
-			getTitleWatchEvents: async () => [],
-		});
-
-		const response = await home.compose({
-			widgets: [
-				{ key: "transfer", widget: "transferStats" },
-				{ key: "discover", widget: "discoverFeed" },
-			],
-		});
-
-		expect(response.widgets.transfer?.status).toBe("ok");
-		expect(response.widgets.discover).toEqual({ status: "unavailable" });
-	});
-
-	test("returns discoverFeed empty when TMDB has no items", async () => {
-		const home = createHome({
-			getTransferStats: async () => null,
-			getDiscoverFeed: async () => [],
-			getTitleWatchEvents: async () => [],
-		});
-
-		const response = await home.compose({
-			widgets: [{ key: "discover", widget: "discoverFeed" }],
-		});
-
-		expect(response.widgets.discover).toEqual({ status: "empty" });
-	});
-
 	test("ignores unknown widgets gracefully", async () => {
 		const home = createHome({
 			getTransferStats: async () => ({
 				downloadedBytes: 100,
 				uploadedBytes: 50,
 			}),
-			getDiscoverFeed: async () => [],
 			getTitleWatchEvents: async () => [],
 		});
 
@@ -187,7 +108,6 @@ describe("home.compose", () => {
 				uploadedBytes: 50,
 			}),
 			getTransferHistory: async () => history,
-			getDiscoverFeed: async () => [],
 			getTitleWatchEvents: async () => [],
 		});
 
@@ -214,7 +134,6 @@ describe("home.compose", () => {
 			getTransferHistory: async () => {
 				throw new Error("db down");
 			},
-			getDiscoverFeed: async () => [],
 			getTitleWatchEvents: async () => [],
 		});
 
@@ -242,7 +161,6 @@ describe("home.compose", () => {
 				uploadedBytes: 50,
 			}),
 			getRecentSpeeds: async () => recentSpeeds,
-			getDiscoverFeed: async () => [],
 			getTitleWatchEvents: async () => [],
 		});
 
@@ -263,7 +181,6 @@ describe("home.compose", () => {
 	test("returns titleWatchFeed ok with events when non-empty", async () => {
 		const home = createHome({
 			getTransferStats: async () => null,
-			getDiscoverFeed: async () => [],
 			getTitleWatchEvents: async () => [
 				watchEvent({ id: "evt-2", createdAt: "2026-08-02T12:00:00.000Z" }),
 				watchEvent({
@@ -273,6 +190,7 @@ describe("home.compose", () => {
 					createdAt: "2026-08-02T10:00:00.000Z",
 				}),
 			],
+			getTitleNames: async () => new Map([["tmdb:tv:1", "Severance"]]),
 		});
 
 		const response = await home.compose({
@@ -288,6 +206,7 @@ describe("home.compose", () => {
 							{
 								id: "evt-2",
 								titleId: "tmdb:tv:1",
+								titleName: "Severance",
 								kind: "torrent-updated",
 								message: null,
 								createdAt: "2026-08-02T12:00:00.000Z",
@@ -295,6 +214,7 @@ describe("home.compose", () => {
 							{
 								id: "evt-1",
 								titleId: "tmdb:tv:1",
+								titleName: "Severance",
 								kind: "check-failed",
 								message: "tracker down",
 								createdAt: "2026-08-02T10:00:00.000Z",
@@ -309,7 +229,6 @@ describe("home.compose", () => {
 	test("returns titleWatchFeed empty when there are no events (empty follow list)", async () => {
 		const home = createHome({
 			getTransferStats: async () => null,
-			getDiscoverFeed: async () => [],
 			getTitleWatchEvents: async () => [],
 		});
 
@@ -320,10 +239,28 @@ describe("home.compose", () => {
 		expect(response.widgets.feed).toEqual({ status: "empty" });
 	});
 
+	test("keeps titleWatchFeed when the names fail to load", async () => {
+		const home = createHome({
+			getTransferStats: async () => null,
+			getTitleWatchEvents: async () => [watchEvent()],
+			getTitleNames: async () => {
+				throw new Error("db down");
+			},
+		});
+
+		const response = await home.compose({
+			widgets: [{ key: "feed", widget: "titleWatchFeed" }],
+		});
+
+		expect(response.widgets.feed).toMatchObject({
+			status: "ok",
+			data: { items: [{ titleId: "tmdb:tv:1", titleName: null }] },
+		});
+	});
+
 	test("skips titleWatchFeed events without a linked titleId", async () => {
 		const home = createHome({
 			getTransferStats: async () => null,
-			getDiscoverFeed: async () => [],
 			getTitleWatchEvents: async () => [
 				watchEvent({ id: "evt-unlinked", titleId: null }),
 			],

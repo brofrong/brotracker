@@ -167,6 +167,7 @@ export type { WatchlistItem } from "./watchlist";
 export {
 	createTitleModule,
 	getTitleWatchFeed,
+	listWatchlistRecords,
 	nightlyWorker,
 	TitleAddError,
 	TitleLinkError,
