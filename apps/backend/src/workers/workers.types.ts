@@ -55,6 +55,10 @@ export type WorkerDefinition = {
 	execute: (ctx: {
 		log: (level: WorkerLogLevel, message: string) => void | Promise<void>;
 	}) => Promise<{ summary: string }>;
+	/** Forecast of the next scheduled run for the UI; it never affects scheduling. */
+	nextRunAt?: (ctx: {
+		lastStartedAt: Date | null;
+	}) => Date | null | Promise<Date | null>;
 };
 
 export type WorkerLiveStatus = "running" | "idle";
@@ -65,6 +69,8 @@ export type WorkerListItem = {
 	description: string;
 	status: WorkerLiveStatus;
 	lastRun: WorkerRunRecord | null;
+	/** `null` when the worker has no schedule. A past or current time means "on the next tick". */
+	nextRunAt: Date | null;
 };
 
 export type WorkerDetail = WorkerListItem;

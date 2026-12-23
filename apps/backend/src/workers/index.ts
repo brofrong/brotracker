@@ -8,8 +8,9 @@
  */
 
 import { loadWatchlistSettings } from "../settings/watchlist-settings";
-import { nightlyWorker, waitingSearch } from "../title";
+import { isWithinNightlyWindow, nightlyWorker, waitingSearch } from "../title";
 import { logger } from "../utils/logger";
+import { nextNightlyRunAt, nextWatchlistSearchAt } from "./next-run";
 import {
 	runScheduledNightlyOnce,
 	startScheduledNightlyWorker,
@@ -45,6 +46,12 @@ export const workers = createWorkers({
 					summary: `enqueued ${result.enqueued}, processed ${result.processed}`,
 				};
 			},
+			nextRunAt: () =>
+				nextNightlyRunAt({
+					now: new Date(),
+					isDue: nightlyWorker.shouldRun(),
+					isWithinWindow: isWithinNightlyWindow,
+				}),
 		},
 		{
 			id: WATCHLIST_SEARCH_ID,
@@ -58,6 +65,12 @@ export const workers = createWorkers({
 					summary: `проверено ${result.checked} · начато ${result.started} · ошибок ${result.failed}`,
 				};
 			},
+			nextRunAt: async ({ lastStartedAt }) =>
+				nextWatchlistSearchAt({
+					lastStartedAt,
+					intervalHours: (await loadWatchlistSettings()).checkIntervalHours,
+					now: new Date(),
+				}),
 		},
 	],
 	now: () => new Date(),

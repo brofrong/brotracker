@@ -233,6 +233,33 @@ describe("workers.run", () => {
 		expect(after[0]?.lastRun?.status).toBe("succeeded");
 	});
 
+	test("list and get forecast the next run from the last start", async () => {
+		const seen: (Date | null)[] = [];
+		const next = new Date("2026-08-05T18:00:00.000Z");
+		const { workers } = createTestWorkers({
+			definitions: [
+				baseDef({
+					execute: async () => ({ summary: "ok" }),
+					nextRunAt: ({ lastStartedAt }) => {
+						seen.push(lastStartedAt);
+						return next;
+					},
+				}),
+			],
+		});
+
+		expect((await workers.list())[0]?.nextRunAt).toEqual(next);
+		await workers.run(workerId);
+		expect((await workers.get(workerId))?.nextRunAt).toEqual(next);
+		expect(seen).toEqual([null, new Date("2026-08-05T12:00:00.000Z")]);
+	});
+
+	test("a worker without a schedule has no next run", async () => {
+		const { workers } = createTestWorkers();
+
+		expect((await workers.get(workerId))?.nextRunAt).toBeNull();
+	});
+
 	test("failed execute marks run failed and stores error", async () => {
 		const { workers } = createTestWorkers({
 			definitions: [

@@ -1,14 +1,14 @@
 "use client";
 
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { WorkerDetailPage } from "#/features/workers/worker-detail-page";
-
+/** Workers moved into settings; old links keep working. */
 export const Route = createFileRoute("/workers/$id")({
-	component: WorkerDetailRoute,
+	beforeLoad: ({ params: { id } }) => {
+		throw redirect({
+			to: "/settings/workers/$id",
+			params: { id },
+			replace: true,
+		});
+	},
 });
-
-function WorkerDetailRoute() {
-	const { id } = Route.useParams();
-	return <WorkerDetailPage id={id} />;
-}

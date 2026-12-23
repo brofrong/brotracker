@@ -13,7 +13,6 @@ import {
 import { HStack } from "@astryxdesign/core/Stack";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-	Bot,
 	ChartLine,
 	Download,
 	Film,
@@ -111,13 +110,6 @@ export function NavItems() {
 				href="/stats"
 				icon={ChartLine}
 				isSelected={pathname === "/stats"}
-			/>
-			<SideNavItem
-				as={SideNavLink}
-				label={t("workers")}
-				href="/workers"
-				icon={Bot}
-				isSelected={pathname === "/workers" || pathname.startsWith("/workers/")}
 			/>
 			<SideNavItem
 				as={SideNavLink}

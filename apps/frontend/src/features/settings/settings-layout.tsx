@@ -15,6 +15,7 @@ const SECTIONS = [
 	{ id: "downloads", to: "/settings/downloads" },
 	{ id: "watchlist", to: "/settings/watchlist" },
 	{ id: "metadata", to: "/settings/metadata" },
+	{ id: "workers", to: "/settings/workers" },
 ] as const;
 
 type SectionId = (typeof SECTIONS)[number]["id"];

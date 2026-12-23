@@ -155,6 +155,7 @@ export const tmdbBrowse = createTmdbBrowse({
 
 export { createFetchTmdbMeta } from "./fetch-tmdb-meta";
 export type { WaitingSearchRun } from "./waiting-search";
+export { isWithinNightlyWindow } from "./watch/nightly-worker";
 export type { WatchlistItem } from "./watchlist";
 export {
 	createTitleModule,

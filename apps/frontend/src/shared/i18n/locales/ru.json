@@ -92,7 +92,6 @@
 		"search": "Поиск",
 		"torrents": "Торренты",
 		"stats": "Статистика",
-		"workers": "Воркеры",
 		"settings": "Настройки",
 		"ariaLabel": "Навигация",
 		"brand": "torrent-manager"
@@ -246,7 +245,8 @@
 			"trackers": "Трекеры",
 			"downloads": "Загрузки",
 			"watchlist": "Жду",
-			"metadata": "Метаданные"
+			"metadata": "Метаданные",
+			"workers": "Воркеры"
 		},
 		"watchlist": {
 			"interval": "Проверять каждые",
@@ -769,39 +769,53 @@
 	"workers": {
 		"list": {
 			"title": "Воркеры",
-			"subtitle": "Фоновые задачи: статус, история запусков и ручной запуск",
+			"subtitle": "Фоновые задачи: когда запускались, когда запустятся и чем закончились",
 			"loading": "Загрузка воркеров",
 			"loadFailed": "Не удалось загрузить воркеров",
 			"emptyTitle": "Нет воркеров",
 			"emptyDescription": "Зарегистрированные воркеры появятся здесь.",
-			"run": "Запустить",
-			"started": "Воркер запущен",
-			"startFailed": "Не удалось запустить",
-			"neverRun": "Ещё не запускался",
-			"lastRunWithDetail": "{{outcome}} · {{when}} · {{detail}}",
-			"lastRun": "{{outcome}} · {{when}}"
+			"openHistory": "История и журнал"
 		},
 		"detail": {
-			"navAria": "Навигация",
-			"breadcrumbWorkers": "Воркеры",
+			"back": "Все воркеры",
 			"loading": "Загрузка воркера",
-			"loadFailed": "Не удалось загрузить воркера",
-			"backToWorkers": "К воркерам",
-			"run": "Запустить",
-			"started": "Воркер запущен",
-			"startFailed": "Не удалось запустить",
-			"historyLoading": "Загрузка истории",
-			"historyLoadFailed": "Не удалось загрузить историю запусков",
-			"noRunsTitle": "Нет запусков",
-			"noRunsDescription": "Запустите воркера вручную или дождитесь расписания.",
-			"historyHeading": "История запусков",
-			"runMeta": "{{trigger}} · {{duration}}",
-			"noSummary": "Без сводки",
-			"selectRunTitle": "Выберите запуск",
-			"selectRunDescription": "Нажмите на строку в истории, чтобы открыть журнал.",
-			"logLoadFailed": "Не удалось загрузить журнал",
-			"logLoading": "Загрузка журнала",
-			"logTitle": "Журнал · {{datetime}}"
+			"loadFailed": "Не удалось загрузить воркера"
+		},
+		"items": {
+			"nightly-torrent-check": {
+				"name": "Ночная проверка торрентов",
+				"description": "Раз в ночь ищет обновления раздач, за которыми вы следите"
+			},
+			"watchlist-search": {
+				"name": "Поиск ожидаемых",
+				"description": "Ищет раздачи для фильмов и сериалов из «Жду»"
+			}
+		},
+		"facts": {
+			"status": "Статус",
+			"lastRun": "Последний запуск",
+			"lastRunMeta": "{{outcome}} · {{duration}}",
+			"neverRun": "Ещё не запускался",
+			"nextRun": "Следующий запуск",
+			"nextRunAt": "≈ {{when}}",
+			"nextRunSoon": "В ближайшее время",
+			"noSchedule": "Только вручную"
+		},
+		"run": {
+			"action": "Запустить",
+			"finished": "Воркер завершил работу",
+			"failed": "Воркер завершился с ошибкой",
+			"startFailed": "Не удалось запустить"
+		},
+		"history": {
+			"title": "История запусков",
+			"loading": "Загрузка истории",
+			"loadFailed": "Не удалось загрузить историю запусков",
+			"emptyTitle": "Нет запусков",
+			"emptyDescription": "Запустите воркера вручную или дождитесь расписания.",
+			"meta": "{{status}} · {{trigger}} · {{duration}}",
+			"runFailed": "Запуск завершился с ошибкой",
+			"showMore": "Показать ещё"
 		},
 		"status": {
 			"running": "Работает",
@@ -817,14 +831,8 @@
 			"manual": "Вручную"
 		},
 		"log": {
-			"defaultTitle": "Журнал",
-			"emptyTitle": "Журнал пуст",
-			"emptyDescription": "У этого запуска пока нет записей в журнале.",
-			"levels": {
-				"info": "Инфо",
-				"warn": "Предупреждение",
-				"error": "Ошибка"
-			}
+			"title": "Журнал",
+			"empty": "В журнале нет записей"
 		}
 	},
 	"watchlist": {

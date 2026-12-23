@@ -92,7 +92,6 @@
 		"search": "Search",
 		"torrents": "Torrents",
 		"stats": "Stats",
-		"workers": "Workers",
 		"settings": "Settings",
 		"ariaLabel": "Navigation",
 		"brand": "torrent-manager"
@@ -246,7 +245,8 @@
 			"trackers": "Trackers",
 			"downloads": "Downloads",
 			"watchlist": "Watchlist",
-			"metadata": "Metadata"
+			"metadata": "Metadata",
+			"workers": "Workers"
 		},
 		"watchlist": {
 			"interval": "Check every",
@@ -763,39 +763,53 @@
 	"workers": {
 		"list": {
 			"title": "Workers",
-			"subtitle": "Background jobs: status, run history, and manual trigger",
+			"subtitle": "Background jobs: when they ran, when they run next, and how they ended",
 			"loading": "Loading workers",
 			"loadFailed": "Failed to load workers",
 			"emptyTitle": "No workers",
 			"emptyDescription": "Registered workers will appear here.",
-			"run": "Run",
-			"started": "Worker started",
-			"startFailed": "Failed to start",
-			"neverRun": "Never run",
-			"lastRunWithDetail": "{{outcome}} · {{when}} · {{detail}}",
-			"lastRun": "{{outcome}} · {{when}}"
+			"openHistory": "History and log"
 		},
 		"detail": {
-			"navAria": "Navigation",
-			"breadcrumbWorkers": "Workers",
+			"back": "All workers",
 			"loading": "Loading worker",
-			"loadFailed": "Failed to load worker",
-			"backToWorkers": "Back to workers",
-			"run": "Run",
-			"started": "Worker started",
-			"startFailed": "Failed to start",
-			"historyLoading": "Loading history",
-			"historyLoadFailed": "Failed to load run history",
-			"noRunsTitle": "No runs",
-			"noRunsDescription": "Run the worker manually or wait for the schedule.",
-			"historyHeading": "Run history",
-			"runMeta": "{{trigger}} · {{duration}}",
-			"noSummary": "No summary",
-			"selectRunTitle": "Select a run",
-			"selectRunDescription": "Click a row in the history to open the log.",
-			"logLoadFailed": "Failed to load log",
-			"logLoading": "Loading log",
-			"logTitle": "Log · {{datetime}}"
+			"loadFailed": "Failed to load worker"
+		},
+		"items": {
+			"nightly-torrent-check": {
+				"name": "Nightly torrent check",
+				"description": "Looks for updates of the releases you track, once a night"
+			},
+			"watchlist-search": {
+				"name": "Watchlist search",
+				"description": "Looks for releases of the movies and series on your watchlist"
+			}
+		},
+		"facts": {
+			"status": "Status",
+			"lastRun": "Last run",
+			"lastRunMeta": "{{outcome}} · {{duration}}",
+			"neverRun": "Never run",
+			"nextRun": "Next run",
+			"nextRunAt": "≈ {{when}}",
+			"nextRunSoon": "Any moment now",
+			"noSchedule": "Manual only"
+		},
+		"run": {
+			"action": "Run",
+			"finished": "Worker finished",
+			"failed": "Worker failed",
+			"startFailed": "Failed to start"
+		},
+		"history": {
+			"title": "Run history",
+			"loading": "Loading history",
+			"loadFailed": "Failed to load run history",
+			"emptyTitle": "No runs",
+			"emptyDescription": "Run the worker manually or wait for the schedule.",
+			"meta": "{{status}} · {{trigger}} · {{duration}}",
+			"runFailed": "The run failed",
+			"showMore": "Show more"
 		},
 		"status": {
 			"running": "Running",
@@ -811,14 +825,8 @@
 			"manual": "Manual"
 		},
 		"log": {
-			"defaultTitle": "Log",
-			"emptyTitle": "Log is empty",
-			"emptyDescription": "This run has no log entries yet.",
-			"levels": {
-				"info": "Info",
-				"warn": "Warning",
-				"error": "Error"
-			}
+			"title": "Log",
+			"empty": "The log is empty"
 		}
 	},
 	"watchlist": {
