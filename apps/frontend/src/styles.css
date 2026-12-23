@@ -4,13 +4,50 @@
 @import "tailwindcss/preflight.css" layer(base);
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
-@import "@astryxdesign/theme-stone/theme.css";
+@import "./themes/glass/glass.css";
 @import "@astryxdesign/core/tailwind-theme.css";
 @import "tailwindcss/utilities.css" layer(utilities);
+
+/*
+ * The theme's lit canvas. It is painted on <body>, not on AppShell, so the login
+ * page and the session check have it too. Nothing between it and the glass
+ * surfaces may paint an opaque page background.
+ */
+body {
+	background-image: var(--glass-canvas);
+	background-attachment: fixed;
+}
 
 /* Keep shell chrome above title-page fixed backdrop (content paints after nav in DOM). */
 .astryx-app-shell-sidenav,
 .astryx-app-shell-header {
 	position: relative;
 	z-index: 20;
+}
+
+/*
+ * Glass turns opaque when the reader asks for it, or when the browser cannot
+ * blur. A theme's adaptations have no such conditions, so the switch is here;
+ * the values are still the theme's own opaque tokens.
+ */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+	[data-astryx-theme="glass"],
+	[data-astryx-theme="glass"] [data-astryx-media] {
+		--glass-panel: var(--color-background-surface);
+		--glass-overlay: var(--color-background-popover);
+		--glass-card: var(--color-background-card);
+		--glass-edge: var(--color-border);
+		--glass-blur: none;
+		--glass-canvas: none;
+	}
+}
+
+@supports not (
+	(backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+	[data-astryx-theme="glass"],
+	[data-astryx-theme="glass"] [data-astryx-media] {
+		--glass-panel: var(--color-background-surface);
+		--glass-overlay: var(--color-background-popover);
+	}
 }

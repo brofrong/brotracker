@@ -18,6 +18,7 @@ export const namespaces = [
 	"workers",
 	"watchlist",
 	"auth",
+	"appearance",
 ] as const;
 
 void i18n.use(initReactI18next).init({
