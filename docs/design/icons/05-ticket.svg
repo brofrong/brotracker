@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Проходка">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2A1A14"/><stop offset="1" stop-color="#100B0A"/></linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFA24D"/><stop offset="1" stop-color="#FF5A0A"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>
+    <path id="ticket" d="M116 156h280a32 32 0 0 1 32 32v28a40 40 0 0 0 0 80v28a32 32 0 0 1-32 32H116a32 32 0 0 1-32-32v-28a40 40 0 0 0 0-80v-28a32 32 0 0 1 32-32z"/>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h512v512H0z"/>
+  <use href="#ticket" transform="rotate(16 256 256)" fill="url(#glass)" stroke="#fff" stroke-opacity=".6" stroke-width="6"/>
+  <g transform="rotate(-20 256 256)">
+    <use href="#ticket" fill="url(#front)"/>
+  </g>
+  <path fill="#fff" stroke="#fff" stroke-width="28" stroke-linejoin="round" d="M226 204v104l88-52z"/>
+</svg>

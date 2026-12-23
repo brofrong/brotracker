@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Матрёшка">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFE9C9"/><stop offset="1" stop-color="#FFD08A"/></linearGradient>
+    <path id="doll" d="M256 62c60 0 100 42 100 96 0 34-12 52 8 82 26 38 38 70 38 106 0 62-44 104-104 104h-84c-60 0-104-42-104-104 0-36 12-68 38-106 20-30 8-48 8-82 0-54 40-96 100-96z"/>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h512v512H0z"/>
+  <use href="#doll" fill="#D91E4A"/>
+  <circle cx="256" cy="158" r="64" fill="#FFF3E2"/>
+  <path fill="#3A1220" d="M192 158a64 64 0 0 1 128 0c-30-4-52-18-64-40-12 22-34 36-64 40z"/>
+  <circle cx="232" cy="172" r="9" fill="#3A1220"/><circle cx="280" cy="172" r="9" fill="#3A1220"/>
+  <path fill="none" stroke="#D91E4A" stroke-width="8" stroke-linecap="round" d="M244 194q12 10 24 0"/>
+  <circle cx="256" cy="340" r="92" fill="#FFF3E2"/>
+  <g transform="translate(166.400 253) scale(.35)"><use href="#doll" fill="#D91E4A"/><circle cx="256" cy="158" r="58" fill="#FFF3E2"/><path fill="#FFF3E2" stroke="#FFF3E2" stroke-width="36" stroke-linejoin="round" d="M222 282v112l88-56z"/></g>
+</svg>

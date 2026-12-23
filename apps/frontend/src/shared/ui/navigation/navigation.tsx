@@ -31,7 +31,7 @@ const MOBILE_NAV_FULL_WIDTH = 10_000;
 
 const brandIcon = (
 	<img
-		src="/logos/chunky-wordmark-icon.png"
+		src="/logos/shelf-icon.svg"
 		alt=""
 		width={20}
 		height={20}

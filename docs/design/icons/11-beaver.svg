@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Бобр">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#35D0E6"/><stop offset="1" stop-color="#0A84C6"/></linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#A8602F"/><stop offset="1" stop-color="#7A3D18"/></linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h512v512H0z"/>
+  <circle cx="146" cy="126" r="42" fill="#7A3D18"/><circle cx="366" cy="126" r="42" fill="#7A3D18"/>
+  <circle cx="148" cy="130" r="20" fill="#E9B384"/><circle cx="364" cy="130" r="20" fill="#E9B384"/>
+  <path fill="url(#fur)" d="M256 74c96 0 148 58 152 142 4 96-52 184-152 184S100 312 104 216C108 132 160 74 256 74z"/>
+  <circle cx="184" cy="190" r="22" fill="#1E0E06"/><circle cx="328" cy="190" r="22" fill="#1E0E06"/>
+  <circle cx="191" cy="183" r="7" fill="#fff"/><circle cx="335" cy="183" r="7" fill="#fff"/>
+  <path fill="#F6D3AE" d="M256 222c62-22 116 6 116 54 0 40-52 58-116 40-64 18-116 0-116-40 0-48 54-76 116-54z"/>
+  <path fill="#1E0E06" d="M222 206h68c18 0 24 18 12 30l-28 26c-10 10-26 10-36 0l-28-26c-12-12-6-30 12-30z"/>
+  <path fill="#14171F" d="M0 338h512v108H0z"/>
+  <path stroke="#fff" stroke-opacity=".9" stroke-width="18" stroke-dasharray="26 26" d="M6 358h506M6 426h506"/>
+  <path fill="#fff" stroke="#14171F" stroke-width="8" d="M204 304h48v78a12 12 0 0 1-12 12h-24a12 12 0 0 1-12-12zM260 304h48v78a12 12 0 0 1-12 12h-24a12 12 0 0 1-12-12z"/>
+  <rect x="84" y="322" width="76" height="72" rx="34" fill="#7A3D18"/><rect x="352" y="322" width="76" height="72" rx="34" fill="#7A3D18"/>
+</svg>

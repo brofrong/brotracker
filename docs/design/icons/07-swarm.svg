@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Рой">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2A3B3A"/><stop offset="1" stop-color="#0C1414"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h512v512H0z"/>
+  <g fill="#C8F53C"><circle cx="160" cy="134" r="55"/><circle cx="160" cy="256" r="55"/><circle cx="160" cy="378" r="55"/><circle cx="266" cy="195" r="55"/><circle cx="266" cy="317" r="55"/></g>
+  <circle cx="372" cy="256" r="52" fill="url(#glass)" stroke="#fff" stroke-width="6"/>
+</svg>
