@@ -20,6 +20,7 @@
         "better-auth": "1.7.31",
         "drizzle-orm": "1.0.0-rc.5-ab785fc",
         "https-proxy-agent": "^9.1.0",
+        "neverthrow": "^8.2.0",
         "pino": "^10.4.0",
         "socks-proxy-agent": "^10.1.0",
         "ws": "^8.23.4",
