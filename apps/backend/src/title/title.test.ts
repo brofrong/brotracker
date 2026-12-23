@@ -260,6 +260,48 @@ describe("title.get", () => {
 		});
 	});
 
+	test("topic id takes its name and year from the known release", async () => {
+		const topicUrl = "https://rutracker.org/forum/viewtopic.php?t=42";
+		const release = {
+			title: "Матрица / The Matrix (Вачовски) [1999, США, BDRip 1080p] Dub",
+			topicUrl,
+		};
+		const asked: unknown[] = [];
+		const title = createTitleModule(
+			deps({
+				loadRelease: async (ref) => {
+					asked.push(ref);
+					return release;
+				},
+			}),
+		);
+
+		const result = await title.get({ id: `topic:${encodeTopicUrl(topicUrl)}` });
+
+		expect(asked).toEqual([{ topicUrl }]);
+		expect(result.metaStatus).toBe("empty");
+		expect(result.meta).toMatchObject({
+			name: "Матрица",
+			originalName: "The Matrix",
+			year: 1999,
+		});
+		expect(result.release).toEqual(release);
+	});
+
+	test("a failed release lookup leaves the topic page unnamed", async () => {
+		const title = createTitleModule(
+			deps({
+				loadRelease: async () => {
+					throw new Error("db down");
+				},
+			}),
+		);
+		const result = await title.get({
+			id: `topic:${encodeTopicUrl("https://rutracker.org/forum/viewtopic.php?t=1")}`,
+		});
+		expect(result.meta).toEqual(emptyMeta());
+	});
+
 	test("topic id without tmdb returns empty meta", async () => {
 		const topicUrl = "https://rutracker.org/forum/viewtopic.php?t=42";
 		const id = `topic:${encodeTopicUrl(topicUrl)}`;

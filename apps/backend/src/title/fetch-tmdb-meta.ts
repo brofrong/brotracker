@@ -1,10 +1,9 @@
-import { fetchWithProxy } from "../http/fetch-with-proxy";
 import type { TmdbCredentials } from "../settings/provider-settings";
-import { logger } from "../utils/logger";
+import { fetchTmdbJson } from "../tmdb/fetch-json";
 import type { FetchTmdbMetaOutcome, TitleKind } from "./title.types";
 import {
 	parseMovieDetails,
-	parseSimilar,
+	parseRecommendations,
 	parseTvDetails,
 	type TmdbCredits,
 	type TmdbMovieDetails,
@@ -12,43 +11,15 @@ import {
 	type TmdbTvDetails,
 } from "./tmdb-meta";
 
-const TMDB_BASE = "https://api.themoviedb.org/3";
+/** Everything the page needs in one TMDB request instead of one per block. */
+const APPENDED =
+	"credits,recommendations,similar,alternative_titles,translations";
 
-function tmdbAuthQuery(apiKey: string): string {
-	return `api_key=${encodeURIComponent(apiKey)}`;
-}
-
-async function fetchTmdbJson<T>(
-	path: string,
-	credentials: TmdbCredentials,
-	language: string,
-): Promise<T | null> {
-	const url = `${TMDB_BASE}${path}${
-		path.includes("?") ? "&" : "?"
-	}${tmdbAuthQuery(credentials.apiKey)}&language=${encodeURIComponent(language)}`;
-
-	try {
-		const response = await fetchWithProxy(url, {
-			headers: {
-				Accept: "application/json",
-			},
-			proxyUrl: credentials.proxyUrl,
-		});
-
-		if (!response.ok) {
-			logger.warn({ path, status: response.status }, "tmdb fetch failed");
-			return null;
-		}
-
-		return (await response.json()) as T;
-	} catch (err) {
-		logger.warn(
-			{ path, err: err instanceof Error ? err.message : String(err) },
-			"tmdb fetch error",
-		);
-		return null;
-	}
-}
+type Appended = {
+	credits?: TmdbCredits;
+	recommendations?: TmdbSimilarResponse;
+	similar?: TmdbSimilarResponse;
+};
 
 export function createFetchTmdbMeta(
 	resolveCredentials: () => Promise<TmdbCredentials | undefined>,
@@ -64,24 +35,19 @@ export function createFetchTmdbMeta(
 		}
 
 		const segment = kind === "films" ? "movie" : "tv";
-		const detailsPath = `/${segment}/${tmdbId}?append_to_response=alternative_titles,translations`;
-		const creditsPath = `/${segment}/${tmdbId}/credits`;
-		const similarPath = `/${segment}/${tmdbId}/similar`;
+		const details = await fetchTmdbJson<
+			(TmdbMovieDetails | TmdbTvDetails) & Appended
+		>(
+			`/${segment}/${tmdbId}?append_to_response=${APPENDED}`,
+			credentials,
+			language,
+		);
 
-		const [details, credits, similar] = await Promise.all([
-			fetchTmdbJson<TmdbMovieDetails | TmdbTvDetails>(
-				detailsPath,
-				credentials,
-				language,
-			),
-			fetchTmdbJson<TmdbCredits>(creditsPath, credentials, language),
-			fetchTmdbJson<TmdbSimilarResponse>(similarPath, credentials, language),
-		]);
-
-		if (!details || !credits) {
+		if (!details) {
 			return { status: "error" };
 		}
 
+		const credits = details.credits ?? {};
 		const parsed =
 			kind === "films"
 				? parseMovieDetails(details as TmdbMovieDetails, credits)
@@ -89,7 +55,14 @@ export function createFetchTmdbMeta(
 
 		return {
 			status: "ok",
-			meta: { ...parsed, similar: parseSimilar(similar, kind) },
+			meta: {
+				...parsed,
+				similar: parseRecommendations(
+					details.recommendations,
+					details.similar,
+					kind,
+				),
+			},
 		};
 	};
 }

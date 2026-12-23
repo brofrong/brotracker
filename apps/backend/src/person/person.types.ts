@@ -6,9 +6,15 @@ export type PersonCredit = {
 	kind: PersonCreditKind;
 	name: string;
 	character: string | null;
+	/** Key crew jobs on this title (TMDB names: "Director", "Writer", …). */
+	jobs: string[];
 	poster: string | null;
 	year: number | null;
 	rating: number | null;
+	/** How many people rated it — a steadier sign of "well known" than TMDB popularity. */
+	voteCount: number;
+	/** Talk shows, news and "as himself" appearances rather than a part. */
+	isGuest: boolean;
 };
 
 export type PersonView = {

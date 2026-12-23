@@ -136,7 +136,7 @@ const SCENE_SEASON_S_TOKEN_REGEX = tokenRegex(S_TOKEN, "u");
 
 type SeasonCandidate = { index: number; start: number; end: number | null };
 
-function findSeason(title: string): number | null {
+function findSeasonCandidate(title: string): SeasonCandidate | null {
 	// Collected into a plain array (rather than a `let best` mutated from a closure) so
 	// the final narrowing below is a normal, same-scope check: TS's control-flow analysis
 	// doesn't track reassignments of an outer `let` made from inside a nested function,
@@ -197,12 +197,34 @@ function findSeason(title: string): number | null {
 	if (candidates.length === 0) return null;
 	// The match that starts earliest in the title wins; ties keep the earlier-pushed
 	// candidate (rule 1 segments in order, then rule 2 groups in order, then rule 3).
-	const best = candidates.reduce((leftmost, candidate) =>
+	return candidates.reduce((leftmost, candidate) =>
 		candidate.index < leftmost.index ? candidate : leftmost,
 	);
+}
+
+function findSeason(title: string): number | null {
+	const best = findSeasonCandidate(title);
 	// A range ("Сезон: 1-10") or multi-season pack has no single season.
-	if (best.end !== null) return null;
-	return best.start;
+	return best && best.end === null ? best.start : null;
+}
+
+/** More seasons than any real pack; a wider "range" is a parsing accident. */
+const MAX_PACK_SEASONS = 60;
+
+/**
+ * Every season a release holds: `[2]` for one season, `[1, 2, 3]` for a
+ * "Сезон: 1-3" pack, `[1, 3]` for a "Сезон 1, 3" list, `[]` when the title names none.
+ */
+export function parseReleaseSeasons(title: string): number[] {
+	const best = findSeasonCandidate(title);
+	if (!best) return [];
+	const { start, end } = best;
+	if (end === null || end === start) return [start];
+	if (end < start || end - start >= MAX_PACK_SEASONS) return [];
+	const isList = /^\D*\d+\s*,/.test(title.slice(best.index));
+	return isList
+		? [start, end]
+		: Array.from({ length: end - start + 1 }, (_, i) => start + i);
 }
 
 function lastStandaloneYear(text: string): RegExpExecArray | null {

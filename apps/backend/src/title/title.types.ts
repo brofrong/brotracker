@@ -32,8 +32,32 @@ export type TitleCastMember = {
 };
 
 export type TitleCrewMember = {
+	/** TMDB person id — used to link to the person page. */
+	id?: number;
 	name: string;
 	job: string;
+};
+
+/** Facts for the title page header; absent when TMDB gave no metadata. */
+export type TitleFacts = {
+	tagline: string | null;
+	/** ISO 3166-1 codes; the UI names them in its own language. */
+	countries: string[];
+	/** tv facet: where it aired. */
+	networks: string[];
+	/** Release or first-air date, `YYYY-MM-DD`. */
+	releaseDate: string | null;
+	/** tv facet */
+	episodes: number | null;
+};
+
+export type TitleSeason = {
+	number: number;
+	name: string;
+	poster: string | null;
+	year: number | null;
+	episodes: number | null;
+	overview: string | null;
 };
 
 export type TitleSimilarItem = {
@@ -67,6 +91,15 @@ export type TitleMeta = {
 	seasonAirYears: Record<number, number>;
 	/** tv facet: year of the last aired episode. */
 	lastAirYear: number | null;
+	facts?: TitleFacts;
+	/** tv facet: regular seasons in order, then the specials (number 0). */
+	seasonList?: TitleSeason[];
+};
+
+/** A cached tracker release behind a `topic:` / `qb:` Title without TMDB metadata. */
+export type TitleRelease = {
+	title: string;
+	topicUrl: string | null;
 };
 
 export type TmdbRating = {
@@ -121,6 +154,8 @@ export type Title = {
 	ratings: TitleRating[];
 	/** The Title's watch (series follow or «Жду»); null when nothing watches it. */
 	watch: TitleWatchView | null;
+	/** Set only for `topic:` / `qb:` Titles whose release is known. */
+	release?: TitleRelease | null;
 };
 
 export type TmdbMeta = {
@@ -141,6 +176,8 @@ export type TmdbMeta = {
 	alternativeNames: string[];
 	seasonAirYears: Record<number, number>;
 	lastAirYear: number | null;
+	facts?: TitleFacts;
+	seasonList?: TitleSeason[];
 	voteAverage: number | null;
 	voteCount: number | null;
 };
@@ -263,6 +300,10 @@ export type TitleDeps = {
 		tmdbId: number,
 		language: string,
 	) => Promise<FetchTmdbMetaOutcome>;
+	/** The known release of a `topic:` / `qb:` Title, to name a page TMDB knows nothing about. */
+	loadRelease?: (
+		ref: { topicUrl: string } | { hash: string },
+	) => Promise<TitleRelease | null>;
 	getRatings: (ctx: RatingsContext) => Promise<TitleRating[]>;
 	searchTorrents: (query: string) => Promise<TitleTorrentsSearch>;
 	listTopicTorrents: () => Promise<TopicLiveTorrent[]>;

@@ -86,7 +86,7 @@ describe("parsePersonCredits", () => {
 		});
 	});
 
-	test("sorts by year desc and dedupes by titleId with cap of 24", () => {
+	test("returns the whole filmography, newest first, one entry per title", () => {
 		const cast = Array.from({ length: 30 }, (_, i) => ({
 			id: i + 1,
 			media_type: "movie",
@@ -96,7 +96,7 @@ describe("parsePersonCredits", () => {
 
 		const result = parsePersonCredits({ cast });
 
-		expect(result).toHaveLength(24);
+		expect(result).toHaveLength(30);
 		expect(result[0]?.year).toBe(2020);
 		const ids = result.map((c) => c.titleId);
 		expect(new Set(ids).size).toBe(ids.length);
@@ -108,6 +108,75 @@ describe("parsePersonCredits", () => {
 			],
 		});
 		expect(dup).toHaveLength(1);
+	});
+
+	test("merges roles and key crew jobs of one title", () => {
+		const film = {
+			id: 1,
+			media_type: "movie",
+			title: "John Wick",
+			release_date: "2014-10-24",
+			vote_count: 20000,
+		};
+		const result = parsePersonCredits({
+			cast: [
+				{ ...film, character: "John Wick" },
+				{ ...film, character: "Narrator" },
+			],
+			crew: [
+				{ ...film, job: "Executive Producer" },
+				{ ...film, job: "Executive Producer" },
+				{ ...film, job: "Thanks" },
+				{
+					id: 2,
+					media_type: "movie",
+					title: "Man of Tai Chi",
+					job: "Director",
+				},
+			],
+		});
+
+		expect(result).toHaveLength(2);
+		expect(result[0]).toMatchObject({
+			titleId: "tmdb:films:1",
+			character: "John Wick / Narrator",
+			jobs: ["Executive Producer"],
+			voteCount: 20000,
+			isGuest: false,
+		});
+		expect(result[1]).toMatchObject({
+			titleId: "tmdb:films:2",
+			character: null,
+			jobs: ["Director"],
+		});
+	});
+
+	test("marks talk shows and appearances as oneself as guest credits", () => {
+		const result = parsePersonCredits({
+			cast: [
+				{ id: 1, media_type: "tv", name: "Late Show", genre_ids: [10767] },
+				{
+					id: 2,
+					media_type: "movie",
+					title: "Side by Side",
+					character: "Self - Host",
+				},
+				{ id: 3, media_type: "movie", title: "Speed", character: "Jack" },
+				{
+					id: 4,
+					media_type: "movie",
+					title: "Selfless",
+					character: "Selfish Man",
+				},
+			],
+		});
+
+		expect(Object.fromEntries(result.map((c) => [c.name, c.isGuest]))).toEqual({
+			"Late Show": true,
+			"Side by Side": true,
+			Speed: false,
+			Selfless: false,
+		});
 	});
 
 	test("returns empty array for missing cast", () => {
