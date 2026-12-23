@@ -34,7 +34,7 @@ export const Route = createRootRoute({
 				content: "width=device-width, initial-scale=1",
 			},
 			{
-				title: "torrent-manager",
+				title: "Torrent Manager",
 			},
 		],
 		links: [

@@ -1,4 +1,4 @@
-# BroTracker
+# Torrent Manager
 
 Self-hosted torrent search and download helper. Search RuTracker, cache results locally, fetch covers, and download with the built-in torrent client — from one UI.
 

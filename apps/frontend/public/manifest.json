@@ -1,6 +1,6 @@
 {
-	"short_name": "torrent-manager",
-	"name": "torrent-manager",
+	"short_name": "Torrent Manager",
+	"name": "Torrent Manager",
 	"icons": [
 		{
 			"src": "favicon.ico",

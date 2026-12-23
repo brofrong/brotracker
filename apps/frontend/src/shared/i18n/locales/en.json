@@ -1,6 +1,6 @@
 {
 	"common": {
-		"brand": "torrent-manager",
+		"brand": "Torrent Manager",
 		"loading": "Loading",
 		"cancel": "Cancel",
 		"save": "Save",
@@ -126,7 +126,7 @@
 		"stats": "Stats",
 		"settings": "Settings",
 		"ariaLabel": "Navigation",
-		"brand": "torrent-manager"
+		"brand": "Torrent Manager"
 	},
 	"auth": {
 		"gate": {
@@ -138,7 +138,7 @@
 			"redirectingAria": "Redirecting to the sign-in page"
 		},
 		"login": {
-			"brand": "torrent-manager",
+			"brand": "Torrent Manager",
 			"loadingAria": "Loading",
 			"modeErrorTitle": "Could not determine auth mode",
 			"oidcRedirectAria": "Redirecting to sign-in",

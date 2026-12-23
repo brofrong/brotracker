@@ -1,6 +1,6 @@
 {
 	"common": {
-		"brand": "torrent-manager",
+		"brand": "Torrent Manager",
 		"loading": "Загрузка",
 		"cancel": "Отмена",
 		"save": "Сохранить",
@@ -134,7 +134,7 @@
 		"stats": "Статистика",
 		"settings": "Настройки",
 		"ariaLabel": "Навигация",
-		"brand": "torrent-manager"
+		"brand": "Torrent Manager"
 	},
 	"auth": {
 		"gate": {
@@ -146,7 +146,7 @@
 			"redirectingAria": "Перенаправление на страницу входа"
 		},
 		"login": {
-			"brand": "torrent-manager",
+			"brand": "Torrent Manager",
 			"loadingAria": "Загрузка",
 			"modeErrorTitle": "Не удалось определить режим авторизации",
 			"oidcRedirectAria": "Перенаправление на вход",
