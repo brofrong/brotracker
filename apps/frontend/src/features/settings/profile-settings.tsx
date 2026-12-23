@@ -17,8 +17,8 @@ import { useTranslation } from "react-i18next";
 
 import { authClient, signOutAndRedirect } from "#/shared/lib/auth-client";
 import { env } from "#/shared/lib/env";
+import { AppearanceControls } from "#/shared/ui/appearance-controls";
 import { LocaleToggle } from "#/shared/ui/LocaleToggle";
-import { ThemeToggle } from "#/shared/ui/ThemeToggle";
 
 export function ProfileSettings() {
 	const { t } = useTranslation(["settings", "common"]);
@@ -99,7 +99,7 @@ export function ProfileSettings() {
 						<Heading level={2}>{t("appearance.title")}</Heading>
 						<Text type="supporting">{t("appearance.description")}</Text>
 					</VStack>
-					<ThemeToggle />
+					<AppearanceControls />
 					<LocaleToggle />
 				</VStack>
 			</Card>

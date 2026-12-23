@@ -187,7 +187,7 @@ export function PageFooter({
 	);
 
 	return (
-		<LayoutFooter className="bg-body" hasDivider padding={3}>
+		<LayoutFooter hasDivider padding={3}>
 			<HStack gap={4} hAlign="between" vAlign="center" wrap="wrap">
 				<HStack gap={3} vAlign="center" wrap="wrap">
 					{freeSpaceOnDisk != null ? (

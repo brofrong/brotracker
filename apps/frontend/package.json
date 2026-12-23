@@ -10,7 +10,8 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"test": "vitest run",
-		"astryx": "bunx astryx"
+		"astryx": "bunx astryx",
+		"theme": "astryx theme build src/themes/glass/glassTheme.ts"
 	},
 	"dependencies": {
 		"@astryxdesign/cli": "^0.7.30",

@@ -400,7 +400,7 @@ export function TransfersPage() {
 	const isHidden = isLoading || error !== null;
 
 	const toolbar = (
-		<LayoutHeader className="bg-body" hasDivider padding={3}>
+		<LayoutHeader hasDivider padding={3}>
 			<VStack gap={3}>
 				<PageHeader
 					downloadSpeed={totals.downloadSpeed}

@@ -865,5 +865,25 @@
 		},
 		"empty": "Nothing on your watchlist yet",
 		"emptyFilter": "Nothing here"
+	},
+	"appearance": {
+		"accent": {
+			"label": "Accent color",
+			"description": "Buttons, links, selected items and the glow behind the page. Brightness adjusts so text always stays readable.",
+			"presets": {
+				"violet": "Violet",
+				"blue": "Blue",
+				"teal": "Teal",
+				"green": "Green",
+				"amber": "Amber",
+				"orange": "Orange",
+				"rose": "Rose",
+				"graphite": "Graphite"
+			},
+			"custom": "Custom",
+			"picker": "Pick a color",
+			"hex": "Color code",
+			"invalid": "Use a code like #6d4aff"
+		}
 	}
 }

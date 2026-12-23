@@ -1,14 +1,25 @@
 "use client";
 
 import { Theme } from "@astryxdesign/core/theme";
-import { stoneTheme } from "@astryxdesign/theme-stone/built";
 import {
 	createContext,
 	type ReactNode,
 	useCallback,
 	useContext,
+	useEffect,
+	useLayoutEffect,
+	useReducer,
 	useSyncExternalStore,
 } from "react";
+
+import { type AccentChoice, DEFAULT_ACCENT } from "#/shared/lib/accent";
+import {
+	ACCENT_STORAGE_KEY,
+	applyAccent,
+	readStoredAccent,
+	storeAccent,
+} from "#/shared/lib/accent-storage";
+import { glassTheme } from "#/themes/glass/glass.js";
 
 export type StoredThemeMode = "light" | "dark" | "auto";
 export type AstryxThemeMode = "light" | "dark" | "system";
@@ -32,13 +43,14 @@ function readStoredMode(): StoredThemeMode {
 	return "auto";
 }
 
-const themeListeners = new Set<() => void>();
+/** Shared by the color mode and the accent: both live in localStorage. */
+const appearanceListeners = new Set<() => void>();
 
-function subscribeThemeMode(onStoreChange: () => void) {
-	themeListeners.add(onStoreChange);
+function subscribeAppearance(onStoreChange: () => void) {
+	appearanceListeners.add(onStoreChange);
 
 	const onStorage = (event: StorageEvent) => {
-		if (event.key === THEME_STORAGE_KEY) {
+		if (event.key === THEME_STORAGE_KEY || event.key === ACCENT_STORAGE_KEY) {
 			onStoreChange();
 		}
 	};
@@ -46,13 +58,13 @@ function subscribeThemeMode(onStoreChange: () => void) {
 	window.addEventListener("storage", onStorage);
 
 	return () => {
-		themeListeners.delete(onStoreChange);
+		appearanceListeners.delete(onStoreChange);
 		window.removeEventListener("storage", onStorage);
 	};
 }
 
-function notifyThemeModeChange() {
-	for (const listener of themeListeners) {
+function notifyAppearanceChange() {
+	for (const listener of appearanceListeners) {
 		listener();
 	}
 }
@@ -71,6 +83,21 @@ type ThemeModeContextValue = {
 	setStoredMode: (mode: StoredThemeMode) => void;
 };
 
+function setAccent(accent: AccentChoice) {
+	storeAccent(accent);
+	notifyAppearanceChange();
+}
+
+/** The app's accent color: a preset name or a `#rrggbb` color. */
+export function useAccent() {
+	const accent = useSyncExternalStore(
+		subscribeAppearance,
+		readStoredAccent,
+		() => DEFAULT_ACCENT,
+	);
+	return { accent, setAccent };
+}
+
 const ThemeModeContext = createContext<ThemeModeContextValue | null>(null);
 
 export function useThemeMode() {
@@ -84,21 +111,35 @@ export function useThemeMode() {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
 	const storedMode = useSyncExternalStore(
-		subscribeThemeMode,
+		subscribeAppearance,
 		getThemeModeSnapshot,
 		getThemeModeServerSnapshot,
 	);
 
+	// Hydration starts from the server's "auto", and Theme then takes the stored
+	// mode off <html>. Rendering again before the browser paints brings it back;
+	// the store's own re-read comes after a frame in the wrong mode.
+	const [, renderStoredMode] = useReducer((count: number) => count + 1, 0);
+	useLayoutEffect(renderStoredMode, [renderStoredMode]);
+
 	const setStoredMode = useCallback((mode: StoredThemeMode) => {
 		window.localStorage.setItem(THEME_STORAGE_KEY, mode);
-		notifyThemeModeChange();
+		notifyAppearanceChange();
 	}, []);
+
+	const { accent } = useAccent();
+	// The <head> script has painted the stored accent already. This follows
+	// changes from other tabs and refreshes a copy saved by an older version. It
+	// reads storage itself: while hydrating, `accent` is still the default.
+	useEffect(() => {
+		applyAccent(readStoredAccent());
+	}, [accent]);
 
 	const mode = storedToAstryxMode(storedMode);
 
 	return (
 		<ThemeModeContext.Provider value={{ mode, storedMode, setStoredMode }}>
-			<Theme theme={stoneTheme} mode={mode}>
+			<Theme theme={glassTheme} mode={mode}>
 				{children}
 			</Theme>
 		</ThemeModeContext.Provider>

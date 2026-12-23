@@ -12,6 +12,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { LocaleProvider } from "#/shared/i18n/locale-provider";
+import { accentFlashScript } from "#/shared/lib/accent-storage";
 import { queryClient } from "#/shared/lib/trpc";
 import { AuthGate } from "#/shared/ui/AuthGate";
 import Navigation, {
@@ -81,6 +82,7 @@ function AppFrame({ children }: { children: React.ReactNode }) {
 		<AppShell
 			height="fill"
 			contentPadding={0}
+			variant="section"
 			sideNav={<Navigation />}
 			mobileNav={{ content: <MobileNavigation /> }}
 		>
@@ -91,11 +93,14 @@ function AppFrame({ children }: { children: React.ReactNode }) {
 
 function RootDocument({ children }: { children: React.ReactNode }) {
 	return (
-		<html lang="ru-RU" suppressHydrationWarning>
+		// The theme name is here for the first paint; the root Theme keeps it.
+		<html data-astryx-theme="glass" lang="ru-RU" suppressHydrationWarning>
 			<head>
 				<HeadContent />
 				{/* Static inline script (no user input) to avoid a theme flash */}
 				<script dangerouslySetInnerHTML={{ __html: themeFlashScript }} />
+				{/* Static inline script to paint the stored accent before the first frame */}
+				<script dangerouslySetInnerHTML={{ __html: accentFlashScript }} />
 				{/* Static inline script (no user input) to set <html lang> before paint */}
 				<script dangerouslySetInnerHTML={{ __html: localeFlashScript }} />
 			</head>
