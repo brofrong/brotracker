@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useTitleLibrary } from "#/shared/lib/title-library";
 import { trpc } from "#/shared/lib/trpc";
 import { AppLinks } from "#/shared/ui/app-links";
+import { BackButton } from "#/shared/ui/back-button";
 import { TmdbAttribution } from "#/shared/ui/tmdb-attribution";
 
 import { type FilmographyFilters, filmographyStats } from "./filmography";
@@ -64,6 +65,7 @@ export function PersonPage({
 		<AppLinks>
 			<Section padding={4} variant="transparent">
 				<VStack gap={6} width="100%">
+					<BackButton />
 					<PersonHero
 						person={data}
 						stats={filmographyStats(

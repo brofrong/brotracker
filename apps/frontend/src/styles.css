@@ -14,7 +14,14 @@
  * surfaces may paint an opaque page background.
  */
 body {
-	background-image: var(--glass-canvas);
+	/* Safari colors its own bars with this; the page itself is all canvas. */
+	background-color: var(--glass-page-top);
+	background-image:
+		var(--glass-canvas),
+		linear-gradient(
+			var(--color-background-body),
+			var(--color-background-body)
+		);
 	background-attachment: fixed;
 }
 
@@ -23,6 +30,32 @@ body {
 .astryx-app-shell-header {
 	position: relative;
 	z-index: 20;
+}
+
+/*
+ * The page and the phone's bottom bar share the screen: the shell takes what the
+ * bar leaves, and each screen edge's safe area is padded once, by whoever
+ * touches it.
+ */
+.app-frame {
+	padding-block-start: env(safe-area-inset-top, 0px);
+}
+.app-frame > .astryx-app-shell {
+	flex: 1;
+	height: auto;
+	min-height: 0;
+}
+.app-bottom-nav {
+	flex-shrink: 0;
+	padding-block-end: env(safe-area-inset-bottom, 0px);
+	background-color: var(--glass-panel);
+	-webkit-tap-highlight-color: transparent;
+	user-select: none;
+}
+@media (width < 48rem) {
+	.app-frame [role="main"] {
+		padding-block-end: 0;
+	}
 }
 
 /*

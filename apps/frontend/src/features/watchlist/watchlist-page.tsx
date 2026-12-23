@@ -242,10 +242,13 @@ function WatchLists({
 							{ACTIVE_STAGES.map((stage) => (
 								<Tab
 									endContent={
-										<Badge
-											label={String(groups[stage].length)}
-											variant="neutral"
-										/>
+										// Zeros push the last tab off a phone's screen.
+										isMobile && groups[stage].length === 0 ? null : (
+											<Badge
+												label={String(groups[stage].length)}
+												variant="neutral"
+											/>
+										)
 									}
 									key={stage}
 									label={t(`stage.${stage}`)}

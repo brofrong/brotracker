@@ -33,6 +33,7 @@ import type { Translate } from "#/shared/i18n/translate";
 import type { LibraryStatus } from "#/shared/lib/title-library";
 import { trpc } from "#/shared/lib/trpc";
 import { personHref } from "#/shared/ui/app-links";
+import { BackButton } from "#/shared/ui/back-button";
 import { LibraryBadge } from "#/shared/ui/library-badge";
 
 import { WaitButton } from "./wait-button";
@@ -684,6 +685,13 @@ export function TitleHero({
 			padding={4}
 			width="100%"
 		>
+			<BackButton
+				className={
+					meta.backdrop
+						? "absolute start-3 top-3 rounded-full bg-(--glass-overlay)"
+						: undefined
+				}
+			/>
 			<HStack gap={3} vAlign="end" width="100%" wrap="nowrap">
 				{poster}
 				<StackItem className="min-w-0" size="fill">
@@ -724,7 +732,7 @@ export function TitleHero({
 	return (
 		<MediaTheme mode="dark">
 			<Section
-				className="relative isolate overflow-hidden rounded-xl bg-body text-primary"
+				className="relative isolate overflow-hidden bg-body text-primary"
 				padding={0}
 			>
 				<img

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -162,6 +163,7 @@ function WaitingPanel({
 	const { t } = useTranslation("title");
 	const { t: tWatchlist } = useTranslation("watchlist");
 	const { bcp47 } = useLocale();
+	const { isMobile } = useAppShellMobile();
 	const entryStyle = useEntryAnimation("fadeIn");
 	const now = new Date();
 	const answer = isSearching
@@ -192,7 +194,10 @@ function WaitingPanel({
 						</Text>
 					</HStack>
 					<Button
-						icon={<Icon icon={SlidersHorizontal} size="sm" />}
+						// On a phone the icon would cut the label short.
+						icon={
+							isMobile ? undefined : <Icon icon={SlidersHorizontal} size="sm" />
+						}
 						label={t("wait.edit")}
 						onClick={onEdit}
 						size="sm"

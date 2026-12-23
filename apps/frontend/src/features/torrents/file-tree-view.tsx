@@ -1,3 +1,4 @@
+import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -42,6 +43,7 @@ export function FileTreeView({
 	onPlay?: (index: number) => void;
 }) {
 	const { t } = useTranslation("transfers");
+	const { isMobile } = useAppShellMobile();
 	const tree = useMemo(() => buildTree(files), [files]);
 	/** Left out of the download: the backend refuses to stream these. */
 	const excluded = new Set(
@@ -59,10 +61,24 @@ export function FileTreeView({
 			node.kind === "file" && node.length > 0
 				? node.progressBytes / node.length
 				: 0;
+		const hasProgress = mode === "runtime" && node.kind === "file";
+		// No room beside the name on a phone: the numbers go under it.
+		const phoneLabel = (
+			<VStack gap={0.5} width="100%">
+				<Text type="body" wordBreak="break-word">
+					{node.name}
+				</Text>
+				<Text hasTabularNumbers type="supporting">
+					{hasProgress
+						? `${formatProgress(progress)} · ${formatBytes(node.length)}`
+						: formatBytes(node.length)}
+				</Text>
+			</VStack>
+		);
 
 		return {
 			id: node.kind === "dir" ? `dir:${node.path}` : `file:${node.index}`,
-			label: node.name,
+			label: isMobile ? phoneLabel : node.name,
 			isExpanded: node.kind === "dir",
 			children: node.kind === "dir" ? node.children.map(toItem) : undefined,
 			startContent: (
@@ -76,7 +92,7 @@ export function FileTreeView({
 			),
 			endContent: (
 				<HStack gap={2} vAlign="center">
-					{mode === "runtime" && node.kind === "file" ? (
+					{hasProgress && !isMobile ? (
 						<HStack className="w-28" gap={2} vAlign="center">
 							<ProgressBar
 								isLabelHidden
@@ -89,9 +105,11 @@ export function FileTreeView({
 							</Text>
 						</HStack>
 					) : null}
-					<Text color="secondary" hasTabularNumbers type="supporting">
-						{formatBytes(node.length)}
-					</Text>
+					{isMobile ? null : (
+						<Text color="secondary" hasTabularNumbers type="supporting">
+							{formatBytes(node.length)}
+						</Text>
+					)}
 					{mode === "runtime" &&
 					onPlay &&
 					node.kind === "file" &&
@@ -112,9 +130,15 @@ export function FileTreeView({
 
 	return (
 		<VStack gap={2} width="100%">
-			<HStack gap={2} wrap="wrap">
+			<HStack
+				gap={isMobile ? 0 : 2}
+				isScrollable={isMobile}
+				wrap={isMobile ? "nowrap" : "wrap"}
+			>
 				{QUICK_MODES.map((quickMode) => (
 					<Button
+						// Scrolls sideways when the row is too narrow, never cut short.
+						className="shrink-0"
 						key={quickMode}
 						label={t(`files.${quickMode}`)}
 						onClick={() => onChange(quickSelect(files, quickMode), quickMode)}

@@ -101,6 +101,7 @@ export function PersonFilmography({
 					))}
 				</SegmentedControl>
 				<Selector
+					presentation="adaptive"
 					isLabelHidden
 					label={t("filters.sort")}
 					onChange={(value) =>
@@ -115,6 +116,7 @@ export function PersonFilmography({
 				/>
 				{stats.hasBothRoles ? (
 					<Selector
+						presentation="adaptive"
 						isLabelHidden
 						label={t("filters.role")}
 						onChange={(value) =>

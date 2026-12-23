@@ -2,7 +2,7 @@
 
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { useToast } from "@astryxdesign/core/Toast";
@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 
 import { getAuthBaseURL } from "#/shared/lib/auth-client";
 import { queryClient, trpc } from "#/shared/lib/trpc";
+import { AdaptiveDialog } from "#/shared/ui/adaptive-dialog";
 
 import { copyPendingText } from "./copy-text";
 
@@ -23,7 +24,9 @@ type Props = {
 
 export function PlayerDialog({ target, onOpenChange }: Props) {
 	return (
-		<Dialog
+		<AdaptiveDialog
+			label={target?.name ?? ""}
+			sheetHeight="hug"
 			isOpen={target !== null}
 			maxHeight="90dvh"
 			onOpenChange={onOpenChange}
@@ -36,7 +39,7 @@ export function PlayerDialog({ target, onOpenChange }: Props) {
 					target={target}
 				/>
 			) : null}
-		</Dialog>
+		</AdaptiveDialog>
 	);
 }
 

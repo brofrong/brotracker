@@ -1,9 +1,12 @@
 "use client";
 
+import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
 import { Center } from "@astryxdesign/core/Center";
+import type { DropdownMenuOption } from "@astryxdesign/core/DropdownMenu";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
 import { Section } from "@astryxdesign/core/Section";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
@@ -11,9 +14,11 @@ import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Clapperboard, Link2, Trash2 } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useLocale } from "#/shared/i18n/locale-provider";
 import {
 	getOptimisticStartedState,
 	getOptimisticStoppedState,
@@ -34,10 +39,15 @@ import {
 	type PauseAction,
 	TransfersTableSkeleton,
 } from "./detailed-view";
+import { DiskFree } from "./disk-free";
 import { FilterChips, StatusChips } from "./filter-chips";
+import { GlobalLimitControl } from "./global-limit-control";
 import { LinkTitleDialog, type LinkTitleTarget } from "./link-title-dialog";
 import { PageFooter } from "./page-footer";
 import { PageHeader } from "./page-header";
+import { PhoneFiltersSheet } from "./phone-filters-sheet";
+import { PhoneSelectionBar } from "./phone-selection-bar";
+import { PhoneToolbar } from "./phone-toolbar";
 import { PlayerDialog, type PlayerTarget } from "./player-dialog";
 import { SidePanel } from "./side-panel";
 import { SimpleView, SimpleViewSkeleton } from "./simple-view";
@@ -52,6 +62,7 @@ import {
 	type TorrentFilters,
 	visibleSelection,
 } from "./torrent-filters";
+import { DEFAULT_SORT, sortTorrents, type TorrentSort } from "./torrent-sort";
 import { loadView, saveView, type TorrentsView } from "./view-preference";
 
 /** `dragover` repeats while a drag is over the page; this long without one ends it. */
@@ -73,6 +84,8 @@ export function TransfersPage() {
 	const toast = useToast();
 	const navigate = useNavigate();
 	const { t } = useTranslation("transfers");
+	const { bcp47 } = useLocale();
+	const { isMobile } = useAppShellMobile();
 
 	const transferLinksQuery = useQuery({
 		...trpc.title.transferLinks.queryOptions(),
@@ -82,9 +95,16 @@ export function TransfersPage() {
 	const [transfers, setTransfers] = useState<LiveTransfer[]>([]);
 	/** The torrent shown in the side panel. */
 	const [selectedHash, setSelectedHash] = useState<string | null>(null);
-	const [view, setView] = useState<TorrentsView>(() =>
+	const [savedView, setView] = useState<TorrentsView>(() =>
 		loadView(browserStorage()),
 	);
+	// The table needs a wide screen. On a phone the cards take over its filters,
+	// sorting, row actions and selection; the saved choice waits for a desktop.
+	const view = isMobile ? "simple" : savedView;
+	const hasAllFilters = isMobile || view === "detailed";
+	const [phoneSort, setPhoneSort] = useState<TorrentSort>(DEFAULT_SORT);
+	const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+	const [isSelecting, setIsSelecting] = useState(false);
 
 	// Several TMDB requests per linked title and no server cache: ask rarely.
 	const transferCardsQuery = useQuery({
@@ -95,7 +115,7 @@ export function TransfersPage() {
 	});
 	const [search, setSearch] = useState("");
 	const [bucketFilter, setBucketFilter] = useState<StatusBucket>("all");
-	// Kept across view switches, applied only in the detailed view.
+	// Kept across view switches, applied only where their chips are shown.
 	const [presetFilter, setPresetFilter] = useState("");
 	const [trackerFilter, setTrackerFilter] = useState<TrackerChip>("all");
 	const [columns, setColumns] = useState<ColumnId[]>(() =>
@@ -103,7 +123,7 @@ export function TransfersPage() {
 	);
 	const downloadsQuery = useQuery({
 		...trpc.settings.downloads.get.queryOptions(),
-		enabled: view === "detailed",
+		enabled: hasAllFilters,
 	});
 	const [isLoading, setIsLoading] = useState(true);
 	const [isConnected, setIsConnected] = useState(false);
@@ -251,8 +271,9 @@ export function TransfersPage() {
 	}, [transfers]);
 
 	const isDetailed = view === "detailed";
-	const presetId = isDetailed && presetFilter ? presetFilter : null;
-	const tracker = isDetailed && trackerFilter !== "all" ? trackerFilter : null;
+	const presetId = hasAllFilters && presetFilter ? presetFilter : null;
+	const tracker =
+		hasAllFilters && trackerFilter !== "all" ? trackerFilter : null;
 	const filters = useMemo(
 		(): TorrentFilters => ({
 			bucket: bucketFilter,
@@ -399,6 +420,112 @@ export function TransfersPage() {
 		tracker !== null;
 	const isHidden = isLoading || error !== null;
 
+	const filterRows = [
+		{
+			label: t("filters.presetLabel"),
+			chips: (
+				<FilterChips
+					label={t("filters.presetLabel")}
+					onChange={setPresetFilter}
+					options={[
+						{ value: "", label: t("filters.allPresets") },
+						...(downloadsQuery.data?.presets ?? []).map((preset) => ({
+							value: preset.id,
+							label: preset.name,
+						})),
+					]}
+					resetValue=""
+					value={presetFilter}
+				/>
+			),
+		},
+		{
+			label: t("filters.trackerLabel"),
+			chips: (
+				<FilterChips
+					label={t("filters.trackerLabel")}
+					onChange={setTrackerFilter}
+					options={TRACKER_CHIPS.map((item) => ({
+						value: item,
+						label: t(`filters.trackers.${item}`),
+					}))}
+					resetValue="all"
+					value={trackerFilter}
+				/>
+			),
+		},
+	];
+
+	const stopSelecting = () => {
+		setIsSelecting(false);
+		setSelectedKeys(new Set());
+	};
+	const cardMenu = (torrent: LiveTransfer): DropdownMenuOption[] => {
+		const titleId = titleLinks?.[torrent.id];
+		return [
+			...(titleId
+				? [
+						{
+							id: "open-title",
+							label: t("menu.openTitle"),
+							icon: <Icon icon={Clapperboard} size="sm" />,
+							onClick: () =>
+								void navigate({ to: "/title/$id", params: { id: titleId } }),
+						},
+					]
+				: []),
+			{
+				id: "link-title",
+				label: titleId ? t("menu.relinkTitle") : t("menu.linkTitle"),
+				icon: <Icon icon={Link2} size="sm" />,
+				onClick: () => setLinkTarget({ hash: torrent.id, name: torrent.name }),
+			},
+			{ type: "divider" },
+			{
+				id: "delete",
+				label: t("deleteTooltip"),
+				icon: <Icon color="error" icon={Trash2} size="sm" />,
+				onClick: () => requestDelete([torrent.id]),
+			},
+		];
+	};
+	const phoneProps = {
+		summary: (
+			<HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
+				<GlobalLimitControl
+					downloadSpeed={totals.downloadSpeed}
+					uploadSpeed={totals.uploadSpeed}
+				/>
+				<DiskFree />
+			</HStack>
+		),
+		menuFor: cardMenu,
+		selectedKeys: isSelecting ? selectedKeys : null,
+		onToggleSelected: (hash: string) =>
+			setSelectedKeys((current) => {
+				const next = new Set(current);
+				if (!next.delete(hash)) next.add(hash);
+				return next;
+			}),
+	};
+
+	const phoneToolbar = (
+		<PhoneToolbar
+			filterCount={
+				[
+					phoneSort !== DEFAULT_SORT,
+					presetId !== null,
+					tracker !== null,
+				].filter(Boolean).length
+			}
+			onAdd={() => openAdd(null)}
+			onOpenFilters={() => setIsFiltersOpen(true)}
+			onPauseAction={runPauseAction}
+			onSearchChange={setSearch}
+			onSelect={() => setIsSelecting(true)}
+			search={search}
+		/>
+	);
 	const toolbar = (
 		<LayoutHeader hasDivider padding={3}>
 			<VStack gap={3}>
@@ -418,29 +545,9 @@ export function TransfersPage() {
 							counts={bucketCounts}
 							onBucketChange={setBucketFilter}
 						/>
-						<FilterChips
-							label={t("filters.presetLabel")}
-							onChange={setPresetFilter}
-							options={[
-								{ value: "", label: t("filters.allPresets") },
-								...(downloadsQuery.data?.presets ?? []).map((preset) => ({
-									value: preset.id,
-									label: preset.name,
-								})),
-							]}
-							resetValue=""
-							value={presetFilter}
-						/>
-						<FilterChips
-							label={t("filters.trackerLabel")}
-							onChange={setTrackerFilter}
-							options={TRACKER_CHIPS.map((item) => ({
-								value: item,
-								label: t(`filters.trackers.${item}`),
-							}))}
-							resetValue="all"
-							value={trackerFilter}
-						/>
+						{filterRows.map(({ label, chips }) => (
+							<Fragment key={label}>{chips}</Fragment>
+						))}
 						<ColumnPicker columns={columns} onChange={handleColumnsChange} />
 					</HStack>
 				) : null}
@@ -497,7 +604,10 @@ export function TransfersPage() {
 								onPlay={(hash, fileIdx, name) =>
 									setPlayTarget({ hash, fileIdx, name })
 								}
-								torrents={scoped}
+								phone={isMobile ? phoneProps : undefined}
+								torrents={
+									isMobile ? sortTorrents(scoped, phoneSort, bcp47) : scoped
+								}
 							/>
 						)}
 
@@ -512,22 +622,51 @@ export function TransfersPage() {
 					</LayoutContent>
 				}
 				footer={
-					<PageFooter
-						count={transfers.length}
-						downloadSpeed={totals.downloadSpeed}
-						error={error}
-						isConnected={isConnected}
-						onClearSelection={() => setSelectedKeys(new Set())}
-						onOpenTitle={openSelectedTitle}
-						onPauseAction={runPauseAction}
-						onRequestDelete={requestDelete}
-						selectedIds={view === "detailed" ? selectedIds : []}
-						uploadSpeed={totals.uploadSpeed}
-					/>
+					isMobile ? (
+						isSelecting ? (
+							<PhoneSelectionBar
+								onClose={stopSelecting}
+								onPauseAction={runPauseAction}
+								onRequestDelete={requestDelete}
+								onSelectAll={() =>
+									setSelectedKeys(new Set(visible.map((item) => item.id)))
+								}
+								selectedIds={selectedIds}
+							/>
+						) : undefined
+					) : (
+						<PageFooter
+							count={transfers.length}
+							downloadSpeed={totals.downloadSpeed}
+							error={error}
+							isConnected={isConnected}
+							onClearSelection={() => setSelectedKeys(new Set())}
+							onOpenTitle={openSelectedTitle}
+							onPauseAction={runPauseAction}
+							onRequestDelete={requestDelete}
+							selectedIds={view === "detailed" ? selectedIds : []}
+							uploadSpeed={totals.uploadSpeed}
+						/>
+					)
 				}
-				header={toolbar}
+				header={isMobile ? phoneToolbar : toolbar}
 				height="fill"
 			/>
+			{isMobile ? (
+				<PhoneFiltersSheet
+					filters={filterRows}
+					isOpen={isFiltersOpen}
+					onOpenChange={setIsFiltersOpen}
+					onReset={() => {
+						setPhoneSort(DEFAULT_SORT);
+						setPresetFilter("");
+						setTrackerFilter("all");
+					}}
+					onSortChange={setPhoneSort}
+					resultCount={visible.length}
+					sort={phoneSort}
+				/>
+			) : null}
 			<SidePanel
 				hash={selectedHash}
 				onClose={() => setSelectedHash(null)}

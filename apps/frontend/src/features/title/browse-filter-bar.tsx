@@ -94,6 +94,7 @@ export function BrowseFilterBar({
 			>
 				{isTextSearch ? null : (
 					<Selector
+						presentation="adaptive"
 						isLabelHidden
 						label={t("browse.genreLabel")}
 						onChange={(genre) => change({ genre })}
@@ -109,6 +110,7 @@ export function BrowseFilterBar({
 					/>
 				)}
 				<Selector
+					presentation="adaptive"
 					hasSearch
 					isLabelHidden
 					label={t("browse.yearLabel")}
@@ -122,6 +124,7 @@ export function BrowseFilterBar({
 				/>
 				{isTextSearch ? null : (
 					<Selector
+						presentation="adaptive"
 						isLabelHidden
 						label={t("browse.sortLabel")}
 						onChange={(sort) =>

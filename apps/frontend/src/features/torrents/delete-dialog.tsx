@@ -2,7 +2,7 @@
 
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 
 import { formatBytes } from "#/shared/lib/format";
 import type { LiveTransfer } from "#/shared/lib/trpc-subscription";
+import { AdaptiveDialog } from "#/shared/ui/adaptive-dialog";
 
 import { freedBytes, hasLinkedTitle } from "./delete-targets";
 
@@ -24,8 +25,11 @@ type Props = {
 
 /** Delete one or several Transfers, keeping or removing their files. */
 export function DeleteDialog({ targets, onOpenChange, ...props }: Props) {
+	const { t } = useTranslation("transfers");
 	return (
-		<Dialog
+		<AdaptiveDialog
+			label={t("deleteDialog.action")}
+			sheetHeight="hug"
 			isOpen={targets.length > 0}
 			onOpenChange={onOpenChange}
 			purpose="form"
@@ -34,7 +38,7 @@ export function DeleteDialog({ targets, onOpenChange, ...props }: Props) {
 			{targets.length > 0 ? (
 				<DeleteForm onOpenChange={onOpenChange} targets={targets} {...props} />
 			) : null}
-		</Dialog>
+		</AdaptiveDialog>
 	);
 }
 

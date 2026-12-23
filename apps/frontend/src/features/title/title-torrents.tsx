@@ -242,6 +242,7 @@ export function TitleTorrentsList({
 			) : null}
 			{isTv && seasonCount != null ? (
 				<Selector
+					presentation="adaptive"
 					hasClear
 					label={t("torrents.seasonLabel")}
 					onChange={onSeasonChange}

@@ -94,15 +94,18 @@ export function groupForSimpleView<
 	T extends Pick<FilterableTorrent, "stateKind"> & { addedOn: number },
 >(
 	torrents: readonly T[],
+	/** The list comes in the order the person picked: keep it. */
+	isSorted = false,
 ): Record<"downloading" | "error" | "ready" | "paused", T[]> {
 	const inBuckets = (...buckets: TransferBucket[]) =>
 		torrents.filter((torrent) => buckets.includes(bucketOf(torrent)));
+	const ready = inBuckets("ready", "seeding");
 	return {
 		downloading: inBuckets("downloading"),
 		error: inBuckets("error"),
-		ready: inBuckets("ready", "seeding").sort(
-			(left, right) => right.addedOn - left.addedOn,
-		),
+		ready: isSorted
+			? ready
+			: ready.sort((left, right) => right.addedOn - left.addedOn),
 		paused: inBuckets("paused"),
 	};
 }

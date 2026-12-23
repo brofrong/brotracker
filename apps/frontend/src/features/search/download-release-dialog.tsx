@@ -2,7 +2,7 @@
 
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 
 import { formatBytes } from "#/shared/lib/format";
 import { trpc } from "#/shared/lib/trpc";
+import { AdaptiveDialog } from "#/shared/ui/adaptive-dialog";
 
 import { defaultFolderId } from "./default-folder";
 import type { Release } from "./release-view";
@@ -65,7 +66,9 @@ export function DownloadReleaseDialog({
 	});
 
 	return (
-		<Dialog
+		<AdaptiveDialog
+			label={t("dialog.title")}
+			sheetHeight="hug"
 			isOpen={release !== null}
 			onOpenChange={(isOpen) => {
 				if (!isOpen) {
@@ -168,6 +171,6 @@ export function DownloadReleaseDialog({
 					}
 				/>
 			) : null}
-		</Dialog>
+		</AdaptiveDialog>
 	);
 }

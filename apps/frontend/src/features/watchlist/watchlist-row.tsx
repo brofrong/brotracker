@@ -209,6 +209,7 @@ export function WatchlistRow({
 					<MoreMenu
 						items={actions.menuFor(item)}
 						label={t("menu.label")}
+						presentation="adaptive"
 						size="sm"
 					/>
 				</HStack>

@@ -2,6 +2,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 
+import { useSettingsCompact } from "#/features/settings/use-settings-compact";
 import { WorkerDetailPage } from "#/features/workers/worker-detail-page";
 
 export const Route = createFileRoute("/settings/workers/$id")({
@@ -10,5 +11,6 @@ export const Route = createFileRoute("/settings/workers/$id")({
 
 function WorkerDetailRoute() {
 	const { id } = Route.useParams();
-	return <WorkerDetailPage key={id} id={id} />;
+	const isCompact = useSettingsCompact();
+	return <WorkerDetailPage key={id} hasBackLink={!isCompact} id={id} />;
 }

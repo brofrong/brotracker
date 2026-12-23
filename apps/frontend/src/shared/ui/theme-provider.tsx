@@ -12,7 +12,11 @@ import {
 	useSyncExternalStore,
 } from "react";
 
-import { type AccentChoice, DEFAULT_ACCENT } from "#/shared/lib/accent";
+import {
+	type AccentChoice,
+	DEFAULT_ACCENT,
+	pageTopColor,
+} from "#/shared/lib/accent";
 import {
 	ACCENT_STORAGE_KEY,
 	applyAccent,
@@ -25,6 +29,16 @@ export type StoredThemeMode = "light" | "dark" | "auto";
 export type AstryxThemeMode = "light" | "dark" | "system";
 
 const THEME_STORAGE_KEY = "theme";
+
+/** Both `theme-color` tags take the picked mode; "auto" gives each its own back. */
+function paintBrowserBars(stored: StoredThemeMode, accent: AccentChoice) {
+	for (const meta of document.querySelectorAll<HTMLMetaElement>(
+		'meta[name="theme-color"]',
+	)) {
+		const own = meta.media.includes("dark") ? "dark" : "light";
+		meta.content = pageTopColor(accent, stored === "auto" ? own : stored);
+	}
+}
 
 function storedToAstryxMode(stored: StoredThemeMode): AstryxThemeMode {
 	return stored === "auto" ? "system" : stored;
@@ -134,6 +148,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		applyAccent(readStoredAccent());
 	}, [accent]);
+
+	useEffect(() => paintBrowserBars(storedMode, accent), [storedMode, accent]);
 
 	const mode = storedToAstryxMode(storedMode);
 

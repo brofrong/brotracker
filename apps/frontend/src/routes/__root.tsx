@@ -1,6 +1,7 @@
 "use client";
 
 import { AppShell } from "@astryxdesign/core/AppShell";
+import { VStack } from "@astryxdesign/core/Stack";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -12,12 +13,12 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { LocaleProvider } from "#/shared/i18n/locale-provider";
+import { DEFAULT_ACCENT, pageTopColor } from "#/shared/lib/accent";
 import { accentFlashScript } from "#/shared/lib/accent-storage";
 import { queryClient } from "#/shared/lib/trpc";
 import { AuthGate } from "#/shared/ui/AuthGate";
-import Navigation, {
-	MobileNavigation,
-} from "#/shared/ui/navigation/navigation";
+import { BottomNav } from "#/shared/ui/navigation/bottom-nav";
+import Navigation from "#/shared/ui/navigation/navigation";
 import { ThemeProvider } from "#/shared/ui/theme-provider";
 
 import appCss from "../styles.css?url";
@@ -31,10 +32,31 @@ export const Route = createRootRoute({
 			},
 			{
 				name: "viewport",
-				content: "width=device-width, initial-scale=1",
+				content: "width=device-width, initial-scale=1, viewport-fit=cover",
 			},
 			{
 				title: "Torrent Manager",
+			},
+			// The label under the icon: the full name does not fit there.
+			{
+				name: "apple-mobile-web-app-title",
+				content: "Torrents",
+			},
+			{
+				name: "mobile-web-app-capable",
+				content: "yes",
+			},
+			// The browser's own bars. ThemeProvider follows the color mode picked in
+			// the app, which can differ from the system's.
+			{
+				name: "theme-color",
+				content: pageTopColor(DEFAULT_ACCENT, "light"),
+				media: "(prefers-color-scheme: light)",
+			},
+			{
+				name: "theme-color",
+				content: pageTopColor(DEFAULT_ACCENT, "dark"),
+				media: "(prefers-color-scheme: dark)",
 			},
 		],
 		links: [
@@ -69,6 +91,8 @@ export const Route = createRootRoute({
 const themeFlashScript = `(function(){try{var s=localStorage.getItem("theme");if(s==="light"||s==="dark"){document.documentElement.setAttribute("data-theme",s)}else{document.documentElement.removeAttribute("data-theme")}}catch(e){}})();`;
 const localeFlashScript = `(function(){try{var l=localStorage.getItem("locale");document.documentElement.lang=l==="en"?"en-US":"ru-RU"}catch(e){document.documentElement.lang="ru-RU"}})();`;
 
+const NO_DRAWER = { hasToggle: false, content: <></> };
+
 function AppFrame({ children }: { children: React.ReactNode }) {
 	const pathname = useRouterState({
 		select: (state) => state.location.pathname,
@@ -79,15 +103,19 @@ function AppFrame({ children }: { children: React.ReactNode }) {
 	}
 
 	return (
-		<AppShell
-			height="fill"
-			contentPadding={0}
-			variant="section"
-			sideNav={<Navigation />}
-			mobileNav={{ content: <MobileNavigation /> }}
-		>
-			{children}
-		</AppShell>
+		<VStack className="app-frame" gap={0} height="100dvh" width="100%">
+			<AppShell
+				height="fill"
+				contentPadding={0}
+				variant="section"
+				sideNav={<Navigation />}
+				// On a phone BottomNav replaces the sidebar: no top bar, no drawer.
+				mobileNav={NO_DRAWER}
+			>
+				{children}
+			</AppShell>
+			<BottomNav />
+		</VStack>
 	);
 }
 
@@ -116,7 +144,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				</ThemeProvider>
 				<TanStackDevtools
 					config={{
-						position: "bottom-right",
+						position: "middle-right",
 					}}
 					plugins={[
 						{

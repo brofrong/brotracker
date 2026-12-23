@@ -1,8 +1,10 @@
 "use client";
 
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
+import { Icon } from "@astryxdesign/core/Icon";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useQuery } from "@tanstack/react-query";
+import { Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -121,12 +123,14 @@ export function WatchMenu({ hash, name, onPlay }: Props) {
 	return (
 		<DropdownMenu
 			button={{
+				icon: <Icon icon={Play} size="sm" />,
 				label: t("watch.button"),
 				size: "sm",
 				isDisabled: isUnwatchable,
 				tooltip: isUnwatchable ? t("watch.noFiles") : undefined,
 			}}
 			isMenuOpen={isOpen}
+			presentation="adaptive"
 			items={
 				isLoading
 					? [{ id: "loading", label: t("watch.loading"), isDisabled: true }]

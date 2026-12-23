@@ -124,6 +124,8 @@
 		"torrents": "Torrents",
 		"stats": "Stats",
 		"settings": "Settings",
+		"more": "More",
+		"back": "Back",
 		"ariaLabel": "Navigation",
 		"brand": "Torrent Manager"
 	},
@@ -996,7 +998,7 @@
 		"addDialog": {
 			"title": "Add torrent",
 			"dropLabel": "Torrent files",
-			"chooseFile": "Choose a file on your computer…",
+			"chooseFile": "Choose a file…",
 			"or": "or",
 			"magnetLabel": "Magnet link or hash",
 			"magnetPlaceholder": "magnet:?xt=urn:btih:…",
@@ -1017,10 +1019,11 @@
 			"subfolder": "Subfolder",
 			"selected": "Selected {{size}}",
 			"selectedFree": "Selected {{size}} · free after download {{free}}",
-			"back": "← Back",
+			"back": "Back",
 			"cancel": "Cancel",
-			"addPaused": "⏸ Add paused",
-			"download": "▶ Download",
+			"addPaused": "Add paused",
+			"addPausedShort": "Paused",
+			"download": "Download",
 			"alreadyAdded": "Already added",
 			"itemAdded": "Added",
 			"itemsLabel": "Torrents",
@@ -1043,7 +1046,7 @@
 			"progress": "Progress of {{name}}"
 		},
 		"watch": {
-			"button": "▶ Watch",
+			"button": "Watch",
 			"noFiles": "No files are ready yet",
 			"playlist": "Season playlist",
 			"loading": "Loading…",
@@ -1074,6 +1077,25 @@
 		},
 		"card": {
 			"downloaded": "{{done}} of {{total}}"
+		},
+		"phone": {
+			"more": "More actions",
+			"select": "Select several",
+			"selectAll": "All",
+			"stopSelecting": "Stop selecting",
+			"filters": "Order and filters",
+			"filtersActive": "Order and filters, changed: {{count}}",
+			"sortLabel": "Show first",
+			"sort": {
+				"added": "Newest",
+				"name": "By name",
+				"size": "Largest",
+				"speed": "Fastest",
+				"progress": "Unfinished"
+			},
+			"reset": "Reset",
+			"show_one": "Show {{count}} torrent",
+			"show_other": "Show {{count}} torrents"
 		},
 		"columnPicker": "Columns",
 		"panel": {
