@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { createTmdbBrowse, mapBrowseItem, type TmdbBrowseItem } from "./browse";
+import {
+	createTmdbBrowse,
+	mapBrowseItem,
+	mapSuggestItem,
+	type TmdbBrowseItem,
+} from "./browse";
 
 describe("mapBrowseItem", () => {
 	test("maps movie row to films title card", () => {
@@ -209,5 +214,234 @@ describe("createTmdbBrowse", () => {
 		await expect(browse.fetchTrending(1, "ru-RU")).resolves.toEqual({
 			status: "error",
 		});
+	});
+});
+
+describe("mapSuggestItem", () => {
+	test("keeps the original name and uses the small poster", () => {
+		expect(
+			mapSuggestItem({
+				id: 42,
+				media_type: "movie",
+				title: "Дюна",
+				original_title: "Dune",
+				poster_path: "/dune.jpg",
+				release_date: "2021-10-22",
+				vote_average: 7.8,
+			}),
+		).toEqual({
+			titleId: "tmdb:films:42",
+			name: "Дюна",
+			originalName: "Dune",
+			poster: "https://image.tmdb.org/t/p/w92/dune.jpg",
+			year: 2021,
+			kind: "films",
+			rating: 7.8,
+		});
+	});
+
+	test("drops an original name that repeats the name", () => {
+		expect(
+			mapSuggestItem({
+				id: 1,
+				media_type: "tv",
+				name: "Andor",
+				original_name: " andor ",
+			})?.originalName,
+		).toBeNull();
+	});
+
+	test("skips people", () => {
+		expect(
+			mapSuggestItem({ id: 1, media_type: "person", name: "Someone" }),
+		).toBeNull();
+	});
+});
+
+describe("createTmdbBrowse: suggest, filtered search, discover", () => {
+	type Page = { total_pages?: number; results: TmdbBrowseItem[] };
+
+	/** Answers by TMDB path; records every requested URL. */
+	function browseWith(pages: Record<string, Page | number>) {
+		const urls: URL[] = [];
+		const browse = createTmdbBrowse({
+			resolveCredentials: async () => ({ apiKey: "k", proxyUrl: null }),
+			now: () => new Date("2026-12-23T10:00:00Z"),
+			fetchJson: async (raw) => {
+				const url = new URL(raw);
+				urls.push(url);
+				const page = pages[url.pathname.replace("/3", "")];
+				if (page === undefined) {
+					throw new Error(`unexpected ${url.pathname}`);
+				}
+				return typeof page === "number"
+					? new Response("nope", { status: page })
+					: new Response(
+							JSON.stringify({
+								page: Number(url.searchParams.get("page")),
+								...page,
+							}),
+						);
+			},
+		});
+		return { browse, urls };
+	}
+
+	const film = (id: number): TmdbBrowseItem => ({ id, title: `Film ${id}` });
+	const show = (id: number): TmdbBrowseItem => ({ id, name: `Show ${id}` });
+
+	test("suggest returns at most `limit` titles without people", async () => {
+		const { browse, urls } = browseWith({
+			"/search/multi": {
+				results: [
+					{ id: 5, media_type: "person", name: "Actor" },
+					{ ...film(1), media_type: "movie" },
+					{ ...show(2), media_type: "tv" },
+					{ ...film(3), media_type: "movie" },
+				],
+			},
+		});
+		const outcome = await browse.suggest("du", 2, "ru-RU");
+		expect(urls[0]?.searchParams.get("query")).toBe("du");
+		expect(
+			outcome.status === "ok" && outcome.data.map((item) => item.titleId),
+		).toEqual(["tmdb:films:1", "tmdb:tv:2"]);
+	});
+
+	test("search with a kind and a year asks that kind's endpoint", async () => {
+		const { browse, urls } = browseWith({
+			"/search/tv": { total_pages: 2, results: [show(7)] },
+		});
+		const outcome = await browse.search(
+			{ query: "Andor", kind: "tv", year: 2022 },
+			1,
+			"ru-RU",
+		);
+		expect(urls).toHaveLength(1);
+		expect(urls[0]?.searchParams.get("first_air_date_year")).toBe("2022");
+		expect(outcome).toMatchObject({
+			status: "ok",
+			data: { totalPages: 2, items: [{ titleId: "tmdb:tv:7" }] },
+		});
+	});
+
+	test("search with only a year interleaves films and series", async () => {
+		const { browse, urls } = browseWith({
+			"/search/movie": { total_pages: 1, results: [film(1), film(2)] },
+			"/search/tv": { total_pages: 3, results: [show(1)] },
+		});
+		const outcome = await browse.search(
+			{ query: "Dune", year: 2021 },
+			1,
+			"ru-RU",
+		);
+		expect(
+			urls
+				.find((url) => url.pathname.endsWith("/movie"))
+				?.searchParams.get("primary_release_year"),
+		).toBe("2021");
+		expect(outcome).toMatchObject({
+			status: "ok",
+			data: {
+				totalPages: 3,
+				items: [
+					{ titleId: "tmdb:films:1" },
+					{ titleId: "tmdb:tv:1" },
+					{ titleId: "tmdb:films:2" },
+				],
+			},
+		});
+	});
+
+	test("discover without filters is the trending list", async () => {
+		const { browse } = browseWith({
+			"/trending/all/day": {
+				results: [{ ...film(1), media_type: "movie" }],
+			},
+			"/trending/tv/day": { results: [show(2)] },
+		});
+		expect(await browse.discover({}, 1, "ru-RU")).toMatchObject({
+			data: { items: [{ titleId: "tmdb:films:1" }] },
+		});
+		expect(await browse.discover({ kind: "tv" }, 1, "ru-RU")).toMatchObject({
+			data: { items: [{ titleId: "tmdb:tv:2" }] },
+		});
+	});
+
+	test("discover maps the genre per kind and the decade to dates", async () => {
+		const { browse, urls } = browseWith({
+			"/discover/movie": { results: [film(1)] },
+			"/discover/tv": { results: [show(2)] },
+		});
+		await browse.discover(
+			{ genre: "scifi", years: { from: 2010, to: 2019 } },
+			1,
+			"ru-RU",
+		);
+		const byPath = (path: string) =>
+			urls.find((url) => url.pathname.endsWith(path))?.searchParams;
+		expect(byPath("/discover/movie")?.get("with_genres")).toBe("878");
+		expect(byPath("/discover/tv")?.get("with_genres")).toBe("10765");
+		expect(byPath("/discover/movie")?.get("primary_release_date.gte")).toBe(
+			"2010-01-01",
+		);
+		expect(byPath("/discover/tv")?.get("first_air_date.lte")).toBe(
+			"2019-12-31",
+		);
+		expect(byPath("/discover/tv")?.get("sort_by")).toBe("popularity.desc");
+	});
+
+	test("discover asks films only for a genre series don't have", async () => {
+		const { browse, urls } = browseWith({
+			"/discover/movie": { results: [film(1)] },
+		});
+		await browse.discover({ genre: "horror" }, 1, "ru-RU");
+		expect(urls).toHaveLength(1);
+		expect(
+			await browse.discover({ genre: "horror", kind: "tv" }, 1, "ru-RU"),
+		).toEqual({ status: "ok", data: { items: [], page: 1, totalPages: 1 } });
+	});
+
+	test("newest hides unreleased titles, rating needs enough votes", async () => {
+		const { browse, urls } = browseWith({
+			"/discover/movie": { results: [film(1)] },
+		});
+		await browse.discover({ kind: "films", sort: "newest" }, 1, "ru-RU");
+		expect(urls[0]?.searchParams.get("sort_by")).toBe(
+			"primary_release_date.desc",
+		);
+		expect(urls[0]?.searchParams.get("primary_release_date.lte")).toBe(
+			"2026-12-23",
+		);
+		await browse.discover({ kind: "films", sort: "rating" }, 1, "ru-RU");
+		expect(urls[1]?.searchParams.get("sort_by")).toBe("vote_average.desc");
+		expect(Number(urls[1]?.searchParams.get("vote_count.gte"))).toBeGreaterThan(
+			100,
+		);
+	});
+
+	test("one failed half still shows the other; both failed is an error", async () => {
+		const half = browseWith({
+			"/discover/movie": 500,
+			"/discover/tv": { results: [show(2)] },
+		});
+		expect(
+			await half.browse.discover({ genre: "drama" }, 1, "ru-RU"),
+		).toMatchObject({ status: "ok", data: { items: [{ kind: "tv" }] } });
+
+		const none = browseWith({ "/discover/movie": 500, "/discover/tv": 500 });
+		expect(await none.browse.discover({ genre: "drama" }, 1, "ru-RU")).toEqual({
+			status: "error",
+		});
+	});
+
+	test("skips a kind that has no such page and caps the page count", async () => {
+		const { browse } = browseWith({
+			"/discover/movie": { total_pages: 9000, results: [film(1)] },
+			"/discover/tv": { total_pages: 1, results: [] },
+		});
+		expect(await browse.discover({ genre: "drama" }, 2, "ru-RU")).toMatchObject(
+			{ status: "ok", data: { totalPages: 500 } },
+		);
 	});
 });
