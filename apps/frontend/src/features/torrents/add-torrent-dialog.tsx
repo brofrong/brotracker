@@ -1,9 +1,11 @@
 "use client";
 
+import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { DialogHeader } from "@astryxdesign/core/Dialog";
 import { FileInput } from "@astryxdesign/core/FileInput";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Spinner } from "@astryxdesign/core/Spinner";
@@ -12,6 +14,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useToast } from "@astryxdesign/core/Toast";
 import type { TFunction } from "i18next";
+import { ArrowLeft, Pause, Play } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -132,6 +135,7 @@ function AddTorrentFlow({
 	submitRef: { current: (() => void) | null };
 }) {
 	const { t } = useTranslation(["transfers", "common"]);
+	const { isMobile } = useAppShellMobile();
 	const toast = useToast();
 
 	const [items, setItems] = useState(() => initialItems(initial));
@@ -497,30 +501,48 @@ function AddTorrentFlow({
 											})}
 								</Text>
 							</HStack>
-							<HStack gap={2} wrap="wrap">
+							<HStack
+								gap={2}
+								width={isMobile ? "100%" : undefined}
+								wrap={isMobile ? "nowrap" : "wrap"}
+							>
 								<Button
+									icon={<Icon icon={ArrowLeft} size="sm" />}
 									isDisabled={isSubmitting}
+									isIconOnly={isMobile}
 									label={t("addDialog.back")}
 									onClick={() => start([])}
 									variant="ghost"
 								/>
+								{/* A sheet is closed by its cross or a swipe down. */}
+								{isMobile ? null : (
+									<Button
+										label={t("addDialog.cancel")}
+										onClick={() => onOpenChange(false)}
+										variant="ghost"
+									/>
+								)}
 								<Button
-									label={t("addDialog.cancel")}
-									onClick={() => onOpenChange(false)}
-									variant="ghost"
-								/>
-								<Button
+									icon={<Icon icon={Pause} size="sm" />}
 									isDisabled={!canSubmit}
-									label={t("addDialog.addPaused")}
+									label={
+										isMobile
+											? t("addDialog.addPausedShort")
+											: t("addDialog.addPaused")
+									}
 									onClick={() => void submit(true)}
 								/>
-								<Button
-									isDisabled={!canSubmit}
-									isLoading={isSubmitting}
-									label={t("addDialog.download")}
-									onClick={() => void submit(false)}
-									variant="primary"
-								/>
+								<StackItem size={isMobile ? "fill" : undefined}>
+									<Button
+										icon={<Icon color="inherit" icon={Play} size="sm" />}
+										isDisabled={!canSubmit}
+										isLoading={isSubmitting}
+										label={t("addDialog.download")}
+										onClick={() => void submit(false)}
+										variant="primary"
+										width={isMobile ? "100%" : undefined}
+									/>
+								</StackItem>
 							</HStack>
 						</HStack>
 					) : (

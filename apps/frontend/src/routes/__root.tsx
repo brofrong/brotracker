@@ -13,12 +13,13 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { LocaleProvider } from "#/shared/i18n/locale-provider";
+import { DEFAULT_ACCENT, pageTopColor } from "#/shared/lib/accent";
 import { accentFlashScript } from "#/shared/lib/accent-storage";
 import { queryClient } from "#/shared/lib/trpc";
 import { AuthGate } from "#/shared/ui/AuthGate";
 import { BottomNav } from "#/shared/ui/navigation/bottom-nav";
 import Navigation from "#/shared/ui/navigation/navigation";
-import { PAGE_COLOR, ThemeProvider } from "#/shared/ui/theme-provider";
+import { ThemeProvider } from "#/shared/ui/theme-provider";
 
 import appCss from "../styles.css?url";
 import "#/shared/i18n";
@@ -49,12 +50,12 @@ export const Route = createRootRoute({
 			// the app, which can differ from the system's.
 			{
 				name: "theme-color",
-				content: PAGE_COLOR.light,
+				content: pageTopColor(DEFAULT_ACCENT, "light"),
 				media: "(prefers-color-scheme: light)",
 			},
 			{
 				name: "theme-color",
-				content: PAGE_COLOR.dark,
+				content: pageTopColor(DEFAULT_ACCENT, "dark"),
 				media: "(prefers-color-scheme: dark)",
 			},
 		],
@@ -143,7 +144,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				</ThemeProvider>
 				<TanStackDevtools
 					config={{
-						position: "bottom-right",
+						position: "middle-right",
 					}}
 					plugins={[
 						{

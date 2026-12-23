@@ -1019,10 +1019,11 @@
 			"subfolder": "Subfolder",
 			"selected": "Selected {{size}}",
 			"selectedFree": "Selected {{size}} · free after download {{free}}",
-			"back": "← Back",
+			"back": "Back",
 			"cancel": "Cancel",
-			"addPaused": "⏸ Add paused",
-			"download": "▶ Download",
+			"addPaused": "Add paused",
+			"addPausedShort": "Paused",
+			"download": "Download",
 			"alreadyAdded": "Already added",
 			"itemAdded": "Added",
 			"itemsLabel": "Torrents",
@@ -1045,7 +1046,7 @@
 			"progress": "Progress of {{name}}"
 		},
 		"watch": {
-			"button": "▶ Watch",
+			"button": "Watch",
 			"noFiles": "No files are ready yet",
 			"playlist": "Season playlist",
 			"loading": "Loading…",

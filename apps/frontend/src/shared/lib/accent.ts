@@ -212,6 +212,13 @@ const VARIABLES = {
 
 export type BrandVariable = keyof typeof VARIABLES;
 
+/** What the page shows along its top edge: the first glow over the page color. */
+export function pageTopColor(choice: AccentChoice, side: ThemeSide): string {
+	const { body, glow } = GLASS_SURFACES[side];
+	const shade = deriveAccent(accentColor(choice))[side].glow;
+	return rgbToHex(mix(hexToRgb(body), hexToRgb(shade), glow.alpha));
+}
+
 /** The variables on <html> that the glass theme's accent tokens read. */
 export function accentCssVariables(
 	choice: AccentChoice,

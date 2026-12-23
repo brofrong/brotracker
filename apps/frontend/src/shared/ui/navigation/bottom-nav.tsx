@@ -3,7 +3,7 @@
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Icon } from "@astryxdesign/core/Icon";
 import { List, ListItem } from "@astryxdesign/core/List";
-import { HStack } from "@astryxdesign/core/Stack";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronRight, Ellipsis, type LucideIcon } from "lucide-react";
@@ -108,21 +108,23 @@ export function BottomNav() {
 				padding={2}
 			>
 				<AppLinks>
-					<List density="spacious">
-						{MORE_SECTIONS.map((section) => (
-							<ListItem
-								endContent={
-									<Icon color="secondary" icon={ChevronRight} size="sm" />
-								}
-								href={section.href}
-								isSelected={isInSection(section, pathname)}
-								key={section.id}
-								label={t(section.id)}
-								onClick={() => setIsMoreOpen(false)}
-								startContent={<Icon icon={section.icon} />}
-							/>
-						))}
-					</List>
+					{/* A ListItem with `href` has no click handler of its own. */}
+					<VStack onClick={() => setIsMoreOpen(false)} width="100%">
+						<List density="spacious">
+							{MORE_SECTIONS.map((section) => (
+								<ListItem
+									endContent={
+										<Icon color="secondary" icon={ChevronRight} size="sm" />
+									}
+									href={section.href}
+									isSelected={isInSection(section, pathname)}
+									key={section.id}
+									label={t(section.id)}
+									startContent={<Icon icon={section.icon} />}
+								/>
+							))}
+						</List>
+					</VStack>
 				</AppLinks>
 			</BottomSheet>
 		</>

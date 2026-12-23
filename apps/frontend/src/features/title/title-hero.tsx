@@ -686,7 +686,11 @@ export function TitleHero({
 			width="100%"
 		>
 			<BackButton
-				className={meta.backdrop ? "absolute start-3 top-3" : undefined}
+				className={
+					meta.backdrop
+						? "absolute start-3 top-3 rounded-full bg-(--glass-overlay)"
+						: undefined
+				}
 			/>
 			<HStack gap={3} vAlign="end" width="100%" wrap="nowrap">
 				{poster}
@@ -728,7 +732,7 @@ export function TitleHero({
 	return (
 		<MediaTheme mode="dark">
 			<Section
-				className="relative isolate overflow-hidden rounded-xl bg-body text-primary"
+				className="relative isolate overflow-hidden bg-body text-primary"
 				padding={0}
 			>
 				<img

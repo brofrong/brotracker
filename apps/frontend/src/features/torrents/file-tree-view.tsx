@@ -137,6 +137,8 @@ export function FileTreeView({
 			>
 				{QUICK_MODES.map((quickMode) => (
 					<Button
+						// Scrolls sideways when the row is too narrow, never cut short.
+						className="shrink-0"
 						key={quickMode}
 						label={t(`files.${quickMode}`)}
 						onClick={() => onChange(quickSelect(files, quickMode), quickMode)}

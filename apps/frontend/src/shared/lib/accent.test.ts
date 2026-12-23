@@ -10,6 +10,7 @@ import {
 	canvasTones,
 	DEFAULT_ACCENT,
 	deriveAccent,
+	pageTopColor,
 	parseAccent,
 	textTones,
 } from "./accent";
@@ -121,6 +122,20 @@ describe("accentCssVariables", () => {
 		for (const [name, value] of Object.entries(accentCssVariables("teal"))) {
 			expect(name).toMatch(/^--brand-[a-z-]+-(light|dark)$/);
 			expect(value).toMatch(/^#[0-9a-f]{6}$/);
+		}
+	});
+});
+
+describe("pageTopColor", () => {
+	it("follows the mode and the accent, starting from the page color", () => {
+		const light = pageTopColor("violet", "light");
+		expect(light).not.toBe(pageTopColor("violet", "dark"));
+		expect(light).not.toBe(pageTopColor("teal", "light"));
+		for (const side of ["light", "dark"] as const) {
+			// The bars hold the system's own text: keep them close to the page.
+			const page = hexToRgb(GLASS_SURFACES[side].body);
+			const bar = hexToRgb(pageTopColor("violet", side));
+			expect(contrast(page, bar)).toBeLessThan(1.6);
 		}
 	});
 });

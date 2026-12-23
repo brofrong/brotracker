@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { LayoutFooter } from "@astryxdesign/core/Layout";
@@ -70,6 +71,18 @@ export function SaveBar({
 	onDiscard: () => void;
 }) {
 	const { t } = useTranslation(["settings", "common"]);
+	const { isMobile } = useAppShellMobile();
+
+	// A phone has no height to spare for a bar with nothing to do or say.
+	if (
+		isMobile &&
+		!isDirty &&
+		!save.isPending &&
+		!save.isSuccess &&
+		!save.error
+	) {
+		return null;
+	}
 
 	const state = save.isPending
 		? ({ variant: "accent", label: t("form.saving") } as const)

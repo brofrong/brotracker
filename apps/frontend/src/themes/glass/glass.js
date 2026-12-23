@@ -226,6 +226,7 @@ export const glassTheme = {
     "--glass-blur": "blur(24px) saturate(1.6)",
     "--glass-edge": "light-dark(#ffffffb3, #ffffff1a)",
     "--glass-shine": "inset 0 1px 0 light-dark(#ffffffcc, #ffffff14), 0 0 0 1px light-dark(#25252a0f, #00000066)",
+    "--glass-page-top": "light-dark(color-mix(in srgb, var(--brand-glow-light, #caccff) 75%, #f0f0f7), color-mix(in srgb, var(--brand-glow-dark, #1e1a46) 75%, #0d0d14))",
     "--glass-canvas": "radial-gradient(70rem 52rem at 0% 0%, light-dark(color-mix(in srgb, var(--brand-glow-light, #caccff) 75%, transparent), color-mix(in srgb, var(--brand-glow-dark, #1e1a46) 75%, transparent)), transparent), radial-gradient(64rem 56rem at 100% 100%, light-dark(color-mix(in srgb, var(--brand-glow-alt-light, #f2bcef) 75%, transparent), color-mix(in srgb, var(--brand-glow-alt-dark, #351034) 75%, transparent)), transparent)"
   },
   __localTokenOwners: {
@@ -235,6 +236,7 @@ export const glassTheme = {
     "--glass-blur": "glass",
     "--glass-edge": "glass",
     "--glass-shine": "glass",
+    "--glass-page-top": "glass",
     "--glass-canvas": "glass"
   },
   __localTokenLineage: ["glass"],
@@ -618,7 +620,8 @@ export const glassTheme = {
         "padding": "var(--spacing-3)"
       },
       "variant:muted": {
-        "--color-text-secondary": "light-dark(#525259, #c6c6cf)"
+        "--color-text-secondary": "light-dark(#525259, #c6c6cf)",
+        "backgroundColor": "var(--glass-card)"
       },
       "variant:blue": {
         "--color-text-secondary": "light-dark(#525259, #f0f0f9)"
@@ -824,6 +827,13 @@ export const glassTheme = {
             "--size-element-sm": "36px",
             "--size-element-md": "44px",
             "--size-element-lg": "48px"
+          },
+          "components": {
+            "collapsible-trigger": {
+              "base": {
+                "minHeight": "var(--size-element-md)"
+              }
+            }
           }
         }
       },
@@ -838,6 +848,13 @@ export const glassTheme = {
             "--size-element-sm": "36px",
             "--size-element-md": "44px",
             "--size-element-lg": "48px"
+          },
+          "components": {
+            "collapsible-trigger": {
+              "base": {
+                "minHeight": "var(--size-element-md)"
+              }
+            }
           },
           "localTokens": {
             "--glass-blur": "blur(12px) saturate(1.4)"

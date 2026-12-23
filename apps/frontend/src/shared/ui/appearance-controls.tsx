@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { Center } from "@astryxdesign/core/Center";
 import {
 	SegmentedControl,
@@ -36,6 +37,10 @@ export function AppearanceControls() {
 function ThemeModeControl() {
 	const { storedMode, setStoredMode } = useThemeMode();
 	const { t } = useTranslation("common");
+	const { isMobile } = useAppShellMobile();
+	// On a phone the icons would cut the labels short.
+	const icon = (Glyph: typeof Sun) =>
+		isMobile ? undefined : <Glyph size={16} />;
 
 	return (
 		<SegmentedControl
@@ -47,17 +52,17 @@ function ThemeModeControl() {
 			<SegmentedControlItem
 				value="light"
 				label={t("theme.light")}
-				icon={<Sun size={16} />}
+				icon={icon(Sun)}
 			/>
 			<SegmentedControlItem
 				value="dark"
 				label={t("theme.dark")}
-				icon={<Moon size={16} />}
+				icon={icon(Moon)}
 			/>
 			<SegmentedControlItem
 				value="auto"
 				label={t("theme.system")}
-				icon={<SunMoon size={16} />}
+				icon={icon(SunMoon)}
 			/>
 		</SegmentedControl>
 	);

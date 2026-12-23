@@ -63,6 +63,7 @@ export function ReleaseFilterBar({
 			<HStack gap={2} vAlign="center" width="100%" wrap="wrap">
 				{qualities.length > 1 || filters.quality ? (
 					<Selector
+						presentation="adaptive"
 						isLabelHidden
 						label={t("filters.quality")}
 						onChange={(value) =>
@@ -87,6 +88,7 @@ export function ReleaseFilterBar({
 				) : null}
 				{trackers.length > 1 || filters.tracker ? (
 					<Selector
+						presentation="adaptive"
 						isLabelHidden
 						label={t("filters.tracker")}
 						onChange={(value) =>
@@ -104,6 +106,7 @@ export function ReleaseFilterBar({
 					/>
 				) : null}
 				<Selector
+					presentation="adaptive"
 					isLabelHidden
 					label={t("sort.label")}
 					onChange={(value) =>

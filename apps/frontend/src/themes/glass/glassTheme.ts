@@ -64,6 +64,12 @@ const TOUCH_SIZES = {
 	"--size-element-md": "44px",
 	"--size-element-lg": "48px",
 } as const;
+/** A disclosure row is only as tall as its text; a finger needs more. */
+const TOUCH_COMPONENTS = {
+	"collapsible-trigger": {
+		base: { minHeight: "var(--size-element-md)" },
+	},
+} as const;
 
 export const colorModes = ["light", "dark"] as const;
 
@@ -101,6 +107,11 @@ export const glassTheme = defineTheme({
 		/** Hairline around glass, and the lit upper rim inside it. */
 		"--glass-edge": lightDark("#ffffffb3", "#ffffff1a"),
 		"--glass-shine": `inset 0 1px 0 ${lightDark("#ffffffcc", "#ffffff14")}, 0 0 0 1px ${lightDark("#25252a0f", "#00000066")}`,
+		/** The canvas along the top edge, for the bars Safari draws around a page. */
+		"--glass-page-top": lightDark(
+			`color-mix(in srgb, ${glowLight} ${light.glow.alpha * 100}%, ${light.body})`,
+			`color-mix(in srgb, ${glowDark} ${dark.glow.alpha * 100}%, ${dark.body})`,
+		),
 		/** The lit page canvas the glass sits on. */
 		"--glass-canvas": [
 			`radial-gradient(70rem 52rem at 0% 0%, ${lightDark(fade(glowLight, light.glow.alpha), fade(glowDark, dark.glow.alpha))}, transparent)`,
@@ -115,11 +126,15 @@ export const glassTheme = defineTheme({
 
 	adaptations: {
 		rules: [
-			{ when: { pointer: "coarse" }, value: { tokens: TOUCH_SIZES } },
+			{
+				when: { pointer: "coarse" },
+				value: { tokens: TOUCH_SIZES, components: TOUCH_COMPONENTS },
+			},
 			{
 				when: { width: { below: "md" } },
 				value: {
 					tokens: TOUCH_SIZES,
+					components: TOUCH_COMPONENTS,
 					// A phone's GPU pays for the blur radius on every frame.
 					localTokens: { "--glass-blur": "blur(12px) saturate(1.4)" },
 				},
@@ -178,6 +193,8 @@ export const glassTheme = defineTheme({
 				backgroundColor: "var(--glass-card)",
 				borderColor: "var(--color-border)",
 			},
+			// Sits inside another card: a second sheet of glass, not a gray block.
+			"variant:muted": { backgroundColor: "var(--glass-card)" },
 		},
 
 		dialog: {
