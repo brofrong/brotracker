@@ -288,12 +288,6 @@
 		"feedEmpty": "Nothing here yet.",
 		"feedFailed": "This list didn't load",
 		"retry": "Try again",
-		"marks": {
-			"downloaded": "Downloaded",
-			"downloading": "Downloading",
-			"tracking": "Following",
-			"waiting": "Waiting"
-		},
 		"notice": {
 			"noKey": {
 				"title": "Connect TMDB",

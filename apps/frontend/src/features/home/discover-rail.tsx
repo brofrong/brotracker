@@ -1,6 +1,5 @@
 "use client";
 
-import { AspectRatio } from "@astryxdesign/core/AspectRatio";
 import { Button } from "@astryxdesign/core/Button";
 import { Carousel } from "@astryxdesign/core/Carousel";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -9,14 +8,15 @@ import {
 	SegmentedControl,
 	SegmentedControlItem,
 } from "@astryxdesign/core/SegmentedControl";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TitleCardSkeleton } from "#/shared/ui/title-card";
+
 import { DiscoverCard } from "./discover-card";
-import type { DiscoverFeeds, FeedId, TitleMarks } from "./home-view";
+import type { DiscoverFeeds, FeedId, TitleStatuses } from "./home-view";
 
 export type Rail = {
 	id: "trending" | "films" | "series" | "soon";
@@ -31,11 +31,7 @@ function RailSkeleton() {
 	return (
 		<HStack className="overflow-hidden" gap={3} width="100%">
 			{SKELETON_CARDS.map((key, index) => (
-				<VStack className="w-44 shrink-0" key={key}>
-					<AspectRatio ratio={1 / 2}>
-						<Skeleton index={index} />
-					</AspectRatio>
-				</VStack>
+				<TitleCardSkeleton index={index} key={key} />
 			))}
 		</HStack>
 	);
@@ -45,14 +41,14 @@ function RailSkeleton() {
 export function DiscoverRail({
 	rail,
 	feeds,
-	marks,
+	statuses,
 	isRetrying,
 	onRetry,
 }: {
 	rail: Rail;
 	/** `undefined` while the lists are loading. */
 	feeds: DiscoverFeeds | undefined;
-	marks: TitleMarks;
+	statuses: TitleStatuses;
 	isRetrying: boolean;
 	onRetry: () => void;
 }) {
@@ -105,7 +101,7 @@ export function DiscoverRail({
 						<DiscoverCard
 							item={item}
 							key={item.titleId}
-							mark={marks[item.titleId]}
+							status={statuses[item.titleId]}
 							showsDate={rail.showsDates ?? false}
 						/>
 					))}

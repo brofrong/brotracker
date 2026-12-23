@@ -288,12 +288,6 @@
 		"feedEmpty": "Здесь пока пусто.",
 		"feedFailed": "Этот список не загрузился",
 		"retry": "Повторить",
-		"marks": {
-			"downloaded": "Скачано",
-			"downloading": "Качается",
-			"tracking": "Слежу",
-			"waiting": "Жду"
-		},
 		"notice": {
 			"noKey": {
 				"title": "Подключите TMDB",

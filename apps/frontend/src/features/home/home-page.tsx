@@ -14,6 +14,7 @@ import { Clapperboard, CloudOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { trpc } from "#/shared/lib/trpc";
+import { useTitleStatuses } from "#/shared/lib/use-title-statuses";
 import { TmdbAttribution } from "#/shared/ui/tmdb-attribution";
 
 import { DiscoverRail, type Rail } from "./discover-rail";
@@ -83,8 +84,7 @@ export function HomePage() {
 		...trpc.home.discover.queryOptions(),
 		staleTime: DISCOVER_STALE_MS,
 	});
-	const marksQuery = useQuery(trpc.home.titleMarks.queryOptions());
-	const marks = marksQuery.data ?? {};
+	const statuses = useTitleStatuses();
 	const retry = () => void discoverQuery.refetch();
 
 	const discover = discoverQuery.data;
@@ -106,7 +106,7 @@ export function HomePage() {
 					<Skeleton height={SPOTLIGHT_HEIGHT} />
 				) : null}
 				{lists && !notice ? (
-					<Spotlight items={lists.spotlight} marks={marks} />
+					<Spotlight items={lists.spotlight} statuses={statuses} />
 				) : null}
 				{notice ? (
 					<DiscoverNotice
@@ -125,7 +125,7 @@ export function HomePage() {
 								feeds={lists?.feeds}
 								isRetrying={discoverQuery.isFetching}
 								key={rail.id}
-								marks={marks}
+								statuses={statuses}
 								onRetry={retry}
 								rail={rail}
 							/>

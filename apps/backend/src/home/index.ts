@@ -1,10 +1,9 @@
 import { EngineUnavailableError } from "../engine/engine.types";
 import { engine } from "../engine/index";
 import { resolveTmdbCredentials } from "../settings/provider-settings";
-import { getTitleWatchFeed, listWatchlistRecords, titleModule } from "../title";
+import { getTitleWatchFeed, listWatchlistRecords } from "../title";
 import { logger } from "../utils/logger";
 import { createHome } from "./home";
-import { buildTitleMarks } from "./title-marks";
 import { createDiscover } from "./tmdb-discover";
 import { getTodayTraffic } from "./today-traffic";
 import {
@@ -61,20 +60,6 @@ export const transferPulse = createTransferPulse({
 	getToday: () => getTodayTraffic(),
 	getRecentSpeeds,
 });
-
-export async function getTitleMarks() {
-	const [watches, { links }, torrents] = await Promise.all([
-		listWatchlistRecords(),
-		titleModule.transferLinks(),
-		engine.listTorrents().catch((error: unknown) => {
-			if (error instanceof EngineUnavailableError) {
-				return [];
-			}
-			throw error;
-		}),
-	]);
-	return buildTitleMarks({ watches, links, torrents });
-}
 
 export type {
 	ComposeResponse,

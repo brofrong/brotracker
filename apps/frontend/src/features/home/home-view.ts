@@ -1,7 +1,8 @@
 import type { AppRouter } from "@brotracker/backend/appRouter";
 import type { inferRouterOutputs } from "@trpc/server";
 
-type HomeOutputs = inferRouterOutputs<AppRouter>["home"];
+type Outputs = inferRouterOutputs<AppRouter>;
+type HomeOutputs = Outputs["home"];
 
 export type DiscoverData = Extract<HomeOutputs["discover"], { status: "ok" }>;
 export type DiscoverFeeds = DiscoverData["feeds"];
@@ -12,8 +13,7 @@ export type DiscoverItem = Extract<
 	{ status: "ok" }
 >["items"][number];
 export type SpotlightItem = DiscoverData["spotlight"][number];
-export type TitleMarks = HomeOutputs["titleMarks"];
-export type TitleMark = TitleMarks[string];
+export type TitleStatuses = Outputs["title"]["statuses"];
 export type TransferPulseData = HomeOutputs["transferPulse"];
 
 /** Every list failed: TMDB itself is out of reach, so one message replaces the page's lists. */

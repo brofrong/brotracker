@@ -2,6 +2,7 @@
 
 import { useAppShellMobile } from "@astryxdesign/core/AppShell";
 import { AspectRatio } from "@astryxdesign/core/AspectRatio";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -11,18 +12,17 @@ import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { MediaTheme } from "@astryxdesign/core/theme";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Star } from "lucide-react";
+import { ArrowRight, Check, Download, Hourglass, Star } from "lucide-react";
 import { type SVGProps, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLocale } from "#/shared/i18n/locale-provider";
+import type { TitleCardStatus } from "#/shared/ui/title-card";
 
-import { TitleMarkBadge } from "./discover-card";
 import {
 	formatReleaseDay,
 	type SpotlightItem,
-	type TitleMark,
-	type TitleMarks,
+	type TitleStatuses,
 } from "./home-view";
 
 function FilledStarIcon(props: SVGProps<SVGSVGElement>) {
@@ -49,7 +49,37 @@ function Backdrop({ src }: { src: string }) {
 	);
 }
 
-function Facts({ item, mark }: { item: SpotlightItem; mark?: TitleMark }) {
+const STATUS_BADGE = {
+	downloaded: { variant: "success", icon: Check },
+	downloading: { variant: "info", icon: Download },
+	waiting: { variant: "warning", icon: Hourglass },
+} as const;
+
+/** The same words as on the poster cards, sized for the big block. */
+function StatusBadge({ status, progress }: TitleCardStatus) {
+	const { t } = useTranslation("title");
+	const { variant, icon } = STATUS_BADGE[status];
+	const label = t(`card.${status}`);
+	return (
+		<Badge
+			icon={<Icon icon={icon} size="xsm" />}
+			label={
+				status === "downloading" && progress != null
+					? `${label} ${t("card.progress", { percent: Math.floor(progress * 100) })}`
+					: label
+			}
+			variant={variant}
+		/>
+	);
+}
+
+function Facts({
+	item,
+	status,
+}: {
+	item: SpotlightItem;
+	status?: TitleCardStatus;
+}) {
 	const { t } = useTranslation("home");
 	const { bcp47 } = useLocale();
 	const day = item.releaseDate
@@ -75,7 +105,7 @@ function Facts({ item, mark }: { item: SpotlightItem; mark?: TitleMark }) {
 				</HStack>
 			) : null}
 			<Text>{facts.join(" · ")}</Text>
-			{mark ? <TitleMarkBadge mark={mark} /> : null}
+			{status ? <StatusBadge {...status} /> : null}
 		</HStack>
 	);
 }
@@ -83,10 +113,10 @@ function Facts({ item, mark }: { item: SpotlightItem; mark?: TitleMark }) {
 /** The big block on top: one trending Title at a time, the rest a tap away. */
 export function Spotlight({
 	items,
-	marks,
+	statuses,
 }: {
 	items: SpotlightItem[];
-	marks: TitleMarks;
+	statuses: TitleStatuses;
 }) {
 	const navigate = useNavigate();
 	const { t } = useTranslation("home");
@@ -126,7 +156,7 @@ export function Spotlight({
 							>
 								{item.name}
 							</Heading>
-							<Facts item={item} mark={marks[item.titleId]} />
+							<Facts item={item} status={statuses[item.titleId]} />
 							<Text display="block" maxLines={3}>
 								{item.overview}
 							</Text>
