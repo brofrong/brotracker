@@ -23,6 +23,8 @@ export type LiveTorrent = {
 	progress: number;
 	size: number;
 	downloadedBytes: number;
+	/** Uploaded since rqbit started this torrent; restarts from 0 with it. */
+	sessionUploadedBytes: number;
 	downloadSpeed: number;
 	uploadSpeed: number;
 	etaSeconds: number | null;

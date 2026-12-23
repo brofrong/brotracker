@@ -19,7 +19,7 @@ function detailsFixture(
 			file_progress: [500],
 			error: null,
 			progress_bytes: 500,
-			uploaded_bytes: 0,
+			uploaded_bytes: 70,
 			total_bytes: 1000,
 			finished: false,
 			live: {
@@ -42,6 +42,7 @@ describe("toLiveTorrent", () => {
 		expect(live.name).toBe("Film.mkv");
 		expect(live.size).toBe(1000);
 		expect(live.progress).toBe(0.5);
+		expect(live.sessionUploadedBytes).toBe(70);
 		expect(live.savePath).toBe("/downloads/films/Film");
 		expect(live.downloadSpeed).toBe(1_048_576);
 		expect(live.uploadSpeed).toBe(0);

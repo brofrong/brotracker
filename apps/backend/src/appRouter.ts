@@ -2,6 +2,7 @@ import { engineRouter } from "./engine/engine.router";
 import { homeRouter } from "./home/home.router";
 import { personRouter } from "./person/person.router";
 import { settingsRouter } from "./settings/settings.router";
+import { statsRouter } from "./stats/stats.router";
 import { titleRouter } from "./title/title.router";
 import { torrentRouter } from "./torrent/torrent.router";
 import { protectedProcedure, router } from "./trpc";
@@ -16,6 +17,7 @@ export const appRouter = router({
 	title: titleRouter,
 	person: personRouter,
 	workers: workersRouter,
+	stats: statsRouter,
 });
 
 export type AppRouter = typeof appRouter;

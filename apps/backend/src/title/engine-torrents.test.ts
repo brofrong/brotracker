@@ -17,6 +17,7 @@ function liveTorrent(overrides: Partial<LiveTorrent> = {}): LiveTorrent {
 		progress: 0.5,
 		size: 1000,
 		downloadedBytes: 500,
+		sessionUploadedBytes: 0,
 		downloadSpeed: 10,
 		uploadSpeed: 0,
 		etaSeconds: 42,

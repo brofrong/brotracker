@@ -44,6 +44,7 @@ export function toLiveTorrent(
 		progress: totalBytes ? progressBytes / totalBytes : 0,
 		size: totalBytes,
 		downloadedBytes: progressBytes,
+		sessionUploadedBytes: stats?.uploaded_bytes ?? 0,
 		downloadSpeed,
 		uploadSpeed,
 		etaSeconds:

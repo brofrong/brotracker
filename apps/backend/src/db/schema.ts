@@ -1,6 +1,7 @@
 export { account, session, user, verification } from "./auth/auth.schema";
 export { engineCounters } from "./engine/engine-counters.schema";
 export { engineTorrent } from "./engine/engine-torrent.schema";
+export { engineTorrentStats } from "./engine/engine-torrent-stats.schema";
 export { kinozalStore } from "./kinozal-store/kinozal-store.schema";
 export { rutrackerStore } from "./rutracker-store/rutracker-store.schema";
 export { appSettings } from "./settings/app-settings.schema";
@@ -11,6 +12,7 @@ export { titleWatchEvents } from "./title/title-watch-event.schema";
 export { watchTasks } from "./title/watch-task.schema";
 export { torrents } from "./torrent/torrent.schema";
 export { transferDailySpeedStats } from "./transfer/transfer-daily-speed-stats.schema";
+export { transferHourlyStats } from "./transfer/transfer-hourly-stats.schema";
 export { transferSnapshots } from "./transfer/transfer-snapshot.schema";
 export { transferSpeedSamples } from "./transfer/transfer-speed-sample.schema";
 export { workerRuns } from "./workers/worker-run.schema";
