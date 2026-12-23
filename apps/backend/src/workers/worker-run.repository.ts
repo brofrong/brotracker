@@ -78,7 +78,7 @@ export function createWorkerRunStore(database: typeof db = db): WorkerRunStore {
 			const result = await database
 				.update(workerRuns)
 				.set({
-					log: sql`coalesce(${workerRuns.log}, '[]'::jsonb) || ${JSON.stringify([line])}::jsonb`,
+					log: sql`coalesce(${workerRuns.log}, '[]'::jsonb) || ${JSON.stringify([line])}::text::jsonb`,
 				})
 				.where(eq(workerRuns.id, id))
 				.returning({ id: workerRuns.id });
