@@ -39,9 +39,9 @@
     "apps/frontend": {
       "name": "frontend",
       "dependencies": {
-        "@astryxdesign/cli": "^0.7.30",
-        "@astryxdesign/core": "^0.7.30",
-        "@astryxdesign/theme-stone": "^0.7.30",
+        "@astryxdesign/cli": "^0.7.31",
+        "@astryxdesign/core": "^0.7.31",
+        "@astryxdesign/theme-stone": "^0.7.31",
         "@brotracker/backend": "workspace:*",
         "@brotracker/rutracker-ts": "workspace:*",
         "@tailwindcss/vite": "^4.3.5",
@@ -57,7 +57,7 @@
         "@trpc/tanstack-react-query": "^11.37.2",
         "better-auth": "1.7.31",
         "canvas-confetti": "^1.9.4",
-        "i18next": "^27.2.15",
+        "i18next": "^27.2.16",
         "lucide-react": "^1.94.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
