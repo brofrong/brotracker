@@ -12,7 +12,7 @@
     "apps/backend": {
       "name": "@brotracker/backend",
       "dependencies": {
-        "@aws-sdk/client-s3": "^3.1194.0",
+        "@aws-sdk/client-s3": "^3.1195.0",
         "@better-auth/drizzle-adapter": "1.7.31",
         "@brotracker/rutracker-ts": "workspace:*",
         "@trpc/client": "^11.37.2",
@@ -39,9 +39,9 @@
     "apps/frontend": {
       "name": "frontend",
       "dependencies": {
-        "@astryxdesign/cli": "^0.7.31",
-        "@astryxdesign/core": "^0.7.31",
-        "@astryxdesign/theme-stone": "^0.7.31",
+        "@astryxdesign/cli": "^0.7.32",
+        "@astryxdesign/core": "^0.7.32",
+        "@astryxdesign/theme-stone": "^0.7.32",
         "@brotracker/backend": "workspace:*",
         "@brotracker/rutracker-ts": "workspace:*",
         "@tailwindcss/vite": "^4.3.5",
