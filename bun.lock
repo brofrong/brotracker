@@ -12,7 +12,7 @@
     "apps/backend": {
       "name": "@brotracker/backend",
       "dependencies": {
-        "@aws-sdk/client-s3": "^3.1195.0",
+        "@aws-sdk/client-s3": "^3.1196.0",
         "@better-auth/drizzle-adapter": "1.7.31",
         "@brotracker/rutracker-ts": "workspace:*",
         "@trpc/client": "^11.37.2",
@@ -39,9 +39,9 @@
     "apps/frontend": {
       "name": "frontend",
       "dependencies": {
-        "@astryxdesign/cli": "^0.7.32",
-        "@astryxdesign/core": "^0.7.32",
-        "@astryxdesign/theme-stone": "^0.7.32",
+        "@astryxdesign/cli": "^0.7.33",
+        "@astryxdesign/core": "^0.7.33",
+        "@astryxdesign/theme-stone": "^0.7.33",
         "@brotracker/backend": "workspace:*",
         "@brotracker/rutracker-ts": "workspace:*",
         "@tailwindcss/vite": "^4.3.5",
@@ -58,7 +58,7 @@
         "better-auth": "1.7.31",
         "canvas-confetti": "^1.9.4",
         "i18next": "^27.2.16",
-        "lucide-react": "^1.94.0",
+        "lucide-react": "^1.95.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "react-i18next": "^18.0.4",
@@ -75,7 +75,7 @@
         "@types/node": "^26.6.12",
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
-        "@vitejs/plugin-react": "^6.3.1",
+        "@vitejs/plugin-react": "^6.4.0",
         "babel-plugin-react-compiler": "^1.0.0",
         "dotenv": "^18.0.10",
         "jsdom": "^31.3.0",
@@ -89,7 +89,7 @@
       "name": "@brotracker/rutracker-ts",
       "version": "0.0.1",
       "dependencies": {
-        "axios": "^1.22.0",
+        "axios": "^1.23.0",
         "https-proxy-agent": "^9.1.0",
         "iconv-lite": "^0.7.3",
         "neverthrow": "^8.2.0",
