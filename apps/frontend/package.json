@@ -14,9 +14,9 @@
 		"theme": "astryx theme build src/themes/glass/glassTheme.ts"
 	},
 	"dependencies": {
-		"@astryxdesign/cli": "^0.7.33",
-		"@astryxdesign/core": "^0.7.33",
-		"@astryxdesign/theme-stone": "^0.7.33",
+		"@astryxdesign/cli": "^0.7.35",
+		"@astryxdesign/core": "^0.7.35",
+		"@astryxdesign/theme-stone": "^0.7.35",
 		"@brotracker/backend": "workspace:*",
 		"@brotracker/rutracker-ts": "workspace:*",
 		"@tailwindcss/vite": "^4.3.5",
@@ -26,11 +26,11 @@
 		"@tanstack/react-router-devtools": "latest",
 		"@tanstack/react-router-ssr-query": "latest",
 		"@tanstack/react-start": "latest",
-		"@tanstack/router-plugin": "^1.170.2",
+		"@tanstack/router-plugin": "^1.170.3",
 		"@trpc/client": "^11.37.2",
 		"@trpc/server": "^11.37.2",
 		"@trpc/tanstack-react-query": "^11.37.2",
-		"better-auth": "1.7.31",
+		"better-auth": "1.7.32",
 		"canvas-confetti": "^1.9.4",
 		"i18next": "^27.2.16",
 		"lucide-react": "^1.96.0",
@@ -56,7 +56,7 @@
 		"jsdom": "^31.3.0",
 		"tsx": "^4.23.16",
 		"typescript": "^7.1.2",
-		"vite": "^8.4.5",
+		"vite": "^8.4.6",
 		"vitest": "^5.1.2"
 	}
 }
