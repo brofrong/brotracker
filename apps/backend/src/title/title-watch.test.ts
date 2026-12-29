@@ -366,6 +366,100 @@ describe("title.add", () => {
 	});
 });
 
+describe("title.add for a series that is already followed", () => {
+	const OTHER_TOPIC = "https://kinozal.guru/details.php?id=61";
+	const add = {
+		torrentFileUrl: "https://dl.kinozal.guru/download.php?id=61",
+		kind: "tv",
+		topicUrl: OTHER_TOPIC,
+		titleId: "tmdb:tv:1",
+	} as const;
+	const releaseNamed = (title: string): Partial<TitleDeps> => ({
+		judgeRelease: async () => ({ title, fits: true }),
+	});
+	const followed = () =>
+		seriesRow({
+			id: "s1",
+			topicUrl: SEASON_1_TOPIC,
+			season: 1,
+			titleName: "Тест",
+			poster: "poster.jpg",
+			year: 2024,
+			keepWatching: true,
+		});
+
+	test("another release of the same season takes the watch over", async () => {
+		const { module, store } = createWatchDeps(
+			releaseNamed("Тест (1 сезон: 1-2 серии из 8) / Test Show / 2024 / ДБ"),
+		);
+		store.set(SEASON_1_TOPIC, followed());
+
+		await module.add(add);
+
+		expect(store.get(SEASON_1_TOPIC)).toMatchObject({ id: "s1", watch: "off" });
+		expect(store.get(OTHER_TOPIC)).toMatchObject({
+			titleId: "tmdb:tv:1",
+			watch: "tracking",
+			season: 1,
+			titleName: "Тест",
+			poster: "poster.jpg",
+			year: 2024,
+			keepWatching: true,
+		});
+	});
+
+	test("a release of an unknown season takes the watch over too", async () => {
+		const { module, store } = createWatchDeps();
+		store.set(SEASON_1_TOPIC, followed());
+
+		await module.add(add);
+
+		expect(store.get(SEASON_1_TOPIC)?.watch).toBe("off");
+		expect(store.get(OTHER_TOPIC)?.watch).toBe("tracking");
+	});
+
+	test("going back to the earlier release switches the watches over again", async () => {
+		const { module, store } = createWatchDeps();
+		store.set(SEASON_1_TOPIC, followed());
+		store.set(
+			OTHER_TOPIC,
+			seriesRow({ id: "old", topicUrl: OTHER_TOPIC, season: 1, watch: "off" }),
+		);
+
+		await module.add(add);
+
+		expect(store.get(SEASON_1_TOPIC)?.watch).toBe("off");
+		expect(store.get(OTHER_TOPIC)).toMatchObject({
+			id: "old",
+			watch: "tracking",
+		});
+	});
+
+	test("another season is followed next to the first one", async () => {
+		const { module, store } = createWatchDeps(
+			releaseNamed("Тест (2 сезон: 1-2 серии из 8) / Test Show / 2024 / ДБ"),
+		);
+		store.set(SEASON_1_TOPIC, followed());
+
+		await module.add(add);
+
+		expect(store.get(SEASON_1_TOPIC)?.watch).toBe("tracking");
+		expect(store.get(OTHER_TOPIC)).toMatchObject({
+			watch: "tracking",
+			season: 2,
+		});
+	});
+
+	test("adding the followed release again changes nothing", async () => {
+		const { module, store } = createWatchDeps();
+		store.set(SEASON_1_TOPIC, followed());
+
+		await module.add({ ...add, topicUrl: SEASON_1_TOPIC });
+
+		expect([...store.values()]).toEqual([followed()]);
+	});
+});
+
 describe("title.checkNow", () => {
 	test("fails without enqueueing when the watch has no topic yet", async () => {
 		const { module, store, deps } = createWatchDeps();

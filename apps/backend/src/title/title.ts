@@ -494,6 +494,60 @@ export function createTitleModule(deps: TitleDeps) {
 		}
 	}
 
+	/**
+	 * Follows a series release added by hand. The Title may be followed by
+	 * another Topic already (the same season on another tracker, a better rip):
+	 * the release added last takes over and the earlier row is switched off, not
+	 * deleted, so the engine sync does not bring it back. A release of another
+	 * season is followed next to it.
+	 */
+	async function followAddedSeries(
+		existing: TitleWatchRecord | null,
+		topicUrl: string,
+		titleId: string | undefined,
+	): Promise<void> {
+		const base = existing ?? newWatchRecord(topicUrl, "tv");
+		const followed: TitleWatchRecord = {
+			...base,
+			titleId: titleId ?? base.titleId,
+			kind: base.kind ?? "tv",
+			watch: base.watch === "off" ? "tracking" : base.watch,
+		};
+
+		const current = titleId ? await deps.loadWatchByTitleId(titleId) : null;
+		if (
+			!current ||
+			current.id === base.id ||
+			current.watch === "off" ||
+			current.watch === "waiting"
+		) {
+			await deps.saveWatch(followed);
+			return;
+		}
+
+		const release = await deps.judgeRelease?.(current, topicUrl);
+		const season =
+			(release ? parseReleaseTitle(release.title).season : null) ?? base.season;
+		const takesOver =
+			season === null || current.season === null || season === current.season;
+		await deps.saveWatch({
+			...followed,
+			season,
+			titleName: base.titleName ?? current.titleName,
+			poster: base.poster ?? current.poster,
+			year: base.year ?? current.year,
+			schedule: base.schedule ?? current.schedule,
+			keepWatching: takesOver ? current.keepWatching : base.keepWatching,
+		});
+		if (takesOver) {
+			await deps.saveWatch({
+				...current,
+				watch: "off",
+				lastChangedAt: deps.now(),
+			});
+		}
+	}
+
 	/** Best-effort: without a known release the page simply stays unnamed. */
 	async function loadReleaseSafe(
 		ref: ParsedTopicTitleId | ParsedQbTitleId,
@@ -752,16 +806,7 @@ export function createTitleModule(deps: TitleDeps) {
 					existing.watch === "off" ||
 					(input.titleId && !existing.titleId)
 				) {
-					const base = existing ?? newWatchRecord(input.topicUrl, "tv");
-					await deps.saveWatch({
-						...base,
-						titleId: input.titleId ?? base.titleId,
-						kind: base.kind ?? "tv",
-						watch:
-							existing && existing.watch !== "off"
-								? existing.watch
-								: "tracking",
-					});
+					await followAddedSeries(existing, input.topicUrl, input.titleId);
 				}
 			}
 
