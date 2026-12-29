@@ -29,12 +29,12 @@
 	},
 	"devDependencies": {
 		"@types/bun": "^1.5.0",
-		"tsdown": "^0.23.12",
+		"tsdown": "^0.23.13",
 		"typescript": "^7.1.2"
 	},
 	"dependencies": {
 		"axios": "^1.23.0",
-		"https-proxy-agent": "^9.1.0",
+		"https-proxy-agent": "^9.1.1",
 		"iconv-lite": "^0.7.3",
 		"neverthrow": "^8.2.0",
 		"node-html-parser": "^9.0.23",
