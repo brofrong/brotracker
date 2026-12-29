@@ -14,6 +14,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { LocaleProvider } from "#/shared/i18n/locale-provider";
 import { accentFlashScript } from "#/shared/lib/accent-storage";
+import { env } from "#/shared/lib/env";
 import { queryClient } from "#/shared/lib/trpc";
 import { AuthGate } from "#/shared/ui/AuthGate";
 import { BottomNav } from "#/shared/ui/navigation/bottom-nav";
@@ -23,6 +24,9 @@ import { GLASS_SURFACES } from "#/themes/glass/surfaces";
 
 import appCss from "../styles.css?url";
 import "#/shared/i18n";
+
+/** Browsers keep a tab icon by its URL for weeks: a new release asks for it anew. */
+const iconUrl = (path: string) => `${path}?v=${env.VITE_APP_VERSION}`;
 
 export const Route = createRootRoute({
 	head: () => ({
@@ -66,18 +70,18 @@ export const Route = createRootRoute({
 			},
 			{
 				rel: "icon",
-				href: "/favicon.ico",
+				href: iconUrl("/favicon.ico"),
 				sizes: "any",
 			},
 			{
 				rel: "icon",
 				type: "image/png",
-				href: "/favicon-32x32.png",
+				href: iconUrl("/favicon-32x32.png"),
 				sizes: "32x32",
 			},
 			{
 				rel: "apple-touch-icon",
-				href: "/apple-touch-icon.png",
+				href: iconUrl("/apple-touch-icon.png"),
 			},
 			{
 				rel: "manifest",
