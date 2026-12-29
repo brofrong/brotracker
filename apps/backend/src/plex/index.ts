@@ -172,24 +172,27 @@ async function notePlayback(): Promise<void> {
 	await savePlayback(await server.listPlaying(), new Date());
 }
 
-async function runImports(): Promise<void> {
+async function importWatchlist(): Promise<void> {
 	const config = await plexSettings.load();
-	if (config.token === null) return;
-	if (config.importWatchlist) {
-		if (config.isWatchlistSeeded) {
-			const { added } = await watchlistImport.run();
-			if (added > 0) logger.info({ added }, "plex: watchlist imported");
-		} else {
-			await watchlistImport.seed();
-			await plexSettings.patch((current) => ({
-				isWatchlistSeeded: current.importWatchlist,
-			}));
-		}
+	if (config.token === null || !config.importWatchlist) return;
+	if (config.isWatchlistSeeded) {
+		const { added } = await watchlistImport.run();
+		if (added > 0) logger.info({ added }, "plex: watchlist imported");
+	} else {
+		await watchlistImport.seed();
+		await plexSettings.patch((current) => ({
+			isWatchlistSeeded: current.importWatchlist,
+		}));
 	}
-	if (config.nextSeason && config.nextSeasonSince) {
-		const { added } = await nextSeason.run(Date.parse(config.nextSeasonSince));
-		if (added > 0) logger.info({ added }, "plex: next seasons are waited for");
+}
+
+async function waitNextSeasons(): Promise<void> {
+	const config = await plexSettings.load();
+	if (config.token === null || !config.nextSeason || !config.nextSeasonSince) {
+		return;
 	}
+	const { added } = await nextSeason.run(Date.parse(config.nextSeasonSince));
+	if (added > 0) logger.info({ added }, "plex: next seasons are waited for");
 }
 
 /** Repeats a job; a failure (Plex or the engine being away) is logged and tried again. */
@@ -206,17 +209,21 @@ function repeat(name: string, intervalMs: number, job: () => Promise<void>) {
 	return run;
 }
 
-let runImportsNow: () => Promise<boolean> = async () => false;
+let importsNow: Array<() => Promise<boolean>> = [];
 
 /** Call before `startEngine`: deletions made while brotracker was down show only until then. */
 export function startPlex(): void {
 	setBeforeEngineSpawn(() => diskSync.beforeEngineStart());
 	repeat("disk-sync", MINUTE_MS, () => diskSync.tick());
 	repeat("playback", MINUTE_MS, notePlayback);
-	runImportsNow = repeat("imports", IMPORT_INTERVAL_MS, runImports);
+	// Apart from each other: plex.tv refusing the watchlist must not hold the seasons back.
+	importsNow = [
+		repeat("watchlist", IMPORT_INTERVAL_MS, importWatchlist),
+		repeat("next-season", IMPORT_INTERVAL_MS, waitNextSeasons),
+	];
 }
 
 /** After the settings changed: the watchlist as it is now is the starting point. */
 export function applyPlexSettings(): void {
-	void runImportsNow();
+	for (const run of importsNow) void run();
 }

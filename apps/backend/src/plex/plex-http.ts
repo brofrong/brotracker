@@ -3,7 +3,10 @@ import { z } from "zod";
 import { PlexError } from "./plex.types";
 
 const REQUEST_TIMEOUT_MS = 30_000;
-const PAGE_SIZE = 500;
+const DEFAULT_PAGE_SIZE = 500;
+
+/** How plex.tv explains a refusal; a server answers with HTML. */
+const errorSchema = z.object({ Error: z.object({ message: z.string() }) });
 
 export type PlexFetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -28,7 +31,13 @@ export async function requestPlex<T>(
 		throw new PlexError(error instanceof Error ? error.message : String(error));
 	}
 	if (!response.ok) {
-		throw new PlexError(`Plex answered ${response.status}`, response.status);
+		const { success, data } = errorSchema.safeParse(
+			await response.json().catch(() => null),
+		);
+		throw new PlexError(
+			`Plex answered ${response.status}${success ? `: ${data.Error.message}` : ""}`,
+			response.status,
+		);
 	}
 	const parsed = schema.safeParse(await response.json().catch(() => null));
 	if (!parsed.success) {
@@ -50,6 +59,7 @@ export async function requestPlexList<T>(
 	url: string,
 	schema: z.ZodType<T>,
 	headers: Record<string, string>,
+	pageSize = DEFAULT_PAGE_SIZE,
 ): Promise<T[]> {
 	const entries: T[] = [];
 	for (;;) {
@@ -61,7 +71,7 @@ export async function requestPlexList<T>(
 				headers: {
 					...headers,
 					"X-Plex-Container-Start": String(entries.length),
-					"X-Plex-Container-Size": String(PAGE_SIZE),
+					"X-Plex-Container-Size": String(pageSize),
 				},
 			},
 		);

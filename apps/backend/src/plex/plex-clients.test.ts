@@ -225,6 +225,57 @@ describe("plex account client", () => {
 		]);
 	});
 
+	test("reads a long watchlist to its end in pages Plex accepts", async () => {
+		const total = 45;
+		const { fetch } = fakeFetch({
+			"/library/sections/watchlist/all": (init) => {
+				const headers = new Headers(init.headers);
+				const start = Number(headers.get("X-Plex-Container-Start"));
+				const size = Number(headers.get("X-Plex-Container-Size"));
+				// Plex Web itself was refused with 50; 10 went through.
+				if (size > 10) {
+					return {
+						status: 400,
+						body: {
+							Error: {
+								message: "Invalid value provided for x-plex-container-size!",
+							},
+						},
+					};
+				}
+				return container({
+					totalSize: total,
+					Metadata: Array.from(
+						{ length: Math.min(size, total - start) },
+						(_, index) => ({
+							guid: `plex://movie/${start + index}`,
+							ratingKey: String(start + index),
+						}),
+					),
+				});
+			},
+		});
+
+		const entries = await createPlexAccount({
+			clientId: "c",
+			fetch,
+		}).listWatchlist("t");
+		expect(new Set(entries.map(({ guid }) => guid)).size).toBe(total);
+	});
+
+	test("an error says what Plex did not like", async () => {
+		const { fetch } = fakeFetch({
+			"/library/sections/watchlist/all": {
+				status: 400,
+				body: { Error: { message: "Invalid value" } },
+			},
+		});
+		const account = createPlexAccount({ clientId: "c", fetch });
+		await expect(account.listWatchlist("t")).rejects.toThrow(
+			"Plex answered 400: Invalid value",
+		);
+	});
+
 	test("finds the TMDB title of a watchlist entry", async () => {
 		const metadata = (type: string, ids: string[]) =>
 			container({ Metadata: [{ type, Guid: ids.map((id) => ({ id })) }] });

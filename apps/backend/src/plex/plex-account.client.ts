@@ -11,6 +11,8 @@ import type { PlexAccount } from "./plex.types";
 const PLEX_TV = "https://plex.tv/api/v2";
 const DISCOVER = "https://discover.provider.plex.tv";
 const PRODUCT = "BroTracker";
+/** Bigger pages are refused with a 400: Plex Web itself was with 50 (December 2025). */
+const WATCHLIST_PAGE_SIZE = 10;
 
 const pinSchema = z.object({
 	id: z.number(),
@@ -115,6 +117,7 @@ export function createPlexAccount(options: {
 				`${DISCOVER}/library/sections/watchlist/all`,
 				watchlistSchema,
 				headers(token),
+				WATCHLIST_PAGE_SIZE,
 			),
 
 		async resolveTitleId(token, { ratingKey }) {
