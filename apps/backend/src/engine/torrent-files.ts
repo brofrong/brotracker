@@ -8,19 +8,28 @@ export type FileSystem = {
 	rmdir: (dir: string) => Promise<void>;
 };
 
-function isInside(parent: string, child: string): boolean {
+export function isInside(parent: string, child: string): boolean {
 	const relative = path.relative(parent, child);
 	return (
 		relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)
 	);
 }
 
+/** Absolute path of a torrent's file; `null` when it leads out of the torrent's folder. */
+export function torrentFilePath(
+	outputFolder: string,
+	file: { components: string[] },
+): string | null {
+	const folder = path.resolve(outputFolder);
+	const resolved = path.resolve(folder, ...file.components);
+	return isInside(folder, resolved) ? resolved : null;
+}
+
 /** Absolute paths of a torrent's files; a path leading out of its folder is left out. */
 export function torrentFilePaths(details: RqbitTorrentDetails): string[] {
-	const folder = path.resolve(details.output_folder);
-	return (details.files ?? [])
-		.map((file) => path.resolve(folder, ...file.components))
-		.filter((file) => isInside(folder, file));
+	return (details.files ?? []).flatMap(
+		(file) => torrentFilePath(details.output_folder, file) ?? [],
+	);
 }
 
 /** Whether one torrent's folder is, or lies inside, the other's: only then can they share files. */

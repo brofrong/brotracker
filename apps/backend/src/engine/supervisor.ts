@@ -27,6 +27,8 @@ export type SupervisorDeps = {
 	spawn: (bin: string, args: string[]) => ChildHandle;
 	binExists: (bin: string) => Promise<boolean>;
 	ping: () => Promise<boolean>;
+	/** Runs before every spawn, while nothing touches the downloads yet. Errors are logged, not fatal. */
+	beforeSpawn?: () => Promise<void>;
 	/** Re-applies session-scoped settings (e.g. limits) once rqbit is back up. Errors are logged, not fatal. */
 	onReady: () => Promise<void>;
 	sleep: (ms: number) => Promise<void>;
@@ -197,6 +199,18 @@ export function createSupervisor(deps: SupervisorDeps): {
 			}
 
 			setStatus({ state: "starting", error: null });
+
+			try {
+				await deps.beforeSpawn?.();
+			} catch (error) {
+				deps.log.error(
+					{ engine: "rqbit", error: errorMessage(error) },
+					"beforeSpawn failed",
+				);
+			}
+			if (stopped) {
+				break;
+			}
 
 			let handle: ChildHandle;
 			try {

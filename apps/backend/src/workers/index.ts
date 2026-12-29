@@ -7,6 +7,9 @@
  * tRPC surface: `workers.router.ts` (mounted on appRouter as `workers`).
  */
 
+import { cleanup } from "../plex";
+import { toGb } from "../plex/cleanup";
+import { plexSettings } from "../settings/provider-config.live";
 import { loadWatchlistSettings } from "../settings/watchlist-settings";
 import { isWithinNightlyWindow, nightlyWorker, waitingSearch } from "../title";
 import { logger } from "../utils/logger";
@@ -16,6 +19,7 @@ import {
 	startScheduledNightlyWorker,
 } from "./scheduled-nightly";
 import {
+	isWatchlistSearchDue,
 	runWatchlistTickOnce,
 	startWatchlistScheduler,
 	WATCHLIST_SEARCH_ID,
@@ -25,10 +29,19 @@ import { createWorkers } from "./workers";
 
 export const NIGHTLY_TORRENT_CHECK_ID = "nightly-torrent-check";
 
+export const WATCHED_CLEANUP_ID = "watched-cleanup";
+
+const CLEANUP_INTERVAL_HOURS = 6;
+const CLEANUP_TICK_MS = 10 * 60 * 1000;
 const DEFAULT_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const WATCHLIST_SEARCH_TICK_MS = 5 * 60 * 1000;
 const RETAIN_RUNS = 50;
 const INTERRUPTED_ERROR = "Interrupted by process restart";
+
+async function isCleanupAutomatic(): Promise<boolean> {
+	const { cleanup: options, token } = await plexSettings.load();
+	return options.mode === "auto" && token !== null;
+}
 
 export const workers = createWorkers({
 	store: createWorkerRunStore(),
@@ -72,6 +85,26 @@ export const workers = createWorkers({
 					now: new Date(),
 				}),
 		},
+		{
+			id: WATCHED_CLEANUP_ID,
+			name: "Уборка просмотренного",
+			description:
+				"Когда на диске мало места, удаляет то, что все уже посмотрели в Plex",
+			execute: async ({ log }) => {
+				const run = await cleanup.runAuto(log);
+				return {
+					summary: `удалено ${run.removed} · освобождено ${toGb(run.bytes)} ГБ`,
+				};
+			},
+			nextRunAt: async ({ lastStartedAt }) =>
+				(await isCleanupAutomatic())
+					? nextWatchlistSearchAt({
+							lastStartedAt,
+							intervalHours: CLEANUP_INTERVAL_HOURS,
+							now: new Date(),
+						})
+					: null,
+		},
 	],
 	now: () => new Date(),
 	id: () => crypto.randomUUID(),
@@ -83,6 +116,7 @@ export function startWorkers(
 ): () => void {
 	let stopNightly: (() => void) | undefined;
 	let stopWatchlist: (() => void) | undefined;
+	let stopCleanup: (() => void) | undefined;
 
 	void (async () => {
 		try {
@@ -135,11 +169,26 @@ export function startWorkers(
 				});
 			},
 		});
+		stopCleanup = startWatchlistScheduler({
+			tickMs: CLEANUP_TICK_MS,
+			tick: async () => {
+				if (!(await isCleanupAutomatic())) return;
+				const detail = await workers.get(WATCHED_CLEANUP_ID);
+				const isDue = isWatchlistSearchDue({
+					lastStartedAt: detail?.lastRun?.startedAt.toISOString() ?? null,
+					intervalHours: CLEANUP_INTERVAL_HOURS,
+					now: new Date(),
+				});
+				if (detail?.status === "running" || !isDue) return;
+				await workers.run(WATCHED_CLEANUP_ID, { trigger: "scheduled" });
+			},
+		});
 	})();
 
 	return () => {
 		stopNightly?.();
 		stopWatchlist?.();
+		stopCleanup?.();
 	};
 }
 

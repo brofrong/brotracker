@@ -12,30 +12,27 @@ import {
 import { TRPCClientError } from "@trpc/client";
 import { useTranslation } from "react-i18next";
 
+import { plexErrorText } from "#/shared/lib/plex-error";
 import { trpc } from "#/shared/lib/trpc";
 
 import type { ConnectionCheck } from "./connection-status";
 import type { TrackerDiagnosticsResult } from "./tracker-diagnostics";
 import { trackerSettingsApi } from "./tracker-registry";
 
-export type ProviderId = TrackerSource | "tmdb";
+export type ProviderId = TrackerSource | "tmdb" | "plex";
 
 type CheckResult = TrackerDiagnosticsResult | { ok: true };
 
 function checkOptions(
 	provider: ProviderId,
 ): UseMutationOptions<CheckResult, Error, void> {
-	return provider === "tmdb"
-		? (trpc.settings.providers.tmdb.test.mutationOptions() as UseMutationOptions<
-				CheckResult,
-				Error,
-				void
-			>)
-		: (trackerSettingsApi(provider).testOptions() as UseMutationOptions<
-				CheckResult,
-				Error,
-				void
-			>);
+	const options =
+		provider === "tmdb"
+			? trpc.settings.providers.tmdb.test.mutationOptions()
+			: provider === "plex"
+				? trpc.plex.settings.test.mutationOptions()
+				: trackerSettingsApi(provider).testOptions();
+	return options as UseMutationOptions<CheckResult, Error, void>;
 }
 
 /** The server has no saved settings for the provider, so there is nothing to check. */
@@ -84,7 +81,9 @@ export function useConnectionCheck(provider: ProviderId) {
 				ok: false,
 				error: isNotSaved(error)
 					? t("connection.notSaved")
-					: error.message || t("testFailed", { ns: "common" }),
+					: (provider === "plex"
+							? plexErrorText(error.message, t)
+							: error.message) || t("testFailed", { ns: "common" }),
 				diagnostics: null,
 			}),
 	});

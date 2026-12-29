@@ -12,7 +12,30 @@ export type EngineTorrentMeta = TorrentMeta & {
 	completedAt: Date | null;
 };
 
+/** What brotracker knows about a torrent's files on disk, and the person's wish to keep it. */
+export type TorrentFileState = {
+	/** Absolute paths once seen complete on disk. */
+	seenFiles: string[];
+	/** Absolute paths deleted outside brotracker. */
+	goneFiles: string[];
+	isKept: boolean;
+	isCompleted: boolean;
+};
+
+export const EMPTY_FILE_STATE: TorrentFileState = {
+	seenFiles: [],
+	goneFiles: [],
+	isKept: false,
+	isCompleted: false,
+};
+
 export type EngineTorrentRepository = {
+	listFileStates(): Promise<Map<string, TorrentFileState>>;
+	getFileState(hash: string): Promise<TorrentFileState>;
+	saveFileState(
+		hash: string,
+		patch: Partial<Omit<TorrentFileState, "isCompleted">>,
+	): Promise<void>;
 	listMeta(): Promise<Map<string, EngineTorrentMeta>>;
 	getMeta(hash: string): Promise<EngineTorrentMeta | null>;
 	upsertMeta(
@@ -42,10 +65,40 @@ function fromRow(row: typeof engineTorrent.$inferSelect): EngineTorrentMeta {
 	};
 }
 
+function toFileState(row: typeof engineTorrent.$inferSelect): TorrentFileState {
+	return {
+		seenFiles: row.seenFiles,
+		goneFiles: row.goneFiles,
+		isKept: row.isKept,
+		isCompleted: row.completedAt !== null,
+	};
+}
+
 export function createEngineTorrentRepository(
 	database: typeof db = db,
 ): EngineTorrentRepository {
 	return {
+		async listFileStates() {
+			const rows = await database.select().from(engineTorrent);
+			return new Map(rows.map((row) => [row.infoHash, toFileState(row)]));
+		},
+
+		async getFileState(hash) {
+			const [row] = await database
+				.select()
+				.from(engineTorrent)
+				.where(eq(engineTorrent.infoHash, hash.toLowerCase()))
+				.limit(1);
+			return row ? toFileState(row) : EMPTY_FILE_STATE;
+		},
+
+		async saveFileState(hash, patch) {
+			await database
+				.insert(engineTorrent)
+				.values({ infoHash: hash.toLowerCase(), ...patch })
+				.onConflictDoUpdate({ target: engineTorrent.infoHash, set: patch });
+		},
+
 		async listMeta() {
 			const rows = await database.select().from(engineTorrent);
 			const meta = new Map<string, EngineTorrentMeta>();

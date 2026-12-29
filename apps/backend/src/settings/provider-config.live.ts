@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { db } from "../db/db";
 import { providerSettings } from "../db/settings/provider-settings.schema";
+import { createPlexSettings } from "./plex-config";
 import { createProviderConfig, type ProviderStore } from "./provider-config";
 
 export const dbProviderStore: ProviderStore = {
@@ -30,6 +31,17 @@ export const dbProviderStore: ProviderStore = {
 };
 
 export const providerConfig = createProviderConfig(dbProviderStore);
+
+const PLEX_PROVIDER = "plex";
+
+export const plexSettings = createPlexSettings({
+	store: {
+		load: () => dbProviderStore.load(PLEX_PROVIDER),
+		save: (config) => dbProviderStore.save(PLEX_PROVIDER, config),
+	},
+	newId: () => crypto.randomUUID(),
+	now: () => new Date().toISOString(),
+});
 
 /** Internal full config for tracker/clients — not for settings UI. */
 export async function loadRutrackerConfig() {

@@ -48,6 +48,10 @@ _Avoid_: Preferred torrent, filter
 **Completed (TitleWatch)**:
 Nothing is left to look for, so no check touches the watch again: the film is downloaded, or TMDB says the series ended and the whole pack is on disk. A break between seasons is not completion, and without TMDB data nothing is completed. The person can finish a watch by hand and bring it back; a series brought back is never completed automatically again.
 
+**Plex watchlist**:
+The list a person keeps in their Plex account. Titles added to it after the import is switched on start waiting in BroTracker, each once.
+_Avoid_: Watchlist alone (that is the list of TitleWatches)
+
 **Title schedule**:
 The TMDB release calendar kept on a TitleWatch: status, film release dates, next episode, seasons.
 
@@ -79,6 +83,17 @@ _Avoid_: Job run, cron execution (prefer WorkerRun)
 Live torrent engine download/session state (progress, speeds, pause).
 _Avoid_: Torrent (when meaning runtime engine state — use Transfer)
 
+**Outside deletion**:
+Files of a Transfer deleted by something other than BroTracker (Plex, a file manager). When nothing of it is left, the Transfer goes too and its TitleWatch is removed; when a part is left, the missing files become **gone files** and are never downloaded again, unless the person chooses them.
+_Avoid_: Sync, orphan (files on disk without a Transfer)
+
+**Cleanup**:
+Deleting Transfers whose every video has been watched in Plex, the longest untouched first, once less disk space is free than the person wants. An item is ready some days after the last view by any profile, later while a profile is in the middle of it.
+_Avoid_: Retention, expiration, garbage collection
+
+**Kept (Transfer)**:
+Marked by the person with "Keep": Cleanup never deletes it by itself.
+
 **Provider**:
-A configured external system: RuTracker, Kinozal, TMDB (credentials, proxy, enabled flag where applicable).
+A configured external system: RuTracker, Kinozal, TMDB, Plex (credentials, address or proxy, enabled flag where applicable).
 _Avoid_: Integration, connector

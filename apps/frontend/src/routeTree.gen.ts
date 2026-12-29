@@ -21,12 +21,14 @@ import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as SettingsDownloadsRouteImport } from './routes/settings.downloads'
 import { Route as SettingsMetadataRouteImport } from './routes/settings.metadata'
+import { Route as SettingsPlexRouteImport } from './routes/settings.plex'
 import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
 import { Route as SettingsTrackersRouteImport } from './routes/settings.trackers'
 import { Route as SettingsWatchlistRouteImport } from './routes/settings.watchlist'
 import { Route as SettingsWorkersRouteImport } from './routes/settings.workers'
 import { Route as TitleIndexRouteImport } from './routes/title.index'
 import { Route as TitleIdRouteImport } from './routes/title.$id'
+import { Route as TorrentsCleanupRouteImport } from './routes/torrents_.cleanup'
 import { Route as WorkersIndexRouteImport } from './routes/workers.index'
 import { Route as WorkersIdRouteImport } from './routes/workers.$id'
 import { Route as SettingsTrackersIndexRouteImport } from './routes/settings.trackers.index'
@@ -94,6 +96,11 @@ const SettingsMetadataRoute = SettingsMetadataRouteImport.update({
   path: '/metadata',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsPlexRoute = SettingsPlexRouteImport.update({
+  id: '/plex',
+  path: '/plex',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsProfileRoute = SettingsProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -122,6 +129,11 @@ const TitleIndexRoute = TitleIndexRouteImport.update({
 const TitleIdRoute = TitleIdRouteImport.update({
   id: '/title/$id',
   path: '/title/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TorrentsCleanupRoute = TorrentsCleanupRouteImport.update({
+  id: '/torrents_/cleanup',
+  path: '/torrents/cleanup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WorkersIndexRoute = WorkersIndexRouteImport.update({
@@ -167,11 +179,13 @@ export interface FileRoutesByFullPath {
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/downloads': typeof SettingsDownloadsRoute
   '/settings/metadata': typeof SettingsMetadataRoute
+  '/settings/plex': typeof SettingsPlexRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/settings/trackers': typeof SettingsTrackersRouteWithChildren
   '/settings/watchlist': typeof SettingsWatchlistRoute
   '/settings/workers': typeof SettingsWorkersRouteWithChildren
   '/title/$id': typeof TitleIdRoute
+  '/torrents/cleanup': typeof TorrentsCleanupRoute
   '/workers/$id': typeof WorkersIdRoute
   '/settings/': typeof SettingsIndexRoute
   '/title/': typeof TitleIndexRoute
@@ -192,9 +206,11 @@ export interface FileRoutesByTo {
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/downloads': typeof SettingsDownloadsRoute
   '/settings/metadata': typeof SettingsMetadataRoute
+  '/settings/plex': typeof SettingsPlexRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/settings/watchlist': typeof SettingsWatchlistRoute
   '/title/$id': typeof TitleIdRoute
+  '/torrents/cleanup': typeof TorrentsCleanupRoute
   '/workers/$id': typeof WorkersIdRoute
   '/settings': typeof SettingsIndexRoute
   '/title': typeof TitleIndexRoute
@@ -217,11 +233,13 @@ export interface FileRoutesById {
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/downloads': typeof SettingsDownloadsRoute
   '/settings/metadata': typeof SettingsMetadataRoute
+  '/settings/plex': typeof SettingsPlexRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/settings/trackers': typeof SettingsTrackersRouteWithChildren
   '/settings/watchlist': typeof SettingsWatchlistRoute
   '/settings/workers': typeof SettingsWorkersRouteWithChildren
   '/title/$id': typeof TitleIdRoute
+  '/torrents_/cleanup': typeof TorrentsCleanupRoute
   '/workers/$id': typeof WorkersIdRoute
   '/settings/': typeof SettingsIndexRoute
   '/title/': typeof TitleIndexRoute
@@ -245,11 +263,13 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/downloads'
     | '/settings/metadata'
+    | '/settings/plex'
     | '/settings/profile'
     | '/settings/trackers'
     | '/settings/watchlist'
     | '/settings/workers'
     | '/title/$id'
+    | '/torrents/cleanup'
     | '/workers/$id'
     | '/settings/'
     | '/title/'
@@ -270,9 +290,11 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/downloads'
     | '/settings/metadata'
+    | '/settings/plex'
     | '/settings/profile'
     | '/settings/watchlist'
     | '/title/$id'
+    | '/torrents/cleanup'
     | '/workers/$id'
     | '/settings'
     | '/title'
@@ -294,11 +316,13 @@ export interface FileRouteTypes {
     | '/settings/appearance'
     | '/settings/downloads'
     | '/settings/metadata'
+    | '/settings/plex'
     | '/settings/profile'
     | '/settings/trackers'
     | '/settings/watchlist'
     | '/settings/workers'
     | '/title/$id'
+    | '/torrents_/cleanup'
     | '/workers/$id'
     | '/settings/'
     | '/title/'
@@ -319,6 +343,7 @@ export interface RootRouteChildren {
   WatchlistRoute: typeof WatchlistRoute
   PersonIdRoute: typeof PersonIdRoute
   TitleIdRoute: typeof TitleIdRoute
+  TorrentsCleanupRoute: typeof TorrentsCleanupRoute
   WorkersIdRoute: typeof WorkersIdRoute
   TitleIndexRoute: typeof TitleIndexRoute
   WorkersIndexRoute: typeof WorkersIndexRoute
@@ -410,6 +435,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsMetadataRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/plex': {
+      id: '/settings/plex'
+      path: '/plex'
+      fullPath: '/settings/plex'
+      preLoaderRoute: typeof SettingsPlexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/profile': {
       id: '/settings/profile'
       path: '/profile'
@@ -450,6 +482,13 @@ declare module '@tanstack/react-router' {
       path: '/title/$id'
       fullPath: '/title/$id'
       preLoaderRoute: typeof TitleIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/torrents_/cleanup': {
+      id: '/torrents_/cleanup'
+      path: '/torrents/cleanup'
+      fullPath: '/torrents/cleanup'
+      preLoaderRoute: typeof TorrentsCleanupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workers/': {
@@ -528,6 +567,7 @@ interface SettingsRouteChildren {
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsDownloadsRoute: typeof SettingsDownloadsRoute
   SettingsMetadataRoute: typeof SettingsMetadataRoute
+  SettingsPlexRoute: typeof SettingsPlexRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
   SettingsTrackersRoute: typeof SettingsTrackersRouteWithChildren
   SettingsWatchlistRoute: typeof SettingsWatchlistRoute
@@ -539,6 +579,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsDownloadsRoute: SettingsDownloadsRoute,
   SettingsMetadataRoute: SettingsMetadataRoute,
+  SettingsPlexRoute: SettingsPlexRoute,
   SettingsProfileRoute: SettingsProfileRoute,
   SettingsTrackersRoute: SettingsTrackersRouteWithChildren,
   SettingsWatchlistRoute: SettingsWatchlistRoute,
@@ -560,6 +601,7 @@ const rootRouteChildren: RootRouteChildren = {
   WatchlistRoute: WatchlistRoute,
   PersonIdRoute: PersonIdRoute,
   TitleIdRoute: TitleIdRoute,
+  TorrentsCleanupRoute: TorrentsCleanupRoute,
   WorkersIdRoute: WorkersIdRoute,
   TitleIndexRoute: TitleIndexRoute,
   WorkersIndexRoute: WorkersIndexRoute,

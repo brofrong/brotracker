@@ -5,7 +5,11 @@ import {
 	type DownloadsConfig,
 } from "../settings/downloads-config";
 import { createEngine, type EngineDeps } from "./engine";
-import type { EngineTorrentMeta } from "./engine-torrent.repository";
+import {
+	EMPTY_FILE_STATE,
+	type EngineTorrentMeta,
+	type TorrentFileState,
+} from "./engine-torrent.repository";
 import {
 	EngineRequestError,
 	EngineUnavailableError,
@@ -195,6 +199,7 @@ function createFakeClient(
 
 type FakeRepo = EngineDeps["repo"] & {
 	metaRows: Map<string, EngineTorrentMeta>;
+	fileStates: Map<string, TorrentFileState>;
 	setSnapshot(
 		snapshot: { downloadedBytes: number; uploadedBytes: number } | null,
 	): void;
@@ -202,12 +207,26 @@ type FakeRepo = EngineDeps["repo"] & {
 
 function createFakeRepo(): FakeRepo {
 	const meta = new Map<string, EngineTorrentMeta>();
+	const fileStates = new Map<string, TorrentFileState>();
 	let counters: CounterState | null = null;
 	let snapshot: { downloadedBytes: number; uploadedBytes: number } | null =
 		null;
 
 	return {
 		metaRows: meta,
+		fileStates,
+		async listFileStates() {
+			return new Map(fileStates);
+		},
+		async getFileState(hash) {
+			return fileStates.get(hash) ?? EMPTY_FILE_STATE;
+		},
+		async saveFileState(hash, patch) {
+			fileStates.set(hash, {
+				...(fileStates.get(hash) ?? EMPTY_FILE_STATE),
+				...patch,
+			});
+		},
 		setSnapshot(s) {
 			snapshot = s;
 		},
@@ -230,6 +249,7 @@ function createFakeRepo(): FakeRepo {
 		async deleteMeta(hashes) {
 			for (const hash of hashes) {
 				meta.delete(hash.toLowerCase());
+				fileStates.delete(hash.toLowerCase());
 			}
 		},
 		async markCompleted(hash, at) {
@@ -1296,6 +1316,79 @@ describe("deleting files", () => {
 		expect(repo.metaRows.get(NEXT)?.topicId).toBe("rutracker:1");
 		expect(repo.metaRows.has(HASH)).toBe(false);
 		expect(unlinked).toEqual([`${FOLDER}/old.E01.mkv`]);
+	});
+
+	test("replace does not bring back files deleted outside", async () => {
+		const { client, engine, repo } = setup(
+			[torrent(HASH, ["E01.mkv", "E02.mkv"])],
+			torrent(NEXT, ["E01.mkv", "E02.mkv", "E03.mkv"]),
+		);
+		const state = { goneFiles: [`${FOLDER}/E01.mkv`], isKept: true };
+		await repo.saveFileState(HASH, state);
+
+		await engine.replace(HASH, { source, topicId: "rutracker:1" });
+
+		expect(client.addCalls.at(-1)?.opts.onlyFiles).toEqual([1, 2]);
+		expect(repo.fileStates.get(NEXT)).toMatchObject(state);
+	});
+
+	test("deleted files are deselected, and the torrent comes back without them", async () => {
+		const { client, engine, repo } = setup([
+			torrent(HASH, ["E01.mkv", "E02.mkv", "E03.mkv"]),
+		]);
+		await repo.saveFileState(HASH, {
+			seenFiles: [`${FOLDER}/E01.mkv`, `${FOLDER}/E02.mkv`],
+		});
+
+		await engine.excludeGoneFiles(HASH, [`${FOLDER}/E02.mkv`]);
+
+		expect(client.updateOnlyFilesCalls).toEqual([[0, 2]]);
+		expect(repo.fileStates.get(HASH)).toMatchObject({
+			seenFiles: [`${FOLDER}/E01.mkv`],
+			goneFiles: [`${FOLDER}/E02.mkv`],
+		});
+	});
+
+	test("refuses to deselect the last file", async () => {
+		const { client, engine } = setup([torrent(HASH, ["E01.mkv"])]);
+
+		await expect(
+			engine.excludeGoneFiles(HASH, [`${FOLDER}/E01.mkv`]),
+		).rejects.toBeInstanceOf(RangeError);
+		expect(client.updateOnlyFilesCalls).toEqual([]);
+	});
+
+	test("choosing a deleted file again adds the torrent anew", async () => {
+		const { client, engine, repo } = setup([
+			torrent(HASH, ["E01.mkv", "E02.mkv"]),
+		]);
+		await repo.saveFileState(HASH, { goneFiles: [`${FOLDER}/E02.mkv`] });
+
+		await engine.setFiles(HASH, [0, 1]);
+
+		expect(client.updateOnlyFilesCalls).toEqual([]);
+		expect(client.forgetCalls).toEqual([HASH]);
+		expect(client.addCalls.at(-1)?.opts).toMatchObject({
+			outputFolder: FOLDER,
+			onlyFiles: [0, 1],
+		});
+		expect(repo.fileStates.get(HASH)?.goneFiles).toEqual([]);
+	});
+
+	test("reopen tries the add once more: the torrent is out of rqbit by then", async () => {
+		const { client, engine } = setup([torrent(HASH, ["E01.mkv", "E02.mkv"])]);
+		const add = client.add.bind(client);
+		let failures = 1;
+		client.add = async (body, opts) => {
+			if (!opts.listOnly && failures-- > 0) {
+				throw new EngineRequestError(500, "busy");
+			}
+			return add(body, opts);
+		};
+
+		await engine.reopen(HASH);
+
+		expect(client.addCalls.at(-1)?.opts.onlyFiles).toEqual([0, 1]);
 	});
 
 	test("replace by the very same torrent deletes nothing", async () => {

@@ -40,3 +40,21 @@ export function useTmdbStatus() {
 		}),
 	};
 }
+
+export function usePlexStatus() {
+	const { data } = useQuery(trpc.plex.settings.get.queryOptions());
+	const connection = useConnectionCheck("plex");
+	return {
+		data,
+		connection,
+		status: connectionStatus({
+			setup: data
+				? data.isSignedIn && data.serverUrl !== ""
+					? "ready"
+					: "notConfigured"
+				: null,
+			check: connection.check,
+			isChecking: connection.isChecking,
+		}),
+	};
+}

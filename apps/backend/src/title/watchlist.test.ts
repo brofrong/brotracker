@@ -1022,6 +1022,44 @@ describe("watchlist.waitNextSeason", () => {
 	});
 });
 
+describe("watchlist.waitSeason", () => {
+	const TV = "tmdb:tv:2";
+	const tvRecord = (overrides: Partial<TitleWatchRecord> = {}) =>
+		watchRecord({ titleId: TV, kind: "tv", ...overrides });
+
+	test("a series nobody follows starts waiting for that season", async () => {
+		const fake = makeFake({ titles: { [TV]: title("tv") } });
+		await createWatchlist(fake.deps).waitSeason({ titleId: TV, season: 2 });
+		expect([...fake.rows.values()]).toMatchObject([
+			{ titleId: TV, watch: "waiting", season: 2 },
+		]);
+	});
+
+	test("a finished watch goes on with the next season", async () => {
+		const fake = makeFake({
+			rows: [tvRecord({ watch: "completed", season: 1, topicUrl: TOPIC })],
+		});
+		await createWatchlist(fake.deps).waitSeason({ titleId: TV, season: 2 });
+		expect([...fake.rows.values()]).toMatchObject([
+			{ id: "w1", watch: "waiting", season: 2, topicUrl: null },
+		]);
+	});
+
+	test("leaves alone a search under way and a series followed that far", async () => {
+		for (const row of [
+			tvRecord({ watch: "waiting", season: 1 }),
+			tvRecord({ watch: "downloading", season: 1 }),
+			tvRecord({ watch: "tracking", season: 2 }),
+			tvRecord({ watch: "paused", season: null }),
+		]) {
+			const fake = makeFake({ rows: [row] });
+			const watchlist = createWatchlist(fake.deps);
+			expect(await watchlist.waitSeason({ titleId: TV, season: 2 })).toBeNull();
+			expect(fake.rows.get("w1")).toEqual(row);
+		}
+	});
+});
+
 describe("watchlist.overview", () => {
 	test("tells when each kind of watch is checked next and names the news", async () => {
 		const event = (id: string, titleId: string | null): TitleWatchEvent => ({

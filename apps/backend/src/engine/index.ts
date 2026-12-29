@@ -128,6 +128,13 @@ async function pingRqbit(): Promise<boolean> {
 	}
 }
 
+let beforeEngineSpawn: () => Promise<void> = async () => {};
+
+/** What has to look at the downloads before rqbit touches them. Set before `startEngine`. */
+export function setBeforeEngineSpawn(handler: () => Promise<void>): void {
+	beforeEngineSpawn = handler;
+}
+
 const supervisor = createSupervisor({
 	binPath: env.RQBIT_BIN,
 	args: rqbitArgs({
@@ -139,6 +146,7 @@ const supervisor = createSupervisor({
 	spawn: spawnRqbit,
 	binExists: (bin) => Bun.file(bin).exists(),
 	ping: pingRqbit,
+	beforeSpawn: () => beforeEngineSpawn(),
 	onReady: () => engine.applySavedLimits(),
 	sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
 	log: {
@@ -148,11 +156,13 @@ const supervisor = createSupervisor({
 	},
 });
 
+export const engineTorrents = createEngineTorrentRepository(db);
+
 export const engine = createEngine({
 	client: createRqbitClient({
 		baseUrl: `http://127.0.0.1:${env.RQBIT_API_PORT}`,
 	}),
-	repo: createEngineTorrentRepository(db),
+	repo: engineTorrents,
 	supervisorStatus: () => supervisor.status(),
 	loadDownloads: providerConfig.loadDownloads,
 	saveDownloads: async (config) => {

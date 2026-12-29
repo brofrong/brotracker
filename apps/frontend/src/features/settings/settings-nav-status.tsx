@@ -5,7 +5,11 @@ import { useTranslation } from "react-i18next";
 
 import { ConnectionDot } from "./connection-status-label";
 import { type TrackerEntry, TRACKERS } from "./tracker-registry";
-import { useTmdbStatus, useTrackerStatus } from "./use-provider-status";
+import {
+	usePlexStatus,
+	useTmdbStatus,
+	useTrackerStatus,
+} from "./use-provider-status";
 
 function TrackerDot({ tracker }: { tracker: TrackerEntry }) {
 	const { t } = useTranslation("settings");
@@ -26,4 +30,12 @@ export function TrackersNavStatus() {
 export function TmdbNavStatus() {
 	const { status } = useTmdbStatus();
 	return <ConnectionDot status={status} name="TMDB" />;
+}
+
+/** Plex is optional: until somebody signs in there is nothing to warn about. */
+export function PlexNavStatus() {
+	const { status } = usePlexStatus();
+	return status === "notConfigured" ? null : (
+		<ConnectionDot status={status} name="Plex" />
+	);
 }

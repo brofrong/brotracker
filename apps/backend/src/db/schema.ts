@@ -3,6 +3,8 @@ export { engineCounters } from "./engine/engine-counters.schema";
 export { engineTorrent } from "./engine/engine-torrent.schema";
 export { engineTorrentStats } from "./engine/engine-torrent-stats.schema";
 export { kinozalStore } from "./kinozal-store/kinozal-store.schema";
+export { plexHandled } from "./plex/plex-handled.schema";
+export { plexPlayback } from "./plex/plex-playback.schema";
 export { rutrackerStore } from "./rutracker-store/rutracker-store.schema";
 export { appSettings } from "./settings/app-settings.schema";
 export { providerSettings } from "./settings/provider-settings.schema";

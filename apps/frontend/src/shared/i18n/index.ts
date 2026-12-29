@@ -17,6 +17,7 @@ export const namespaces = [
 	"stats",
 	"workers",
 	"watchlist",
+	"cleanup",
 	"auth",
 	"appearance",
 ] as const;

@@ -293,6 +293,37 @@ describe("createSupervisor", () => {
 		expect(child.state.killed).toBe(false);
 	});
 
+	test("the check before a spawn is over before rqbit starts, and its failure is not fatal", async () => {
+		const gate = deferred<void>();
+		const sleep = fakeSleep();
+		let spawns = 0;
+		const supervisor = createSupervisor({
+			binPath: "/usr/local/bin/rqbit",
+			args: [],
+			spawn: () => {
+				spawns += 1;
+				return fakeChild().handle;
+			},
+			binExists: async () => true,
+			ping: async () => true,
+			beforeSpawn: async () => {
+				await gate.promise;
+				throw new Error("disk");
+			},
+			onReady: async () => {},
+			sleep: sleep.sleep,
+			log: fakeLog(),
+		});
+
+		supervisor.start();
+		await flush();
+		expect(spawns).toBe(0);
+
+		gate.resolve();
+		await flushUntil(() => supervisor.status().state === "ready");
+		expect(spawns).toBe(1);
+	});
+
 	test("ping never answers: kills the child and respawns only once it has exited", async () => {
 		const sleep = fakeSleep();
 		const children = [fakeChild(), fakeChild()];

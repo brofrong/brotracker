@@ -4,13 +4,18 @@ import {
 	FolderDown,
 	Hourglass,
 	type LucideIcon,
+	MonitorPlay,
 	Palette,
 	Radar,
 	UserRound,
 } from "lucide-react";
 import type { ComponentType } from "react";
 
-import { TmdbNavStatus, TrackersNavStatus } from "./settings-nav-status";
+import {
+	PlexNavStatus,
+	TmdbNavStatus,
+	TrackersNavStatus,
+} from "./settings-nav-status";
 
 /** Order of the groups in the list of sections. A group without sections is not shown. */
 export const SETTINGS_GROUPS = [
@@ -29,6 +34,7 @@ export type SettingsSection = {
 		| "metadata"
 		| "downloads"
 		| "watchlist"
+		| "plex"
 		| "workers";
 	group: (typeof SETTINGS_GROUPS)[number];
 	to: string;
@@ -76,6 +82,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
 		group: "library",
 		to: "/settings/watchlist",
 		icon: Hourglass,
+	},
+	{
+		id: "plex",
+		group: "library",
+		to: "/settings/plex",
+		icon: MonitorPlay,
+		status: PlexNavStatus,
 	},
 	{
 		id: "workers",

@@ -11,13 +11,17 @@ import {
 import { logger } from "../utils/logger";
 import { trackersFromTorrent } from "./bencode";
 import { mibpsToBytes } from "./engine-state";
-import type { EngineTorrentRepository } from "./engine-torrent.repository";
+import {
+	EMPTY_FILE_STATE,
+	type EngineTorrentRepository,
+} from "./engine-torrent.repository";
 import type {
 	AddTorrentInput,
 	Engine,
 	LiveTorrent,
 	ManualAddInput,
 	SpeedLimits,
+	TorrentFiles,
 	TorrentPreview,
 	TorrentSource,
 	TransferStats,
@@ -37,6 +41,7 @@ import {
 	deleteFiles,
 	type FileSystem,
 	foldersOverlap,
+	torrentFilePath,
 	torrentFilePaths,
 } from "./torrent-files";
 import { accumulateCounters, type CounterState } from "./transfer-counters";
@@ -303,9 +308,117 @@ export function createEngine(deps: EngineDeps): Engine {
 		}
 	}
 
+	/** See `Engine.reopen`; `onlyFiles` is the selection the torrent comes back with. */
+	async function reopenWith(
+		details: RqbitTorrentDetails,
+		onlyFiles: number[],
+	): Promise<void> {
+		const hash = details.info_hash.toLowerCase();
+		const source: TorrentSource = {
+			kind: "bytes",
+			bytes: await deps.client.metadata(hash),
+		};
+		// rqbit reads the torrent before the running one is let go.
+		await deps.client.add(sourceBody(source), { listOnly: true });
+		const request = {
+			source,
+			outputFolder: details.output_folder,
+			folderPresetId: null,
+			topicId: null,
+			onlyFiles,
+		};
+		await deps.client.forget(hash);
+		try {
+			await addWithMeta(hash, request);
+		} catch (error) {
+			// The torrent is out of rqbit now, so one failed request must not lose it.
+			logger.warn({ err: error, hash }, "engine: reopening failed, once more");
+			await addWithMeta(hash, request);
+		}
+	}
+
 	return {
 		status() {
 			return deps.supervisorStatus();
+		},
+
+		async listTorrentFiles() {
+			ensureReady();
+			const [list, metas, states] = await Promise.all([
+				deps.client.listTorrents(),
+				deps.repo.listMeta(),
+				deps.repo.listFileStates(),
+			]);
+			return Promise.all(
+				list.map(async (listed): Promise<TorrentFiles> => {
+					const id = listed.info_hash.toLowerCase();
+					const files =
+						listed.files ?? (await deps.client.details(id)).files ?? [];
+					const state = states.get(id) ?? EMPTY_FILE_STATE;
+					return {
+						id,
+						name: listed.name ?? id,
+						topicId: metas.get(id)?.topicId ?? null,
+						folder: listed.output_folder,
+						state: listed.stats?.state ?? "initializing",
+						isKept: state.isKept,
+						isCompleted: state.isCompleted,
+						files: files.flatMap((file, index) => {
+							const path = torrentFilePath(listed.output_folder, file);
+							if (path === null || isPadFile(file)) return [];
+							return [
+								{
+									index,
+									path,
+									length: file.length,
+									included: file.included,
+									isDone:
+										(listed.stats?.file_progress[index] ?? -1) >= file.length,
+									playable: isPlayable(file.components),
+									isSample: isSample(file.components, file.length),
+								},
+							];
+						}),
+					};
+				}),
+			);
+		},
+
+		async excludeGoneFiles(hash, paths) {
+			ensureReady();
+			const details = await deps.client.details(hash);
+			const gone = new Set(paths);
+			const remaining = (details.files ?? []).flatMap((file, index) =>
+				file.included &&
+				!isPadFile(file) &&
+				!gone.has(torrentFilePath(details.output_folder, file) ?? "")
+					? [index]
+					: [],
+			);
+			if (remaining.length === 0) {
+				throw new RangeError("no file of the torrent remains");
+			}
+			const state = await deps.repo.getFileState(hash);
+			await deps.client.updateOnlyFiles(hash, remaining);
+			await deps.repo.saveFileState(hash, {
+				goneFiles: [...new Set([...state.goneFiles, ...paths])],
+				seenFiles: state.seenFiles.filter((file) => !gone.has(file)),
+			});
+		},
+
+		async reopen(hash) {
+			ensureReady();
+			const details = await deps.client.details(hash);
+			await reopenWith(
+				details,
+				(details.files ?? []).flatMap((file, index) =>
+					file.included && !isPadFile(file) ? [index] : [],
+				),
+			);
+		},
+
+		async setKept(hash, isKept) {
+			await deps.repo.saveFileState(hash, { isKept });
 		},
 
 		async listTorrents() {
@@ -493,7 +606,15 @@ export function createEngine(deps: EngineDeps): Engine {
 		async replace(hash, input) {
 			ensureReady();
 			const old = await deps.client.details(hash);
-			const next = (await doPreview(input.source)).infoHash;
+			const { goneFiles, isKept } = await deps.repo.getFileState(hash);
+			const preview = await doPreview(input.source);
+			const next = preview.infoHash;
+			const gone = new Set(goneFiles);
+			const isGone = (file: TorrentPreview["files"][number]) =>
+				gone.has(
+					torrentFilePath(old.output_folder, { components: file.path }) ?? "",
+				);
+			const wanted = preview.files.filter((file) => !isGone(file));
 			await deps.client.forget(hash);
 			await deps.repo.deleteMeta([hash]);
 			const added = await addWithMeta(next, {
@@ -501,7 +622,14 @@ export function createEngine(deps: EngineDeps): Engine {
 				outputFolder: old.output_folder,
 				folderPresetId: null,
 				topicId: input.topicId,
+				onlyFiles:
+					wanted.length > 0 && wanted.length < preview.files.length
+						? wanted.map((file) => file.index)
+						: undefined,
 			});
+			if (goneFiles.length > 0 || isKept) {
+				await deps.repo.saveFileState(next, { goneFiles, isKept });
+			}
 			// The new torrent is one of "the others" now, so what it still has is safe.
 			// It is in place already: a failed cleanup must not fail the replacement.
 			try {
@@ -654,14 +782,24 @@ export function createEngine(deps: EngineDeps): Engine {
 			if (onlyFiles.length === 0) {
 				throw new RangeError("onlyFiles must not be empty");
 			}
-			const files = (await deps.client.details(hash)).files ?? [];
+			const details = await deps.client.details(hash);
+			const chosen = new Set<string | null>();
 			for (const index of onlyFiles) {
-				const file = files[index];
+				const file = details.files?.[index];
 				if (!file || isPadFile(file)) {
 					throw new RangeError(`invalid file index: ${index}`);
 				}
+				chosen.add(torrentFilePath(details.output_folder, file));
 			}
-			await deps.client.updateOnlyFiles(hash, onlyFiles);
+			const { goneFiles } = await deps.repo.getFileState(hash);
+			const stillGone = goneFiles.filter((file) => !chosen.has(file));
+			if (stillGone.length === goneFiles.length) {
+				await deps.client.updateOnlyFiles(hash, onlyFiles);
+				return;
+			}
+			// A deleted file is wanted again: rqbit would write into the deleted one it has open.
+			await deps.repo.saveFileState(hash, { goneFiles: stillGone });
+			await reopenWith(details, onlyFiles);
 		},
 
 		async peers(hash) {

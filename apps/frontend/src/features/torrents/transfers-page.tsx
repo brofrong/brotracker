@@ -41,6 +41,7 @@ import { EngineBanner } from "#/shared/ui/engine-banner";
 
 import { magnetFromPaste, torrentFilesFromDataTransfer } from "./add-entry";
 import { AddTorrentDialog, type AddTorrentInitial } from "./add-torrent-dialog";
+import { CleanupLink } from "./cleanup-link";
 import { ColumnPicker } from "./column-picker";
 import { DeleteDialog } from "./delete-dialog";
 import {
@@ -493,7 +494,10 @@ export function TransfersPage() {
 					downloadSpeed={totals.downloadSpeed}
 					uploadSpeed={totals.uploadSpeed}
 				/>
-				<DiskFree />
+				<HStack gap={1} vAlign="center">
+					<DiskFree />
+					<CleanupLink />
+				</HStack>
 			</HStack>
 		),
 		menuFor: cardMenu,

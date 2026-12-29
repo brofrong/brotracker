@@ -113,6 +113,12 @@
 			"retry": "Retry",
 			"showFresh_one": "Show {{count}} new",
 			"showFresh_other": "Show {{count}} new"
+		},
+		"plexError": {
+			"not_signed_in": "Plex is not connected yet. Sign in from the settings.",
+			"no_server_url": "The address of the Plex server is missing.",
+			"plex_unauthorized": "Plex did not accept the sign-in. Sign in again from the settings.",
+			"plex_unavailable": "Plex does not answer. Check that the server is running and its address is right."
 		}
 	},
 	"nav": {
@@ -309,7 +315,8 @@
 			"watchlist": "Watchlist",
 			"metadata": "Metadata",
 			"appearance": "Appearance",
-			"workers": "Workers"
+			"workers": "Workers",
+			"plex": "Plex"
 		},
 		"watchlist": {
 			"interval": "Check interval, h",
@@ -350,7 +357,8 @@
 			"metadata": "Descriptions and posters from TMDB",
 			"downloads": "Folders and speed",
 			"watchlist": "Which releases to wait for",
-			"workers": "Background tasks"
+			"workers": "Background tasks",
+			"plex": "Deletions, cleanup, lists"
 		},
 		"form": {
 			"clean": "All changes are saved",
@@ -387,6 +395,69 @@
 			"description": "Needed only if the server cannot open the site directly.",
 			"proxy": "Proxy",
 			"proxyDescription": "An http://, https:// or socks5:// address. It can include a login and password."
+		},
+		"plex": {
+			"description": "So that things deleted in Plex do not stay in torrents, and watched ones free the disk",
+			"loadFailed": "Could not load the Plex settings",
+			"needsSignIn": "To check, sign in to Plex and save the server address.",
+			"serverUrl": "Server address",
+			"serverUrlDescription": "How the BroTracker server reaches Plex. Found by itself after you sign in.",
+			"serverUrlInvalid": "The address must start with http:// or https://",
+			"serverNotFound": "Signed in, but the server was not found. Enter its address.",
+			"account": {
+				"title": "Account",
+				"description": "Sign in as the owner of the server: only the owner can see what was watched",
+				"signedIn": "Signed in",
+				"signedOut": "Not signed in",
+				"waiting": "Confirm the sign-in on the Plex page",
+				"signIn": "Sign in with Plex",
+				"signOut": "Sign out",
+				"openPage": "Open the sign-in page",
+				"locked": "Save or discard the changes first"
+			},
+			"deletions": {
+				"title": "Deletions",
+				"description": "Works without signing in to Plex too: BroTracker looks at the files on the disk",
+				"follow": "Delete a torrent after its files",
+				"followDescription": "Delete a film or a season in Plex, and the torrent goes too, and the series is no longer followed. Delete one episode, and the rest stays while that one is not downloaded again."
+			},
+			"cleanup": {
+				"title": "Cleanup of watched things",
+				"description": "When space is short, what nobody has opened for the longest goes first. Unfinished things and series you follow are left alone.",
+				"mode": "What to do",
+				"modes": {
+					"off": {
+						"label": "Nothing",
+						"description": "Cleanup is off"
+					},
+					"suggest": {
+						"label": "Suggest",
+						"description": "Show the list, you delete"
+					},
+					"auto": {
+						"label": "Delete automatically",
+						"description": "Without asking, once there is less space than the limit"
+					}
+				},
+				"minFree": "Keep free",
+				"gb": "GB",
+				"after": "Not sooner than after",
+				"days": "days",
+				"open": "See what goes first"
+			},
+			"imports": {
+				"title": "Watchlist",
+				"description": "What Plex may add to it by itself",
+				"watchlist": "From the Plex watchlist",
+				"watchlistDescription": "Everything you add in Plex from now on. What is there already is not downloaded.",
+				"nextSeason": "Next season",
+				"nextSeasonDescription": "Once somebody at home has watched a whole season"
+			},
+			"button": {
+				"title": "“Watch in Plex” button",
+				"description": "On the page of a film or a series that is in Plex already",
+				"show": "Show the button"
+			}
 		}
 	},
 	"home": {
@@ -676,7 +747,8 @@
 				"kinopoisk": "Kinopoisk"
 			},
 			"toTorrents": "To releases",
-			"findInCatalog": "Find in catalog"
+			"findInCatalog": "Find in catalog",
+			"watchInPlex": "Watch in Plex"
 		},
 		"torrents": {
 			"heading": "Torrents",
@@ -1632,6 +1704,64 @@
 			"picker": "Pick a color",
 			"hex": "Color code",
 			"invalid": "Use a code like #6d4aff"
+		}
+	},
+	"cleanup": {
+		"heading": "Cleanup",
+		"open": "Cleanup of watched things",
+		"settings": "Settings",
+		"loading": "Loading",
+		"loadFailed": "Could not make the list",
+		"retry": "Retry",
+		"empty": "Nothing to clean up yet",
+		"emptyHint": "Films and seasons that were watched to the end will appear here",
+		"space": {
+			"free": "{{size}} free",
+			"unknown": "Free space is unknown"
+		},
+		"mode": {
+			"off": "Cleanup is off, nothing is deleted by itself",
+			"suggest": "Nothing is deleted by itself",
+			"auto": "Deleted by itself when less than {{size}} is free"
+		},
+		"next": {
+			"title": "Goes first",
+			"enough": "Enough to free the space you want.",
+			"notEnough": "Still {{size}} short of the space you want.",
+			"auto": "Deleted at the next cleanup. Press the pin to keep it."
+		},
+		"ready": {
+			"title": "Can be deleted",
+			"hint": "Its time has come, but there is enough space for now"
+		},
+		"early": {
+			"title": "Too early",
+			"hint": "Watched recently, or not to the end"
+		},
+		"kept": {
+			"title": "Kept",
+			"hint": "Never deleted by itself"
+		},
+		"removeAll": "Delete all, {{size}}",
+		"removed": "Deleted, {{size}} freed",
+		"row": {
+			"seasons_one": "season {{seasons}}",
+			"seasons_other": "seasons {{seasons}}",
+			"viewed": "watched {{time}}",
+			"from": "Can be deleted {{time}}",
+			"unfinished": "Somebody has not finished it. Can be deleted {{time}}",
+			"keep": "Keep",
+			"unkeep": "Stop keeping",
+			"remove": "Delete"
+		},
+		"dialog": {
+			"title": "Delete “{{name}}”?",
+			"titleMany_one": "Delete {{count}} torrent?",
+			"titleMany_other": "Delete {{count}} torrents?",
+			"description": "The files are deleted from the disk and disappear from Plex. {{size}} will be freed.",
+			"unfinished": "Somebody has not finished it yet.",
+			"action": "Delete",
+			"cancel": "Cancel"
 		}
 	}
 }

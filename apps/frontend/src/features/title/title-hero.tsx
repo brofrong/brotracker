@@ -39,6 +39,7 @@ import { LibraryBadge } from "#/shared/ui/library-badge";
 
 import { DownloadBestButton } from "./download-best";
 import type { SeasonChoice } from "./held-seasons";
+import { PlexButton } from "./plex-button";
 import { WaitButton } from "./wait-button";
 import { showsWatchPanel, type TitleWatchState } from "./wait-state";
 
@@ -679,6 +680,7 @@ export function TitleHero({
 		<VStack gap={3} width="100%">
 			{isDownloadFirst ? null : waitButton}
 			<HStack gap={2} vAlign="start" wrap="wrap">
+				<PlexButton isFullWidth={isMobile} titleId={titleId} />
 				{canDownload ? (
 					<DownloadBestButton
 						isFullWidth={isMobile}

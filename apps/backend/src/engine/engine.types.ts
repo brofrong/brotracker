@@ -139,6 +139,29 @@ export type TorrentDetail = {
 	files: TorrentFileDetail[];
 };
 
+/** A torrent's files as they should be on disk. */
+export type TorrentFiles = {
+	id: string;
+	name: string;
+	topicId: string | null;
+	folder: string;
+	/** rqbit's own state: `initializing` covers both the hash check and the wait for it. */
+	state: "initializing" | "live" | "paused" | "error";
+	isKept: boolean;
+	/** It was fully downloaded at some point. */
+	isCompleted: boolean;
+	files: {
+		index: number;
+		/** Absolute. */
+		path: string;
+		length: number;
+		included: boolean;
+		isDone: boolean;
+		playable: boolean;
+		isSample: boolean;
+	}[];
+};
+
 export type PeerInfo = {
 	address: string;
 	client: string | null;
@@ -189,6 +212,19 @@ export type Engine = {
 	/** `null` when rqbit does not know the torrent. */
 	torrentDetail(hash: string): Promise<TorrentDetail | null>;
 	setFiles(hash: string, onlyFiles: number[]): Promise<void>;
+	/** Every torrent with all its files; one rqbit request per torrent. */
+	listTorrentFiles(): Promise<TorrentFiles[]>;
+	/**
+	 * Files deleted outside brotracker: not downloaded again, not even by a newer version of
+	 * the torrent. At least one file has to remain.
+	 */
+	excludeGoneFiles(hash: string, paths: string[]): Promise<void>;
+	/**
+	 * Adds the torrent again in its place. rqbit keeps deleted files open, and their space
+	 * taken, until then. The hashes of the remaining files are checked again.
+	 */
+	reopen(hash: string): Promise<void>;
+	setKept(hash: string, isKept: boolean): Promise<void>;
 	peers(hash: string): Promise<PeerInfo[]>;
 	trackers(hash: string): Promise<string[]>;
 	/** rqbit's raw stream response for one file; the body lasts until the reader stops or `signal` aborts. */

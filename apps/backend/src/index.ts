@@ -17,6 +17,7 @@ import { startTransferSnapshotScheduler } from "./home/transfer-history";
 import { tryServeMedia } from "./http/media-proxy";
 import { tryServeStatic } from "./http/static";
 import { createStreamHandler } from "./http/stream-proxy";
+import { startPlex } from "./plex";
 import { ensureBetterAuthSecret } from "./settings/app-settings";
 import { recordActivity, startTorrentLog } from "./stats";
 import { ensureBucket } from "./storage/s3";
@@ -28,6 +29,7 @@ import { startWorkers } from "./workers";
 
 await runMigrations();
 
+startPlex();
 startEngine();
 
 startTransferSnapshotScheduler({ onSample: recordActivity });

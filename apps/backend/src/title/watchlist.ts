@@ -542,6 +542,48 @@ export function createWatchlist(deps: WatchlistDeps) {
 			);
 		},
 
+		/**
+		 * Waits for a given season, whatever the Title's watch was about before. `null` when
+		 * there is nothing to change: it waits already, or follows this season or a later one.
+		 */
+		async waitSeason(input: {
+			titleId: string;
+			season: number;
+		}): Promise<TitleWatchRecord | null> {
+			const { titleId, season } = input;
+			const existing = await deps.loadWatchByTitleId(titleId);
+			if (existing) {
+				const isBusy =
+					existing.watch === "waiting" || existing.watch === "downloading";
+				const isFollowed =
+					existing.watch === "tracking" || existing.watch === "paused";
+				if (
+					isBusy ||
+					(isFollowed &&
+						(existing.season === null || existing.season >= season))
+				) {
+					return null;
+				}
+				const record = await waitAgain(existing, { season });
+				await deps.saveWatch(record);
+				await tryRecordEvent(record, "next-season", String(season));
+				return record;
+			}
+
+			const title = await deps.getTitle(titleId);
+			if (title.facet !== "tv" || title.metaStatus !== "ok") {
+				throw new WatchlistError("TMDB недоступен — попробуйте позже");
+			}
+			const record: TitleWatchRecord = {
+				...newWaiting(titleId, title),
+				season,
+				schedule: await deps.fetchSchedule(titleId).catch(() => null),
+			};
+			await deps.saveWatch(record);
+			await tryRecordEvent(record, "next-season", String(season));
+			return record;
+		},
+
 		async history(input: { id: string }): Promise<WatchHistoryEvent[]> {
 			const record = await deps.loadWatchById(input.id);
 			if (!record) return [];

@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 
 import { formatSpeed } from "#/shared/lib/format";
 
+import { CleanupLink } from "./cleanup-link";
 import type { PauseAction } from "./detailed-view";
 import { DiskFree } from "./disk-free";
 
@@ -156,7 +157,10 @@ export function PageFooter({
 		<LayoutFooter hasDivider padding={3}>
 			<HStack gap={4} hAlign="between" vAlign="center" wrap="wrap">
 				<HStack gap={3} vAlign="center" wrap="wrap">
-					<DiskFree />
+					<HStack gap={1} vAlign="center">
+						<DiskFree />
+						<CleanupLink />
+					</HStack>
 					<HStack gap={1} vAlign="center">
 						<IconButton
 							clickAction={() => onPauseAction("pause", "all")}

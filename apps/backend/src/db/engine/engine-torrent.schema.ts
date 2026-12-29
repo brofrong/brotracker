@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 /**
  * Metadata for torrents tracked by the embedded rqbit engine.
@@ -14,4 +14,10 @@ export const engineTorrent = pgTable("engine_torrent", {
 	folderPresetId: text("folder_preset_id"),
 	addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
 	completedAt: timestamp("completed_at", { withTimezone: true }),
+	/** Absolute paths of files once seen complete on disk: only these can turn out deleted. */
+	seenFiles: jsonb("seen_files").$type<string[]>().notNull().default([]),
+	/** Absolute paths deleted outside brotracker, never to be downloaded again. */
+	goneFiles: jsonb("gone_files").$type<string[]>().notNull().default([]),
+	/** The person asked the cleanup of watched things to leave this one alone. */
+	isKept: boolean("is_kept").notNull().default(false),
 });

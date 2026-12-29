@@ -45,6 +45,7 @@ const LEGACY_SECTIONS: Record<string, string> = {
 	metadata: "/settings/metadata",
 	downloads: "/settings/downloads",
 	watchlist: "/settings/watchlist",
+	plex: "/settings/plex",
 };
 
 /** Page for an old single-page link (`/settings?section=kinozal`). */

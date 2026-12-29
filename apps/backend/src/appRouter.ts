@@ -1,6 +1,7 @@
 import { engineRouter } from "./engine/engine.router";
 import { homeRouter } from "./home/home.router";
 import { personRouter } from "./person/person.router";
+import { plexRouter } from "./plex/plex.router";
 import { settingsRouter } from "./settings/settings.router";
 import { statsRouter } from "./stats/stats.router";
 import { titleRouter } from "./title/title.router";
@@ -16,6 +17,7 @@ export const appRouter = router({
 	settings: settingsRouter,
 	title: titleRouter,
 	person: personRouter,
+	plex: plexRouter,
 	workers: workersRouter,
 	stats: statsRouter,
 });

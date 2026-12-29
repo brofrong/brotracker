@@ -9,6 +9,7 @@ Self-hosted torrent search and download helper. Search RuTracker, cache results 
 - **Local-first search** — query cached torrents in Postgres (`pg_trgm`), fall back to live RuTracker when needed
 - **Cover images** — background fetch + MinIO/S3 storage
 - **Built-in torrent client** — [rqbit](https://github.com/ikatson/rqbit) runs inside the app, with live status over WebSocket subscriptions
+- **Plex** — torrents follow what you delete in Plex, watched films and seasons free the disk when it runs short, the Plex watchlist and next seasons go to the watchlist
 - **In-app settings** — RuTracker credentials, proxy, download folders, speed limits
 - **Cloudflare bypass** — [Byparr](https://github.com/thephaseless/byparr) (FlareSolverr-compatible) for RuTracker access
 

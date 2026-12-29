@@ -276,13 +276,17 @@ export const titleStatuses = createTitleStatuses({
 
 export { createFetchTmdbMeta } from "./fetch-tmdb-meta";
 export { parseTitleId } from "./title";
+export { extractTopicId, normalizeTopicId } from "./topic-tag";
 export type { WaitingSearchRun } from "./waiting-search";
 export { isWithinNightlyWindow } from "./watch/nightly-worker";
+export { seasonAfter } from "./watch/title-schedule";
 export type { WatchlistItem } from "./watchlist";
 export {
 	createTitleModule,
+	fetchTitleSchedule,
 	getTitleWatchFeed,
 	listWatchedTitles,
+	listWatchesByState,
 	listWatchlistRecords,
 	nightlyWorker,
 	TitleAddError,
