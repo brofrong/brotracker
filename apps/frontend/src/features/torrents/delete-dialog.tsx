@@ -4,9 +4,8 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { DialogHeader } from "@astryxdesign/core/Dialog";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
-import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { useState } from "react";
+import { Text } from "@astryxdesign/core/Text";
 import { useTranslation } from "react-i18next";
 
 import { formatBytes } from "#/shared/lib/format";
@@ -19,11 +18,11 @@ type Props = {
 	/** The torrents to delete; the dialog is open while there are any. */
 	targets: LiveTransfer[];
 	titleLinks: Record<string, string> | undefined;
-	onConfirm: (deleteFiles: boolean) => void;
+	onConfirm: () => void;
 	onOpenChange: (open: boolean) => void;
 };
 
-/** Delete one or several Transfers, keeping or removing their files. */
+/** Delete one or several Transfers, together with their files. */
 export function DeleteDialog({ targets, onOpenChange, ...props }: Props) {
 	const { t } = useTranslation("transfers");
 	return (
@@ -42,10 +41,8 @@ export function DeleteDialog({ targets, onOpenChange, ...props }: Props) {
 	);
 }
 
-/** Mounted only while open, so the choice starts at «keep files» every time. */
 function DeleteForm({ targets, titleLinks, onConfirm, onOpenChange }: Props) {
 	const { t } = useTranslation("transfers");
-	const [mode, setMode] = useState<"keep" | "remove">("keep");
 	const [first] = targets;
 
 	return (
@@ -53,20 +50,11 @@ function DeleteForm({ targets, titleLinks, onConfirm, onOpenChange }: Props) {
 			content={
 				<LayoutContent>
 					<VStack gap={3}>
-						<RadioList
-							isLabelHidden
-							label={t("deleteDialog.modeLabel")}
-							onChange={(value) => setMode(value as "keep" | "remove")}
-							value={mode}
-						>
-							<RadioListItem label={t("deleteDialog.keepFiles")} value="keep" />
-							<RadioListItem
-								label={t("deleteDialog.withFiles", {
-									size: formatBytes(freedBytes(targets)),
-								})}
-								value="remove"
-							/>
-						</RadioList>
+						<Text>
+							{t("deleteDialog.withFiles", {
+								size: formatBytes(freedBytes(targets)),
+							})}
+						</Text>
 						{hasLinkedTitle(targets, titleLinks) ? (
 							<Banner status="info" title={t("deleteDialog.linkedNote")} />
 						) : null}
@@ -83,7 +71,7 @@ function DeleteForm({ targets, titleLinks, onConfirm, onOpenChange }: Props) {
 						/>
 						<Button
 							label={t("deleteDialog.action")}
-							onClick={() => onConfirm(mode === "remove")}
+							onClick={onConfirm}
 							variant="destructive"
 						/>
 					</HStack>

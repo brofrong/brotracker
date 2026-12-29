@@ -261,6 +261,7 @@ function createTestEngine(overrides: {
 	loadDownloads?: () => Promise<DownloadsConfig>;
 	saveDownloads?: (config: DownloadsConfig) => Promise<void>;
 	now?: () => number;
+	fs?: EngineDeps["fs"];
 }) {
 	const client = overrides.client ?? createFakeClient();
 	const repo = overrides.repo ?? createFakeRepo();
@@ -275,6 +276,7 @@ function createTestEngine(overrides: {
 		saveDownloads: overrides.saveDownloads ?? (async () => {}),
 		downloadsDir: "/downloads",
 		statfs: async () => ({ bavail: 100, bsize: 4096 }),
+		fs: overrides.fs ?? { unlink: async () => {}, rmdir: async () => {} },
 		now: overrides.now ?? (() => 0),
 	});
 
@@ -650,6 +652,7 @@ describe("createEngine", () => {
 				}
 				return { bavail: 100, bsize: 4096 };
 			},
+			fs: { unlink: async () => {}, rmdir: async () => {} },
 			now: () => 0,
 		});
 
@@ -1163,5 +1166,161 @@ describe("openStream", () => {
 			engine.openStream(HASH, 0, { method: "GET" }),
 		).rejects.toBeInstanceOf(EngineUnavailableError);
 		expect(called).toBe(false);
+	});
+});
+
+describe("deleting files", () => {
+	const OTHER = "bb".repeat(20);
+	const NEXT = "cc".repeat(20);
+	const FOLDER = "/downloads/tv/Show";
+
+	const torrent = (
+		hash: string,
+		files: string[],
+		folder = FOLDER,
+	): RqbitTorrentDetails =>
+		detailsFixture({
+			info_hash: hash,
+			output_folder: folder,
+			files: files.map((name) => ({
+				name,
+				components: name.split("/"),
+				length: 1,
+				included: true,
+			})),
+		});
+
+	/** A client whose list, details and forget agree with each other, and a disk that records. */
+	function setup(torrents: RqbitTorrentDetails[], next?: RqbitTorrentDetails) {
+		const client = createFakeClient({ torrents, previewDetails: next });
+		const drop = (hash: string) => {
+			const index = client.torrents.findIndex((t) => t.info_hash === hash);
+			client.torrents.splice(index, 1);
+		};
+		const base = { ...client };
+		client.details = async (hash) => {
+			const found = client.torrents.find((t) => t.info_hash === hash);
+			if (!found) throw new EngineRequestError(404, "not found");
+			return found;
+		};
+		client.forget = async (hash) => {
+			await base.forget(hash);
+			drop(hash);
+		};
+		client.deleteWithFiles = async (hash) => {
+			await base.deleteWithFiles(hash);
+			drop(hash);
+		};
+		client.add = async (body, opts) => {
+			const added = await base.add(body, opts);
+			if (!opts.listOnly) client.torrents.push(added);
+			return added;
+		};
+		const unlinked: string[] = [];
+		const { engine, repo } = createTestEngine({
+			client,
+			fs: {
+				unlink: async (file) => {
+					unlinked.push(file);
+				},
+				rmdir: async () => {},
+			},
+		});
+		return { client, engine, repo, unlinked };
+	}
+
+	const source = { kind: "bytes", bytes: new Uint8Array([1]) } as const;
+
+	test("a torrent with files of its own is deleted with them by rqbit", async () => {
+		const { client, engine, unlinked } = setup([
+			torrent(HASH, ["E01.mkv"]),
+			torrent(OTHER, ["E02.mkv"]),
+		]);
+
+		await engine.remove([HASH]);
+
+		expect(client.deleteCalls).toEqual([HASH]);
+		expect(client.forgetCalls).toEqual([]);
+		expect(unlinked).toEqual([]);
+	});
+
+	test("a file another torrent also has stays on disk", async () => {
+		const { client, engine, unlinked } = setup([
+			torrent(HASH, ["E01.mkv", "E02.mkv"]),
+			torrent(OTHER, ["Show/E02.mkv"], "/downloads/tv"),
+		]);
+
+		await engine.remove([HASH]);
+
+		expect(client.deleteCalls).toEqual([]);
+		expect(client.forgetCalls).toEqual([HASH]);
+		expect(unlinked).toEqual([`${FOLDER}/E01.mkv`]);
+	});
+
+	test("two torrents sharing files, deleted together, leave nothing behind", async () => {
+		const { client, engine, unlinked } = setup([
+			torrent(HASH, ["E01.mkv", "E02.mkv"]),
+			torrent(OTHER, ["E02.mkv"]),
+		]);
+
+		await engine.remove([HASH, OTHER]);
+
+		expect(unlinked).toEqual([`${FOLDER}/E01.mkv`]);
+		expect(client.deleteCalls).toEqual([OTHER]);
+	});
+
+	test("deletes nothing when a neighbour's files are unknown", async () => {
+		const { client, engine, unlinked } = setup([
+			torrent(HASH, ["E01.mkv"]),
+			{ ...torrent(OTHER, []), files: undefined },
+		]);
+
+		await expect(engine.remove([HASH])).rejects.toThrow("did not list");
+
+		expect([...client.deleteCalls, ...client.forgetCalls]).toEqual([]);
+		expect(unlinked).toEqual([]);
+	});
+
+	test("replace deletes only what the new version no longer has", async () => {
+		const { client, engine, repo, unlinked } = setup(
+			[
+				torrent(HASH, ["old.E01.mkv", "E02.mkv", "shared.srt"]),
+				torrent(OTHER, ["shared.srt"]),
+			],
+			torrent(NEXT, ["new.E01.mkv", "E02.mkv", "E03.mkv"]),
+		);
+
+		await engine.replace(HASH, { source, topicId: "rutracker:1" });
+
+		expect(client.addCalls.at(-1)?.opts.outputFolder).toBe(FOLDER);
+		expect(repo.metaRows.get(NEXT)?.topicId).toBe("rutracker:1");
+		expect(repo.metaRows.has(HASH)).toBe(false);
+		expect(unlinked).toEqual([`${FOLDER}/old.E01.mkv`]);
+	});
+
+	test("replace by the very same torrent deletes nothing", async () => {
+		const same = torrent(HASH, ["E01.mkv"]);
+		const { engine, unlinked } = setup([same], same);
+
+		await engine.replace(HASH, { source, topicId: "rutracker:1" });
+
+		expect(unlinked).toEqual([]);
+	});
+
+	test("replace keeps the old files when the new version cannot be added", async () => {
+		const { client, engine, unlinked } = setup(
+			[torrent(HASH, ["old.mkv"])],
+			torrent(NEXT, ["new.mkv"]),
+		);
+		client.add = async (_body, opts) => {
+			if (opts.listOnly) return torrent(NEXT, ["new.mkv"]);
+			throw new EngineRequestError(500, "disk");
+		};
+
+		await expect(
+			engine.replace(HASH, { source, topicId: "rutracker:1" }),
+		).rejects.toThrow("disk");
+
+		expect(unlinked).toEqual([]);
 	});
 });

@@ -35,6 +35,7 @@ function fakeEngine(overrides: Partial<Engine> = {}): Engine {
 		pause: () => notImplemented("pause"),
 		resume: () => notImplemented("resume"),
 		remove: () => notImplemented("remove"),
+		replace: () => notImplemented("replace"),
 		getTransferStats: () => notImplemented("getTransferStats"),
 		getFreeSpace: () => notImplemented("getFreeSpace"),
 		getLimits: () => notImplemented("getLimits"),
@@ -323,18 +324,27 @@ describe("engineRouter", () => {
 		});
 	});
 
-	test("delete and deleteMany keep files unless deleteFiles is asked for", async () => {
-		const calls: unknown[] = [];
+	test("delete and deleteMany remove the torrents", async () => {
+		const calls: string[][] = [];
 		const engine = fakeEngine({
-			remove: async (_hashes, opts) => {
-				calls.push(opts);
+			remove: async (hashes) => {
+				calls.push(hashes);
 			},
 		});
 
 		await callerFor(engine).delete({ id: HASH });
 		await callerFor(engine).deleteMany({ ids: [HASH] });
 
-		expect(calls).toEqual([{ deleteFiles: false }, { deleteFiles: false }]);
+		expect(calls).toEqual([[HASH], [HASH]]);
+	});
+
+	test("a stale tab asking to keep the files is refused, not obeyed halfway", async () => {
+		const caller = callerFor(fakeEngine());
+		const stale = { id: HASH, deleteFiles: false };
+
+		await expect(caller.delete(stale)).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+		});
 	});
 
 	test("preview rejects more than 10 MiB and non-magnet links", async () => {

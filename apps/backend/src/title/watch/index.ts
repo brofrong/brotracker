@@ -87,15 +87,16 @@ async function fetchTopicMeta(topicUrl: string) {
 
 const replaceTorrent = createReplaceTorrent({
 	listTorrents: listEngineTorrents,
-	removeKeepFiles: (hash) => engine.remove([hash], { deleteFiles: false }),
-	addTorrent: (bytes, target, topicId) =>
-		engine
-			.addTorrent({
-				source: { kind: "bytes", bytes },
-				target,
-				topicId,
-			})
-			.then(() => undefined),
+	replaceInPlace: async (hash, bytes, topicId) => {
+		await engine.replace(hash, { source: { kind: "bytes", bytes }, topicId });
+	},
+	addToSeries: async (bytes, topicId) => {
+		await engine.addTorrent({
+			source: { kind: "bytes", bytes },
+			target: { presetKind: "tv" },
+			topicId,
+		});
+	},
 	seriesFolder: getSeriesPath,
 });
 

@@ -171,7 +171,16 @@ export type Engine = {
 	>;
 	pause(hashes: string[] | "all"): Promise<void>;
 	resume(hashes: string[] | "all"): Promise<void>;
-	remove(hashes: string[], opts: { deleteFiles: boolean }): Promise<void>;
+	/** Removes torrents together with their files, except files another torrent also has. */
+	remove(hashes: string[]): Promise<void>;
+	/**
+	 * Puts a newer version of a torrent into the same folder. Files both versions
+	 * have stay for the hash check; what only the old one had is deleted.
+	 */
+	replace(
+		hash: string,
+		input: { source: TorrentSource; topicId: string | null },
+	): Promise<{ infoHash: string }>;
 	getTransferStats(): Promise<TransferStats>;
 	getFreeSpace(dir?: string): Promise<number | null>;
 	getLimits(): Promise<SpeedLimits>;

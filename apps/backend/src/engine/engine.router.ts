@@ -37,13 +37,12 @@ const bulkTorrentIdsInput = z.object({
 	ids: z.array(infoHashSchema).min(1),
 });
 
-const deleteInput = torrentIdInput.extend({
-	deleteFiles: z.boolean().default(false),
-});
-
-const bulkDeleteInput = bulkTorrentIdsInput.extend({
-	deleteFiles: z.boolean().default(false),
-});
+/**
+ * Strict: a tab still open from before files were always deleted sends
+ * `deleteFiles: false`, and must get an error rather than lose the files.
+ */
+const deleteInput = torrentIdInput.strict();
+const bulkDeleteInput = bulkTorrentIdsInput.strict();
 
 /** Positive int, or `null` for "unlimited"; 0 is rejected (not a valid speed limit). */
 const speedLimitValueSchema = z.number().int().positive().nullable();
@@ -274,9 +273,7 @@ export function createEngineRouter(deps: EngineRouterDeps) {
 			.input(deleteInput)
 			.mutation(async ({ input }) => {
 				try {
-					await deps.engine.remove([input.id], {
-						deleteFiles: input.deleteFiles,
-					});
+					await deps.engine.remove([input.id]);
 				} catch (error) {
 					mapEngineError(error);
 				}
@@ -288,9 +285,7 @@ export function createEngineRouter(deps: EngineRouterDeps) {
 			.input(bulkDeleteInput)
 			.mutation(async ({ input }) => {
 				try {
-					await deps.engine.remove(input.ids, {
-						deleteFiles: input.deleteFiles,
-					});
+					await deps.engine.remove(input.ids);
 				} catch (error) {
 					mapEngineError(error);
 				}

@@ -1,4 +1,4 @@
-import { statfs } from "node:fs/promises";
+import { rmdir, statfs, unlink } from "node:fs/promises";
 
 import { db } from "../db/db";
 import { deriveStreamKey } from "../http/stream-signing";
@@ -160,6 +160,7 @@ export const engine = createEngine({
 	},
 	downloadsDir: env.DOWNLOADS_DIR,
 	statfs,
+	fs: { unlink, rmdir },
 	now: () => Date.now(),
 });
 

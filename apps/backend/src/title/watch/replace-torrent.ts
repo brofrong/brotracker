@@ -7,31 +7,29 @@ export class ReplaceTorrentError extends Error {
 
 export type ReplaceEngineTorrent = {
 	hash: string;
-	savePath: string;
 	topicId: string | null;
 };
 
-/** Where the replacement goes: back into the existing torrent's own folder, or a fresh series preset. */
-export type ReplacementTarget = { outputFolder: string } | { presetKind: "tv" };
-
 export type ReplaceTorrentDeps = {
 	listTorrents: () => Promise<ReplaceEngineTorrent[]>;
-	removeKeepFiles: (hash: string) => Promise<void>;
-	addTorrent: (
+	/** Swaps the torrent in its own folder and deletes files the new one no longer has. */
+	replaceInPlace: (
+		hash: string,
 		bytes: Uint8Array,
-		target: ReplacementTarget,
 		topicId: string,
 	) => Promise<void>;
+	/** Adds into the default series preset. */
+	addToSeries: (bytes: Uint8Array, topicId: string) => Promise<void>;
 	/** Only used to fail fast when series downloads aren't configured at all. */
 	seriesFolder: () => Promise<string | null>;
 };
 
 /**
  * Replaces the torrent that backs a watched topic with a freshly fetched one
- * (the tracker re-registered it with new episodes/content). Removing with
- * `keepFiles` and re-adding into the same `savePath` lets rqbit re-check the
- * existing files and fetch only what's new; with no existing torrent, the
- * new one lands in the default series preset.
+ * (the tracker re-registered it with new episodes/content). It goes into the
+ * same folder, so rqbit re-checks the episodes already there and fetches only
+ * what's new; with no existing torrent, the new one lands in the default series
+ * preset.
  */
 export function createReplaceTorrent(deps: ReplaceTorrentDeps) {
 	return async function replaceTorrent(input: {
@@ -49,13 +47,13 @@ export function createReplaceTorrent(deps: ReplaceTorrentDeps) {
 		);
 
 		if (existing) {
-			await deps.removeKeepFiles(existing.hash);
+			await deps.replaceInPlace(
+				existing.hash,
+				input.torrentBytes,
+				input.topicId,
+			);
+		} else {
+			await deps.addToSeries(input.torrentBytes, input.topicId);
 		}
-
-		await deps.addTorrent(
-			input.torrentBytes,
-			existing ? { outputFolder: existing.savePath } : { presetKind: "tv" },
-			input.topicId,
-		);
 	};
 }

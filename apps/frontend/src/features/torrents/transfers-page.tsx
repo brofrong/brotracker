@@ -381,7 +381,7 @@ export function TransfersPage() {
 		}
 	};
 
-	const handleConfirmDelete = async (deleteFiles: boolean) => {
+	const handleConfirmDelete = async () => {
 		const ids = deleteTargets.map((target) => target.id);
 		const snapshot = transfers;
 		const deleting = new Set(ids);
@@ -395,10 +395,10 @@ export function TransfersPage() {
 
 		try {
 			if (ids.length === 1 && ids[0]) {
-				await deleteMutation.mutateAsync({ id: ids[0], deleteFiles });
-				toast({ body: t(deleteFiles ? "deleted" : "deletedKeepFiles") });
+				await deleteMutation.mutateAsync({ id: ids[0] });
+				toast({ body: t("deleted") });
 			} else {
-				await deleteManyMutation.mutateAsync({ ids, deleteFiles });
+				await deleteManyMutation.mutateAsync({ ids });
 				toast({ body: t("selection.deleted", { count: ids.length }) });
 			}
 		} catch (err) {
@@ -675,7 +675,7 @@ export function TransfersPage() {
 				transfer={transfers.find((item) => item.id === selectedHash)}
 			/>
 			<DeleteDialog
-				onConfirm={(deleteFiles) => void handleConfirmDelete(deleteFiles)}
+				onConfirm={() => void handleConfirmDelete()}
 				onOpenChange={(open) => {
 					if (!open) {
 						setDeleteTargets([]);

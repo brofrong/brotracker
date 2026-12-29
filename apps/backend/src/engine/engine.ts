@@ -8,6 +8,7 @@ import {
 	resolveManualOutputFolder,
 	resolveOutputFolder,
 } from "../settings/downloads-config";
+import { logger } from "../utils/logger";
 import { trackersFromTorrent } from "./bencode";
 import { mibpsToBytes } from "./engine-state";
 import type { EngineTorrentRepository } from "./engine-torrent.repository";
@@ -30,8 +31,14 @@ import { isPadFile, isPlayable, isSample } from "./file-kinds";
 import { toLiveTorrent } from "./live-torrent";
 import { createOrphanSweeper } from "./orphan-sweeper";
 import type { RqbitClient } from "./rqbit.client";
-import type { RqbitStats } from "./rqbit.types";
+import type { RqbitStats, RqbitTorrentDetails } from "./rqbit.types";
 import type { EngineStatus } from "./supervisor";
+import {
+	deleteFiles,
+	type FileSystem,
+	foldersOverlap,
+	torrentFilePaths,
+} from "./torrent-files";
 import { accumulateCounters, type CounterState } from "./transfer-counters";
 
 /** Orphan sweep thresholds: 3 consecutive absent lists, and only once the engine has been ready for 5 minutes. */
@@ -46,6 +53,7 @@ export type EngineDeps = {
 	saveDownloads: (config: DownloadsConfig) => Promise<void>;
 	downloadsDir: string;
 	statfs: (dir: string) => Promise<{ bavail: number; bsize: number }>;
+	fs: FileSystem;
 	now: () => number;
 };
 
@@ -253,6 +261,48 @@ export function createEngine(deps: EngineDeps): Engine {
 		}
 	}
 
+	/**
+	 * Files of every torrent that may share the folder with this one. Any torrent
+	 * that cannot be read fails the call: a guess here would delete someone's files.
+	 */
+	async function filesOfOthers(
+		details: RqbitTorrentDetails,
+		opts: { includeSelf?: boolean } = {},
+	): Promise<Set<string>> {
+		const self = details.info_hash.toLowerCase();
+		const neighbours = (await deps.client.listTorrents()).filter(
+			(other) =>
+				(opts.includeSelf || other.info_hash.toLowerCase() !== self) &&
+				foldersOverlap(other.output_folder, details.output_folder),
+		);
+		const all = await Promise.all(
+			neighbours.map((other) => deps.client.details(other.info_hash)),
+		);
+		return new Set(
+			all.flatMap((other) => {
+				if (!other.files) {
+					throw new Error(`rqbit did not list the files of ${other.info_hash}`);
+				}
+				return torrentFilePaths(other);
+			}),
+		);
+	}
+
+	async function deleteUnlessTaken(
+		folder: string,
+		files: string[],
+		taken: Set<string>,
+	): Promise<void> {
+		const errors = await deleteFiles(
+			deps.fs,
+			folder,
+			files.filter((file) => !taken.has(file)),
+		);
+		for (const err of errors) {
+			logger.warn({ err }, "engine: could not delete a torrent file");
+		}
+	}
+
 	return {
 		status() {
 			return deps.supervisorStatus();
@@ -422,16 +472,48 @@ export function createEngine(deps: EngineDeps): Engine {
 			}
 		},
 
-		async remove(hashes, opts) {
+		async remove(hashes) {
 			ensureReady();
+			// One at a time, forgetting each: of two torrents sharing files that go
+			// together, the last one takes the shared files with it.
 			for (const hash of hashes) {
-				if (opts.deleteFiles) {
-					await deps.client.deleteWithFiles(hash);
-				} else {
+				const details = await deps.client.details(hash);
+				const files = torrentFilePaths(details);
+				const taken = await filesOfOthers(details);
+				if (files.some((file) => taken.has(file))) {
 					await deps.client.forget(hash);
+					await deleteUnlessTaken(details.output_folder, files, taken);
+				} else {
+					await deps.client.deleteWithFiles(hash);
 				}
+				await deps.repo.deleteMeta([hash]);
 			}
-			await deps.repo.deleteMeta(hashes);
+		},
+
+		async replace(hash, input) {
+			ensureReady();
+			const old = await deps.client.details(hash);
+			const next = (await doPreview(input.source)).infoHash;
+			await deps.client.forget(hash);
+			await deps.repo.deleteMeta([hash]);
+			const added = await addWithMeta(next, {
+				source: input.source,
+				outputFolder: old.output_folder,
+				folderPresetId: null,
+				topicId: input.topicId,
+			});
+			// The new torrent is one of "the others" now, so what it still has is safe.
+			// It is in place already: a failed cleanup must not fail the replacement.
+			try {
+				await deleteUnlessTaken(
+					old.output_folder,
+					torrentFilePaths(old),
+					await filesOfOthers(old, { includeSelf: true }),
+				);
+			} catch (error) {
+				logger.warn({ err: error, hash }, "engine: old files were not deleted");
+			}
+			return added;
 		},
 
 		async getTransferStats(): Promise<TransferStats> {

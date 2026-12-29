@@ -907,15 +907,12 @@
 		"pauseAllFailed": "Failed to pause all torrents",
 		"resumeAllFailed": "Failed to resume all torrents",
 		"deleted": "Torrent and files deleted",
-		"deletedKeepFiles": "Torrent deleted, files kept",
 		"deleteFailed": "Failed to delete torrent",
 		"deleteDialog": {
 			"title": "Delete torrent?",
 			"titleMany_one": "Delete {{count}} torrent?",
 			"titleMany_other": "Delete {{count}} torrents?",
-			"modeLabel": "What to delete",
-			"keepFiles": "Torrent only (files stay)",
-			"withFiles": "With files · frees {{size}}",
+			"withFiles": "The files are deleted from the disk too. This frees {{size}}.",
 			"linkedNote": "Deleting doesn't change the watchlist: the linked title keeps its status. A tracked series is added again when its release is updated.",
 			"action": "Delete",
 			"cancel": "Cancel"
