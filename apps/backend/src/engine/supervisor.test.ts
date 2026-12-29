@@ -107,7 +107,7 @@ describe("rqbitArgs", () => {
 			"6881",
 			"--disable-upnp-port-forward",
 			"--concurrent-init-limit",
-			"1",
+			"3",
 			"server",
 			"start",
 			"--fastresume",

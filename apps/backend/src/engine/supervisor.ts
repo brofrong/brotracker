@@ -60,10 +60,10 @@ export function rqbitArgs(o: {
 		"--listen-port",
 		`${o.listenPort}`,
 		"--disable-upnp-port-forward",
-		// Media sits on spinning disks: rehash one torrent at a time instead of rqbit's 5,
-		// so the head reads sequentially rather than seeking between files.
+		// Media sits on a spinning disk others read too. Even with fastresume rqbit reads a piece of
+		// every file: three torrents at a time do that twice as fast as one, five are no faster.
 		"--concurrent-init-limit",
-		"1",
+		"3",
 		"server",
 		"start",
 		// Without it every restart (each deploy) re-checksums the whole library from disk.

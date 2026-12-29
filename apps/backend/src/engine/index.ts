@@ -1,4 +1,5 @@
-import { rmdir, statfs, unlink } from "node:fs/promises";
+import { readdir, rmdir, stat, statfs, unlink, utimes } from "node:fs/promises";
+import path from "node:path";
 
 import { db } from "../db/db";
 import { deriveStreamKey } from "../http/stream-signing";
@@ -12,7 +13,9 @@ import { createAddFromTracker } from "./add-from-tracker";
 import { createEngine } from "./engine";
 import { createEngineTorrentRepository } from "./engine-torrent.repository";
 import { EngineUnavailableError } from "./engine.types";
+import { createFileDates } from "./file-dates";
 import { createRqbitClient } from "./rqbit.client";
+import { skipWhileRunning } from "./skip-while-running";
 import {
 	type ChildHandle,
 	createSupervisor,
@@ -135,6 +138,34 @@ export function setBeforeEngineSpawn(handler: () => Promise<void>): void {
 	beforeEngineSpawn = handler;
 }
 
+const client = createRqbitClient({
+	baseUrl: `http://127.0.0.1:${env.RQBIT_API_PORT}`,
+});
+
+const fileDates = createFileDates({
+	client,
+	listFiles: async function* () {
+		const entries = await readdir(env.DOWNLOADS_DIR, {
+			recursive: true,
+			withFileTypes: true,
+		});
+		for (const entry of entries) {
+			if (entry.isFile()) yield path.join(entry.parentPath, entry.name);
+		}
+	},
+	stat: async (file) => {
+		const found = await stat(file).catch(() => null);
+		return found && { size: found.size, modifiedMs: found.mtimeMs };
+	},
+	setModified: async (file, seconds) => {
+		await utimes(file, (await stat(file)).atimeMs / 1000, seconds);
+	},
+	log: {
+		info: (o, m) => logger.info(o, m),
+		warn: (o, m) => logger.warn(o, m),
+	},
+});
+
 const supervisor = createSupervisor({
 	binPath: env.RQBIT_BIN,
 	args: rqbitArgs({
@@ -146,7 +177,10 @@ const supervisor = createSupervisor({
 	spawn: spawnRqbit,
 	binExists: (bin) => Bun.file(bin).exists(),
 	ping: pingRqbit,
-	beforeSpawn: () => beforeEngineSpawn(),
+	beforeSpawn: async () => {
+		await fileDates.save();
+		await beforeEngineSpawn();
+	},
 	onReady: () => engine.applySavedLimits(),
 	sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
 	log: {
@@ -159,9 +193,7 @@ const supervisor = createSupervisor({
 export const engineTorrents = createEngineTorrentRepository(db);
 
 export const engine = createEngine({
-	client: createRqbitClient({
-		baseUrl: `http://127.0.0.1:${env.RQBIT_API_PORT}`,
-	}),
+	client,
 	repo: engineTorrents,
 	supervisorStatus: () => supervisor.status(),
 	loadDownloads: providerConfig.loadDownloads,
@@ -212,7 +244,20 @@ export function onEngineStatus(cb: (status: EngineStatus) => void): () => void {
 	return supervisor.onStatusChange(cb);
 }
 
+/** Plex and Jellyfin wait a little before they look at a changed file, so this has to be quick. */
+const RESTORE_DATES_INTERVAL_MS = 1000;
+
+const restoreFileDates = skipWhileRunning(async () => {
+	if (supervisor.status().state !== "ready") return;
+	try {
+		await fileDates.restore();
+	} catch (err) {
+		logger.warn({ err }, "file dates: rqbit did not answer");
+	}
+});
+
 let started = false;
+let restoreTimer: ReturnType<typeof setInterval> | undefined;
 
 /** Starts the rqbit supervisor. Idempotent. Call once, after migrations run. */
 export function startEngine(): void {
@@ -221,10 +266,15 @@ export function startEngine(): void {
 	}
 	started = true;
 	supervisor.start();
+	restoreTimer = setInterval(
+		() => void restoreFileDates(),
+		RESTORE_DATES_INTERVAL_MS,
+	);
 }
 
 /** Stops the rqbit supervisor, killing the child process if one is running. */
 export async function stopEngine(): Promise<void> {
 	started = false;
+	clearInterval(restoreTimer);
 	await supervisor.stop();
 }
