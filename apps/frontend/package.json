@@ -21,7 +21,7 @@
 		"@brotracker/rutracker-ts": "workspace:*",
 		"@tailwindcss/vite": "^4.3.5",
 		"@tanstack/react-devtools": "latest",
-		"@tanstack/react-query": "^5.108.10",
+		"@tanstack/react-query": "^5.109.0",
 		"@tanstack/react-router": "latest",
 		"@tanstack/react-router-devtools": "latest",
 		"@tanstack/react-router-ssr-query": "latest",
