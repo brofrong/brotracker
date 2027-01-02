@@ -12,7 +12,7 @@
     "apps/backend": {
       "name": "@brotracker/backend",
       "dependencies": {
-        "@aws-sdk/client-s3": "^3.1198.0",
+        "@aws-sdk/client-s3": "^3.1199.0",
         "@better-auth/drizzle-adapter": "1.7.32",
         "@brotracker/rutracker-ts": "workspace:*",
         "@trpc/client": "^11.37.2",
@@ -79,7 +79,7 @@
         "babel-plugin-react-compiler": "^1.0.0",
         "dotenv": "^18.0.10",
         "jsdom": "^31.3.0",
-        "tsx": "^4.23.17",
+        "tsx": "^4.23.18",
         "typescript": "^7.1.2",
         "vite": "^8.4.6",
         "vitest": "^5.1.2",
